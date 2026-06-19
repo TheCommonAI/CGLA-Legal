@@ -1,7 +1,7 @@
 FROM python:3.11-slim
 
-# System deps — curl needed for Ollama install
-RUN apt-get update && apt-get install -y curl && rm -rf /var/lib/apt/lists/*
+# System deps — curl + zstd required by Ollama installer
+RUN apt-get update && apt-get install -y curl zstd && rm -rf /var/lib/apt/lists/*
 
 # Install Ollama (official script, Linux x86_64 binary)
 RUN curl -fsSL https://ollama.com/install.sh | sh
