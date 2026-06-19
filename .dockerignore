@@ -1,0 +1,8 @@
+__pycache__/
+*.pyc
+*.pyo
+.DS_Store
+legal_graph.db
+.env
+results/
+.git/

@@ -1,0 +1,418 @@
+"""Temporally-bounded causal graph for legal reasoning.
+
+Extends the base CGLA causal graph with:
+  - valid_from / valid_until fields on every edge (ISO date strings)
+  - jurisdiction field (e.g. "SA", "federal")
+  - source field (statute section or case citation)
+  - temporal filtering so the graph only activates edges current on a given date
+  - conjunction gates: AND-logic so outcomes requiring multiple conditions
+    (e.g. financial_eligibility_met AND matter_within_legal_aid_scope → legal_aid_eligible)
+    are modelled correctly without spurious edges
+
+This is the key architectural contribution: temporally-bounded causal graphs
+for legal reasoning. Laws change; an edge verified against a 2019 statute may
+be wrong in 2025.
+"""
+
+import json
+import sqlite3
+from datetime import date, datetime
+from typing import Any, Dict, FrozenSet, List, Optional, Set, Tuple
+
+import networkx as nx
+
+
+class LegalCausalGraph:
+    """Directed causal graph for legal reasoning backed by SQLite + NetworkX.
+
+    Every edge carries:
+      confidence     — 0.0–1.0, updated via trial
+      trial_count    — number of trials that updated this edge
+      last_updated   — ISO timestamp
+      provenance     — prior_knowledge | trial_verified | statute_parsed
+      valid_from     — ISO date string when this rule became effective
+      valid_until    — ISO date string when this rule was repealed (None = still current)
+      jurisdiction   — "SA" | "federal" | "VIC" etc.
+      source         — statute section or case citation
+    """
+
+    def __init__(self, db_path: str = "legal_graph.db"):
+        self.db_path = db_path
+        self.graph = nx.MultiDiGraph()
+        # Conjunction gates: frozenset(prerequisites) → list of effects
+        # These are AND-gates: ALL prerequisites must be in the derived fact set
+        # before the gate fires. Stored separately — not in the edge graph.
+        self._conjunction_gates: List[Dict] = []
+        self._init_db()
+        self._load_graph()
+
+    def _init_db(self) -> None:
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("PRAGMA journal_mode=WAL;")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS graph_store (
+                    id INTEGER PRIMARY KEY,
+                    name TEXT NOT NULL,
+                    data TEXT NOT NULL,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                )
+                """
+            )
+            conn.commit()
+
+    def _load_graph(self) -> None:
+        with sqlite3.connect(self.db_path) as conn:
+            cur = conn.execute(
+                "SELECT data FROM graph_store WHERE name = 'main' ORDER BY id DESC LIMIT 1"
+            )
+            row = cur.fetchone()
+            if row:
+                data = json.loads(row[0])
+                self.graph = nx.node_link_graph(data, multigraph=True, directed=True)
+            else:
+                self.graph = nx.MultiDiGraph()
+
+            # Load conjunction gates separately
+            cur2 = conn.execute(
+                "SELECT data FROM graph_store WHERE name = 'conjunction_gates' ORDER BY id DESC LIMIT 1"
+            )
+            row2 = cur2.fetchone()
+            if row2:
+                self._conjunction_gates = json.loads(row2[0])
+
+    def save(self) -> None:
+        data = nx.node_link_data(self.graph)
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                "INSERT INTO graph_store (name, data) VALUES (?, ?)",
+                ("main", json.dumps(data)),
+            )
+            conn.execute(
+                "INSERT INTO graph_store (name, data) VALUES (?, ?)",
+                ("conjunction_gates", json.dumps(self._conjunction_gates)),
+            )
+            conn.commit()
+
+    def add_conjunction_edge(
+        self,
+        requires_all: List[str],
+        effect: str,
+        provenance: str = "prior_knowledge",
+        valid_from: Optional[str] = None,
+        valid_until: Optional[str] = None,
+        jurisdiction: Optional[str] = "SA",
+        source: Optional[str] = None,
+        confidence: float = 0.8,
+    ) -> None:
+        """Add an AND-gate causal edge.
+
+        The gate fires only when ALL nodes in requires_all are present in the
+        derived fact set. Stored separately from the regular edge graph to avoid
+        spurious traversal paths.
+
+        Example: legal_aid_eligible requires BOTH financial_eligibility_met AND
+        matter_within_legal_aid_scope — modelled here as a conjunction edge.
+        """
+        gate = {
+            "requires_all": sorted(requires_all),
+            "effect": effect,
+            "provenance": provenance,
+            "valid_from": valid_from,
+            "valid_until": valid_until,
+            "jurisdiction": jurisdiction,
+            "source": source,
+            "confidence": confidence,
+            "trial_count": 0,
+        }
+        # Deduplicate: don't add if identical gate already exists
+        for existing in self._conjunction_gates:
+            if (sorted(existing["requires_all"]) == sorted(requires_all)
+                    and existing["effect"] == effect):
+                return
+        self._conjunction_gates.append(gate)
+
+    def _edge_valid_on(self, edge_data: Dict, as_of: str) -> bool:
+        """Return True if edge is temporally valid on the given ISO date."""
+        valid_from = edge_data.get("valid_from")
+        valid_until = edge_data.get("valid_until")
+        if valid_from and as_of < valid_from:
+            return False
+        if valid_until and as_of > valid_until:
+            return False
+        return True
+
+    def get_relevant_subgraph(
+        self,
+        state: Dict[str, Any],
+        as_of: Optional[str] = None,
+    ) -> nx.MultiDiGraph:
+        """Return edges matching jurisdiction and temporal validity.
+
+        Args:
+            state: Fact pattern dict containing at minimum 'jurisdiction'.
+            as_of: ISO date string (YYYY-MM-DD). Defaults to today.
+        """
+        if as_of is None:
+            as_of = date.today().isoformat()
+
+        jurisdiction = state.get("jurisdiction", "SA")
+        subgraph = nx.MultiDiGraph()
+
+        for u, v, key, data in self.graph.edges(keys=True, data=True):
+            edge_jurisdiction = data.get("jurisdiction")
+            # Include if jurisdiction matches or edge has no jurisdiction constraint
+            if edge_jurisdiction and edge_jurisdiction != jurisdiction:
+                continue
+            if not self._edge_valid_on(data, as_of):
+                continue
+            subgraph.add_edge(u, v, key=key, **data)
+
+        return subgraph
+
+    def add_edge(
+        self,
+        cause: str,
+        effect: str,
+        condition: Optional[str],
+        provenance: str = "trial_verified",
+        valid_from: Optional[str] = None,
+        valid_until: Optional[str] = None,
+        jurisdiction: Optional[str] = "SA",
+        source: Optional[str] = None,
+    ) -> None:
+        """Add a new legal causal edge."""
+        key = condition or "none"
+        if not self.graph.has_edge(cause, effect, key=key):
+            self.graph.add_edge(
+                cause,
+                effect,
+                key=key,
+                condition=condition,
+                confidence=0.3,
+                trial_count=1,
+                last_updated=datetime.now().isoformat(),
+                provenance=provenance,
+                valid_from=valid_from,
+                valid_until=valid_until,
+                jurisdiction=jurisdiction,
+                source=source,
+            )
+            if cause not in self.graph:
+                self.graph.add_node(cause, node_type="legal_fact")
+            if effect not in self.graph:
+                self.graph.add_node(effect, node_type="legal_outcome")
+        else:
+            existing = self.graph.edges[cause, effect, key]
+            if existing.get("provenance") == "prior_knowledge" and provenance in (
+                "trial_verified", "statute_parsed"
+            ):
+                existing["provenance"] = provenance
+                existing["trial_count"] = existing.get("trial_count", 0) + 1
+
+    def strengthen_edge(self, cause: str, effect: str, condition: Optional[str]) -> None:
+        key = condition or "none"
+        if self.graph.has_edge(cause, effect, key=key):
+            data = self.graph.edges[cause, effect, key]
+            data["confidence"] = min(1.0, data.get("confidence", 0.0) + 0.05)
+            data["trial_count"] = data.get("trial_count", 0) + 1
+            data["last_updated"] = datetime.now().isoformat()
+
+    def weaken_edge(self, cause: str, effect: str, condition: Optional[str]) -> None:
+        key = condition or "none"
+        if self.graph.has_edge(cause, effect, key=key):
+            data = self.graph.edges[cause, effect, key]
+            data["confidence"] = max(0.0, data.get("confidence", 0.0) - 0.1)
+            data["trial_count"] = data.get("trial_count", 0) + 1
+            data["last_updated"] = datetime.now().isoformat()
+
+    def get_edge_confidence(self, cause: str, effect: str, condition: Optional[str]) -> float:
+        key = condition or "none"
+        if self.graph.has_edge(cause, effect, key=key):
+            return self.graph.edges[cause, effect, key].get("confidence", 0.0)
+        return 0.0
+
+    def get_all_edges(self) -> List[Dict[str, Any]]:
+        edges = []
+        for u, v, key, data in self.graph.edges(keys=True, data=True):
+            edges.append({"cause": u, "effect": v, "key": key, **data})
+        return edges
+
+    def get_edges_for_fact(
+        self,
+        fact: str,
+        jurisdiction: str = "SA",
+        as_of: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        """Return all outgoing edges from a fact node valid on the given date."""
+        if as_of is None:
+            as_of = date.today().isoformat()
+
+        results = []
+        for _, v, key, data in self.graph.out_edges(fact, keys=True, data=True):
+            if not self._edge_valid_on(data, as_of):
+                continue
+            edge_jur = data.get("jurisdiction")
+            if edge_jur and edge_jur != jurisdiction:
+                continue
+            results.append({
+                "effect": v,
+                "key": key,
+                "confidence": data.get("confidence", 0.0),
+                "trial_count": data.get("trial_count", 0),
+                "source": data.get("source"),
+                "jurisdiction": data.get("jurisdiction"),
+                "valid_from": data.get("valid_from"),
+                "valid_until": data.get("valid_until"),
+                "provenance": data.get("provenance"),
+            })
+        return results
+
+    # Suffixes that mark a node as a terminal legal outcome
+    TERMINAL_SUFFIXES = (
+        "_eligible", "_ineligible", "_invalid", "_valid", "_liable",
+        "_entitled", "_dismissed", "_breach", "_granted", "_denied",
+        "_unlawful", "_unfair", "_periodic", "_immediately",
+        "_out_of_time", "_compensation",
+        # Consumer / debt / employment / family violence outcomes
+        "_remedy", "_refund", "_owed", "_barred", "_void",
+        "_offence_committed", "_excluded_from_home",
+        "_right_exists", "_apply_to_tribunal",
+        "_petition_for_bankruptcy", "_not_discharged_by_bankruptcy",
+    )
+
+    def _is_terminal_outcome(self, node: str) -> bool:
+        """Return True if this node name represents a final legal outcome."""
+        return any(node.endswith(s) for s in self.TERMINAL_SUFFIXES)
+
+    def traverse_causal_chain(
+        self,
+        facts: List[str],
+        jurisdiction: str = "SA",
+        as_of: Optional[str] = None,
+        min_confidence: float = 0.3,
+    ) -> Dict[str, Any]:
+        """Traverse the graph from a set of facts to derive legal outcomes.
+
+        Handles both regular edges (OR-logic) and conjunction gates (AND-logic).
+        Conjunction gates fire only when ALL required nodes are in the derived set.
+
+        Args:
+            facts: List of fact strings present in the current scenario.
+            jurisdiction: Jurisdiction to filter edges by.
+            as_of: ISO date for temporal validity check.
+            min_confidence: Minimum edge confidence to follow.
+
+        Returns:
+            Dict with 'outcomes', 'causal_path', and 'confidence'.
+        """
+        if as_of is None:
+            as_of = date.today().isoformat()
+
+        visited: Set[str] = set(facts)
+        queue: List[str] = list(facts)
+        causal_path: List[Dict] = []
+        outcomes: List[str] = []
+        path_confidences: List[float] = []
+
+        while queue:
+            current = queue.pop(0)
+            edges = self.get_edges_for_fact(current, jurisdiction, as_of)
+
+            for edge in edges:
+                if edge["confidence"] < min_confidence:
+                    continue
+                effect = edge["effect"]
+                if effect in visited:
+                    continue
+                visited.add(effect)
+                queue.append(effect)
+                path_confidences.append(edge["confidence"])
+                causal_path.append({
+                    "cause": current,
+                    "effect": effect,
+                    "confidence": edge["confidence"],
+                    "source": edge.get("source"),
+                    "jurisdiction": edge.get("jurisdiction"),
+                })
+                if self._is_terminal_outcome(effect):
+                    outcomes.append(effect)
+
+            # Check conjunction gates: fire if ALL prerequisites now in visited
+            for gate in self._conjunction_gates:
+                effect = gate["effect"]
+                if effect in visited:
+                    continue
+                if gate["confidence"] < min_confidence:
+                    continue
+                gate_jur = gate.get("jurisdiction")
+                if gate_jur and gate_jur != jurisdiction:
+                    continue
+                if not self._edge_valid_on(gate, as_of):
+                    continue
+                if all(req in visited for req in gate["requires_all"]):
+                    visited.add(effect)
+                    queue.append(effect)
+                    path_confidences.append(gate["confidence"])
+                    gate_label = " AND ".join(gate["requires_all"])
+                    causal_path.append({
+                        "cause": f"[{gate_label}]",
+                        "effect": effect,
+                        "confidence": gate["confidence"],
+                        "source": gate.get("source"),
+                        "jurisdiction": gate.get("jurisdiction"),
+                    })
+                    if self._is_terminal_outcome(effect):
+                        outcomes.append(effect)
+
+        overall_confidence = (
+            sum(path_confidences) / len(path_confidences) if path_confidences else 0.0
+        )
+
+        return {
+            "outcomes": list(dict.fromkeys(outcomes)),
+            "causal_path": causal_path,
+            "confidence": overall_confidence,
+        }
+
+    def seed(self, edges: List[Dict[str, Any]]) -> None:
+        """Seed regular edges. Conjunction gates (requires_all field) are handled separately."""
+        for edge in edges:
+            if "requires_all" in edge:
+                # Conjunction gate — add via separate method
+                self.add_conjunction_edge(
+                    requires_all=edge["requires_all"],
+                    effect=edge["effect"],
+                    provenance=edge.get("provenance", "prior_knowledge"),
+                    valid_from=edge.get("valid_from"),
+                    valid_until=edge.get("valid_until"),
+                    jurisdiction=edge.get("jurisdiction", "SA"),
+                    source=edge.get("source"),
+                    confidence=edge.get("confidence", 0.8),
+                )
+                continue
+            self.add_edge(
+                cause=edge["cause"],
+                effect=edge["effect"],
+                condition=edge.get("condition"),
+                provenance=edge.get("provenance", "prior_knowledge"),
+                valid_from=edge.get("valid_from"),
+                valid_until=edge.get("valid_until"),
+                jurisdiction=edge.get("jurisdiction", "SA"),
+                source=edge.get("source"),
+            )
+            key = edge.get("condition") or "none"
+            if self.graph.has_edge(edge["cause"], edge["effect"], key=key):
+                self.graph.edges[edge["cause"], edge["effect"], key]["confidence"] = edge.get(
+                    "confidence", 0.5
+                )
+                self.graph.edges[edge["cause"], edge["effect"], key]["trial_count"] = 0
+        self.save()
+
+    @property
+    def edge_count(self) -> int:
+        return self.graph.number_of_edges()
+
+    @property
+    def node_count(self) -> int:
+        return self.graph.number_of_nodes()
