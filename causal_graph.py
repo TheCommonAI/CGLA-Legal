@@ -279,6 +279,10 @@ class LegalCausalGraph:
         "_offence_committed", "_excluded_from_home",
         "_right_exists", "_apply_to_tribunal",
         "_petition_for_bankruptcy", "_not_discharged_by_bankruptcy",
+        # Wills / criminal / social security
+        "_revoked", "_intestacy", "_raised", "_committed",
+        "_responsible", "_premature", "_available", "_requestable",
+        "_reduced", "_suspended", "_applied",
     )
 
     def _is_terminal_outcome(self, node: str) -> bool:

@@ -66,7 +66,9 @@ Return ONLY a JSON object with these fields:
 - "jurisdiction": "SA" or "federal" (default "SA")
 - "area": one of "residential_tenancy_sa", "legal_aid_sa", "unfair_dismissal_federal",
            "employment_rights_federal", "family_violence_sa", "consumer_protection_federal",
-           "debt_hardship_federal", "debt_hardship_sa"
+           "debt_hardship_federal", "debt_hardship_sa",
+           "wills_sa", "workers_comp_sa", "equal_opportunity_sa",
+           "commercial_leases_sa", "social_security", "criminal_sa"
 - "facts": array of fact strings from the list below that apply to this situation
 - "as_of": ISO date if the user mentions a specific date/year, else null
 
@@ -125,6 +127,70 @@ Debt & Hardship — National Credit Code / Bankruptcy Act (Cth) / SA:
   debt_exceeds_bankruptcy_threshold,
   debtor_unable_to_pay_debts,
   debt_is_child_support_or_court_fine
+
+Wills & Estates — Wills Act 1936 (SA) / Administration and Probate Act 1919 (SA):
+  will_not_in_writing, will_not_signed_by_testator,
+  will_not_witnessed_by_two_independent_witnesses,
+  testator_is_18_or_over, testator_under_18_and_not_married,
+  testator_married_after_making_will,
+  will_made_in_contemplation_of_marriage,
+  testator_failed_to_make_adequate_provision_for_spouse,
+  testator_failed_to_make_adequate_provision_for_child,
+  family_provision_application_within_6_months_of_probate,
+  family_provision_application_after_6_months_of_probate,
+  person_dies_without_valid_will,
+  no_grant_of_probate_obtained
+
+Workers Compensation — Return to Work Act 2014 (SA):
+  employee_has_contract_of_service, independent_contractor_status,
+  work_injury_occurred,
+  whole_person_impairment_at_least_30_percent,
+  not_seriously_injured_worker,
+  worker_fails_return_to_work_obligations,
+  employer_fails_to_notify_within_5_business_days
+
+Equal Opportunity — Equal Opportunity Act 1984 (SA):
+  treated_less_favourably_due_to_protected_attribute,
+  unreasonable_condition_disadvantages_protected_attribute,
+  unwelcome_sexual_conduct_in_workplace_or_services,
+  victimised_for_making_eo_complaint,
+  discrimination_complaint_within_12_months,
+  discrimination_complaint_outside_12_months,
+  reasonable_adjustment_not_provided_for_disability,
+  reasonable_adjustment_causes_unjustifiable_hardship,
+  employer_did_not_take_reasonable_steps_to_prevent_harassment,
+  employer_took_all_reasonable_steps_to_prevent_harassment
+
+Commercial Leases — Retail and Commercial Leases Act 1995 (SA):
+  disclosure_statement_not_given_7_days_before_signing,
+  rent_review_not_in_accordance_with_lease_method,
+  outgoings_not_specified_in_lease,
+  landlord_unreasonably_withholds_consent_to_assignment,
+  commercial_lease_dispute_not_referred_to_small_business_commissioner,
+  key_money_demanded_by_landlord
+
+Social Security — Social Security Act 1991 (Cth):
+  jobseeker_income_exceeds_income_free_area,
+  activity_test_not_met,
+  voluntarily_left_employment_without_good_reason,
+  age_pension_age_reached_and_10_years_residency,
+  assets_exceed_pension_assets_limit,
+  centrelink_overpayment_received,
+  centrelink_decision_adverse,
+  centrelink_internal_review_unsuccessful
+
+Criminal Law — Criminal Law Consolidation Act 1935 (SA):
+  force_applied_to_another_without_consent,
+  victim_caused_to_apprehend_immediate_unlawful_force,
+  assault_causes_non_trivial_physical_or_mental_harm,
+  serious_physical_harm_caused_including_loss_of_limb,
+  victim_consented_to_force,
+  property_taken_dishonestly_with_intent_to_permanently_deprive,
+  offence_committed_against_police_officer_or_emergency_worker,
+  acted_in_reasonable_self_defence,
+  self_defence_response_not_reasonable,
+  unacceptable_risk_of_reoffending_absconding_or_endangering_safety,
+  no_unacceptable_risk_established
 
 USER SITUATION:
 {user_input}
@@ -251,8 +317,12 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("intervention_order_held_by_tenant")
 
     # ── Consumer protection ───────────────────────────────────
-    if any(w in tl for w in ("refund", "warranty", "consumer", "product", "phone", "broke", "defect", "faulty",
-                               "not working", "misleading", "false advertising", "acceptable quality")):
+    # Require a product/purchase context — avoid false matches on "broke my nose" etc.
+    _consumer_product = any(w in tl for w in ("product", "phone", "laptop", "appliance", "item",
+                                                "bought", "purchased", "shop", "store", "retailer"))
+    if any(w in tl for w in ("refund", "warranty", "consumer", "defect", "faulty",
+                               "not working", "misleading", "false advertising", "acceptable quality")) or \
+       (_consumer_product and "broke" in tl):
         area = "consumer_protection_federal"
         jurisdiction = "federal"
         facts.append("purchase_for_personal_use")
@@ -300,6 +370,173 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if "statute barred" in tl or ("limitation" in tl and "debt" in tl):
             jurisdiction = "SA"
             area = "debt_hardship_sa"
+
+    # ── Wills & Estates ───────────────────────────────────────
+    if any(w in tl for w in ("will", "testament", "estate", "probate", "intestat", "inherit", "executor",
+                               "bequest", "beneficiar", "deceased", "died without", "no will",
+                               "family provision", "contesting", "contest the will",
+                               "left everything", "left nothing", "left me nothing", "cut out of",
+                               "nothing to me", "left out of", "died and", "when they die",
+                               "after they die", "after she died", "after he died",
+                               "passed away", "passed on")):
+        area = "wills_sa"
+        jurisdiction = "SA"
+        # Formal validity
+        if any(w in tl for w in ("not signed", "unsigned", "didn't sign", "no signature")):
+            facts.append("will_not_signed_by_testator")
+        if any(w in tl for w in ("not witnessed", "one witness", "no witness", "only one witness")):
+            facts.append("will_not_witnessed_by_two_independent_witnesses")
+        if any(w in tl for w in ("verbal will", "told me", "just said", "not written", "wasn't written")):
+            facts.append("will_not_in_writing")
+        # Age
+        age_m = _re.search(r'\b(\d+)\s*year', tl)
+        if age_m and int(age_m.group(1)) < 18:
+            facts.append("testator_under_18_and_not_married")
+        if any(w in tl for w in ("over 18", "adult", "18 years", "19 years", "20 years")):
+            facts.append("testator_is_18_or_over")
+        # Revocation by marriage
+        if any(w in tl for w in ("got married", "married after", "marriage after", "married since")):
+            facts.append("testator_married_after_making_will")
+        # Intestacy
+        if any(w in tl for w in ("no will", "without a will", "died intestate", "didn't have a will",
+                                   "never made a will", "hasn't got a will")):
+            facts.append("person_dies_without_valid_will")
+        # Family provision — check first-person "me/I" to detect the claimant is a child
+        _fp_trigger = any(w in tl for w in ("left out", "left nothing", "nothing in the will", "not included",
+                                              "excluded from will", "contest", "challenge the will",
+                                              "family provision", "nothing to me", "cut me out", "cut out",
+                                              "not in the will", "didn't leave me", "didn't leave anything"))
+        if _fp_trigger:
+            # "nothing to me" from a child — check if speaker identifies as child
+            _i_am_child = any(w in tl for w in ("my dad", "my mum", "my mother", "my father",
+                                                  "my parent", "his child", "her child", "their child",
+                                                  "i am the child", "i'm the son", "i'm the daughter",
+                                                  "son", "daughter"))
+            if _i_am_child:
+                facts.append("testator_failed_to_make_adequate_provision_for_child")
+            elif any(w in tl for w in ("spouse", "partner", "husband", "wife")):
+                facts.append("testator_failed_to_make_adequate_provision_for_spouse")
+            else:
+                facts.append("testator_failed_to_make_adequate_provision_for_child")
+        # Probate timing
+        if any(w in tl for w in ("6 month", "six month")) and any(w in tl for w in ("probate", "apply", "claim")):
+            facts.append("family_provision_application_within_6_months_of_probate")
+        if any(w in tl for w in ("too late", "out of time", "more than 6 month", "over 6 month")) and "probate" in tl:
+            facts.append("family_provision_application_after_6_months_of_probate")
+
+    # ── Workers Compensation ──────────────────────────────────
+    if any(w in tl for w in ("work injury", "injured at work", "hurt at work", "workplace injury",
+                               "workers comp", "workers compensation", "return to work", "whole person impairment",
+                               "wpi", "incapacitated", "work accident")):
+        area = "workers_comp_sa"
+        jurisdiction = "SA"
+        # Only add contractor/employee status when explicitly asking about it
+        if any(w in tl for w in ("contractor", "self-employed", "subcontractor", "abn", "independent")):
+            facts.append("independent_contractor_status")
+        else:
+            facts.append("work_injury_occurred")
+        wpi_m = _re.search(r'(\d+)\s*%\s*(?:wpi|whole person impairment)', tl)
+        if wpi_m and int(wpi_m.group(1)) >= 30:
+            facts.append("whole_person_impairment_at_least_30_percent")
+        elif wpi_m and int(wpi_m.group(1)) < 30:
+            facts.append("not_seriously_injured_worker")
+        if any(w in tl for w in ("refuse", "won't return", "refuses to come back", "not returning")):
+            facts.append("worker_fails_return_to_work_obligations")
+
+    # ── Equal Opportunity / Discrimination ───────────────────
+    if any(w in tl for w in ("discriminat", "harassment", "sexual harassment", "equal opportunity",
+                               "treated differently", "treated unfairly", "protected attribute",
+                               "disability discrimination", "racial", "sex discrimination", "age discrimination",
+                               "pregnancy discrimination", "victimis")):
+        area = "equal_opportunity_sa"
+        jurisdiction = "SA"
+        if any(w in tl for w in ("sexual harassment", "sexual comment", "sexual advance", "unwanted sexual")):
+            facts.append("unwelcome_sexual_conduct_in_workplace_or_services")
+        elif any(w in tl for w in ("treated differently", "treated worse", "less favourably", "discriminat")):
+            facts.append("treated_less_favourably_due_to_protected_attribute")
+        if any(w in tl for w in ("disability", "adjustment", "accommodate", "modification")):
+            facts.append("reasonable_adjustment_not_provided_for_disability")
+        if any(w in tl for w in ("complain", "complaint")) and any(w in tl for w in ("sack", "dismiss", "demot", "transfer")):
+            facts.append("victimised_for_making_eo_complaint")
+        # Complaint timing
+        if _re.search(r'\b(\d+)\s*month', tl):
+            months_m = _re.search(r'\b(\d+)\s*month', tl)
+            if months_m and int(months_m.group(1)) <= 12:
+                facts.append("discrimination_complaint_within_12_months")
+            elif months_m and int(months_m.group(1)) > 12:
+                facts.append("discrimination_complaint_outside_12_months")
+        if any(w in tl for w in ("years ago", "year ago")) and not any(w in tl for w in ("last year", "this year")):
+            facts.append("discrimination_complaint_outside_12_months")
+
+    # ── Social Security / Centrelink ──────────────────────────
+    if any(w in tl for w in ("centrelink", "jobseeker", "job seeker", "newstart", "youth allowance",
+                               "age pension", "pension", "social security", "mutual obligation",
+                               "activity test", "debt notice", "overpayment")):
+        area = "social_security"
+        jurisdiction = "federal"
+        if any(w in tl for w in ("overpayment", "debt", "paid too much", "owes centrelink")):
+            facts.append("centrelink_overpayment_received")
+        if any(w in tl for w in ("cancelled", "suspended", "cut off", "stopped payment", "rejected")):
+            facts.append("centrelink_decision_adverse")
+        if any(w in tl for w in ("mutual obligation", "activity test", "appointments", "job search")):
+            facts.append("activity_test_not_met")
+        if any(w in tl for w in ("quit", "resigned", "left job", "left work", "walked out")):
+            facts.append("voluntarily_left_employment_without_good_reason")
+        if any(w in tl for w in ("age pension", "67", "retirement")):
+            facts.append("age_pension_age_reached_and_10_years_residency")
+            assets_m = _re.search(r'\$(\d[\d,]*)\s*(?:in|of)?\s*(?:asset|saving|share|investment)', tl)
+            if assets_m:
+                val = int(assets_m.group(1).replace(",", ""))
+                if val > 280000:
+                    facts.append("assets_exceed_pension_assets_limit")
+        if any(w in tl for w in ("appeal", "review", "dispute", "disagree")):
+            if any(w in tl for w in ("internal review", "already reviewed", "second review")):
+                facts.append("centrelink_internal_review_unsuccessful")
+            else:
+                facts.append("centrelink_decision_adverse")
+
+    # ── Criminal Law ──────────────────────────────────────────
+    if any(w in tl for w in ("assault", "hit", "punched", "kicked", "threatened", "steal", "theft",
+                               "stole", "self-defence", "self defence", "bail", "charged with", "aggravated")):
+        area = "criminal_sa"
+        jurisdiction = "SA"
+        if any(w in tl for w in ("hit", "punch", "kick", "push", "struck", "shoved", "touched without consent")):
+            # Add injury facts FIRST so BFS finds the most specific outcome
+            if any(w in tl for w in ("serious", "limb", "disfigur", "life-threatening")):
+                facts.append("serious_physical_harm_caused_including_loss_of_limb")
+            elif any(w in tl for w in ("injured", "bruise", "broken", "broke", "harm", "hurt", "concussion", "hospital", "nose", "teeth", "ribs")):
+                facts.append("assault_causes_non_trivial_physical_or_mental_harm")
+            facts.append("force_applied_to_another_without_consent")
+        if any(w in tl for w in ("threatened", "fear", "scared", "intimidat", "threat")):
+            facts.append("victim_caused_to_apprehend_immediate_unlawful_force")
+        if any(w in tl for w in ("self-defence", "self defence", "defending myself", "protect myself", "protecting")):
+            facts.append("acted_in_reasonable_self_defence")
+        if any(w in tl for w in ("stole", "theft", "shoplifting", "took without permission", "stolen")):
+            facts.append("property_taken_dishonestly_with_intent_to_permanently_deprive")
+        if any(w in tl for w in ("police officer", "cop", "constable", "paramedic", "ambos", "fire fighter", "emergency")):
+            facts.append("offence_committed_against_police_officer_or_emergency_worker")
+        if any(w in tl for w in ("bail", "remand", "custody", "released")):
+            if any(w in tl for w in ("risk", "danger", "reoffend", "absconding", "flee")):
+                facts.append("unacceptable_risk_of_reoffending_absconding_or_endangering_safety")
+            else:
+                facts.append("no_unacceptable_risk_established")
+
+    # ── Commercial Leases ─────────────────────────────────────
+    if any(w in tl for w in ("commercial lease", "retail lease", "shop lease", "business lease",
+                               "landlord", "key money", "outgoings", "disclosure statement")) and \
+       any(w in tl for w in ("business", "shop", "commercial", "retail", "cafe", "office", "premises")):
+        area = "commercial_leases_sa"
+        jurisdiction = "SA"
+        if any(w in tl for w in ("key money", "goodwill payment", "premium", "payment for the lease")):
+            facts.append("key_money_demanded_by_landlord")
+        if any(w in tl for w in ("disclosure", "not given", "didn't receive", "no disclosure")):
+            facts.append("disclosure_statement_not_given_7_days_before_signing")
+        if any(w in tl for w in ("rent review", "increase rent", "cpi", "ratchet")):
+            facts.append("rent_review_not_in_accordance_with_lease_method")
+        if any(w in tl for w in ("assign", "sell the business", "transfer lease", "new owner")):
+            facts.append("landlord_unreasonably_withholds_consent_to_assignment")
+        if any(w in tl for w in ("outgoing", "water", "rates", "electricity", "common area")):
+            facts.append("outgoings_not_specified_in_lease")
 
     if not facts:
         return None
