@@ -25,7 +25,16 @@ else
     ollama pull "$MODEL"
 fi
 
-# ── 4. Start Flask via gunicorn ───────────────────────────────
+# ── 4. Seed + train the graph if no db exists ─────────────────
+DB_PATH="$(dirname "$0")/legal_graph.db"
+if [ ! -f "$DB_PATH" ]; then
+    echo "[startup] No graph db found — seeding and running 2000 training trials..."
+    python3 main.py --fresh --trials 2000 --quiet || echo "[startup] Training failed — app will seed on first request."
+else
+    echo "[startup] Graph db found — skipping training."
+fi
+
+# ── 5. Start Flask via gunicorn ───────────────────────────────
 echo "[startup] Launching gunicorn on port $PORT..."
 exec gunicorn app:app \
     --bind "0.0.0.0:${PORT}" \
