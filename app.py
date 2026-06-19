@@ -776,7 +776,7 @@ HTML = """<!DOCTYPE html>
       removeTyping();
       addSystemMsg({
         outcome: 'outside_scope',
-        explanation: 'Connection error — is Ollama running? Try again in a moment.',
+        explanation: 'Server error — please try again in a moment.',
       });
     } finally {
       document.getElementById('sendBtn').disabled = false;
