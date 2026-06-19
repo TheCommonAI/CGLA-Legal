@@ -134,7 +134,7 @@ HTML = """<!DOCTYPE html>
     .chat-inner {
       max-width: 680px;
       margin: 0 auto;
-      padding: 0 clamp(1.2rem, 5vw, 2.5rem);
+      padding: 0 clamp(1.2rem, 5vw, 2.5rem) 3rem;
       display: flex;
       flex-direction: column;
       gap: 2.5rem;
@@ -223,8 +223,19 @@ HTML = """<!DOCTYPE html>
       box-shadow: 5px 10px 24px rgba(0,0,0,0.35), 0 2px 6px rgba(0,0,0,0.18);
     }
 
+    /* ── Message fade-in ── */
+    @keyframes msg-in {
+      from { opacity: 0; transform: translateY(10px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+
     /* ── Messages ── */
-    .msg { display: flex; flex-direction: column; gap: 0.5rem; }
+    .msg {
+      display: flex;
+      flex-direction: column;
+      gap: 0.5rem;
+      animation: msg-in 0.3s cubic-bezier(0.22,1,0.36,1) both;
+    }
 
     .msg-user {
       align-self: flex-end;
@@ -675,7 +686,7 @@ HTML = """<!DOCTYPE html>
 
         auditHtml = `
           <button class="audit-toggle" id="tog-${id}" onclick="toggleAudit(${id})">
-            <span class="tog-arrow">›</span>&nbsp;Show reasoning
+            <span class="tog-arrow">›</span><span class="tog-label"> Show reasoning</span>
           </button>
           <div class="audit-panel" id="audit-${id}">
             <div class="audit-paper paper-card">
@@ -709,12 +720,14 @@ HTML = """<!DOCTYPE html>
     const open  = panel.classList.toggle('open');
     tog.classList.toggle('open', open);
     // update label text (keep the arrow span)
-    tog.childNodes[1].textContent = open ? ' Hide reasoning' : ' Show reasoning';
+    tog.querySelector('.tog-label').textContent = open ? ' Hide reasoning' : ' Show reasoning';
   }
 
   function scrollBottom() {
-    const wrap = document.getElementById('chatWrap');
-    wrap.scrollTop = wrap.scrollHeight;
+    requestAnimationFrame(() => {
+      const wrap = document.getElementById('chatWrap');
+      wrap.scrollTop = wrap.scrollHeight;
+    });
   }
 
   function fill(text) {
@@ -725,12 +738,14 @@ HTML = """<!DOCTYPE html>
   }
 
   function autoResize(el) {
+    const prev = el.style.height;
     el.style.height = 'auto';
-    el.style.height = Math.min(el.scrollHeight, 140) + 'px';
+    const next = Math.min(el.scrollHeight, 140) + 'px';
+    if (next !== prev) el.style.height = next;
   }
 
   function handleKey(e) {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) {
+    if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
       send();
     }
