@@ -5,8 +5,10 @@ Usage:
   Open http://localhost:5001
 """
 
+import json
 import os
-from flask import Flask, render_template_string, request, jsonify
+from datetime import datetime
+from flask import Flask, Response, render_template_string, request, jsonify
 
 from causal_graph import LegalCausalGraph
 from seed import seed_legal_priors
@@ -1115,7 +1117,14 @@ ADMIN_HTML = """<!DOCTYPE html>
   </style>
 </head>
 <body>
-<h1>CGLA-Legal &middot; Feedback</h1>
+<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:0.4rem">
+  <h1>CGLA-Legal &middot; Feedback</h1>
+  <a href="/admin/feedback/export.json" download="cgla_legal_feedback.json"
+     style="font-family:inherit;font-size:0.75rem;color:rgba(237,233,225,0.5);
+            border:1px solid rgba(237,233,225,0.2);padding:4px 12px;text-decoration:none">
+    Export for graph expansion &darr;
+  </a>
+</div>
 <p class="sub">{{ pending }} pending &middot; {{ total }} total &mdash; changes to the graph are live immediately</p>
 {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
 <table>
@@ -1191,6 +1200,116 @@ def admin_reverse_feedback(feedback_id: int):
     pending = sum(1 for i in items if not i["applied"])
     return render_template_string(
         ADMIN_HTML, items=items, pending=pending, total=len(items), flash=summary
+    )
+
+
+@app.route("/admin/feedback/export.json")
+def export_feedback():
+    """Download all feedback as a structured JSON file for offline graph expansion.
+
+    The file is designed to be pasted into a Claude session with the instruction:
+    "Here is the CGLA-Legal feedback export. Add missing edges to seed.py and
+    update _keyword_facts() / FACT_EXTRACTION_PROMPT in query.py as needed."
+
+    Each item includes:
+      - diagnosis: 'missing_edge' (facts extracted but no graph path found)
+                   'fact_extraction_failure' (no facts extracted at all)
+                   'wrong_edge' (wrong outcome, user confirmed the correct one)
+                   'manual_review' (all other types)
+      - suggested_action: plain English instruction for graph expansion
+    """
+    items = _feedback.get_all(limit=10000)
+    graph_facts = set(_cg.graph.nodes())
+
+    export = []
+    for item in items:
+        raw_facts     = item["raw_facts"]
+        feedback_type = item["feedback_type"]
+        outcome       = item["outcome"]
+        expected      = item["expected_outcome"] or item["expected"]
+
+        # Diagnose the failure mode
+        if feedback_type == "should_be_answerable":
+            if not raw_facts:
+                diagnosis = "fact_extraction_failure"
+                suggested = (
+                    f"The model extracted no facts from this question. "
+                    f"Add keyword patterns to _keyword_facts() or expand "
+                    f"FACT_EXTRACTION_PROMPT in query.py to recognise this scenario."
+                )
+            else:
+                known = [f for f in raw_facts if f in graph_facts]
+                unknown = [f for f in raw_facts if f not in graph_facts]
+                if unknown:
+                    diagnosis = "missing_fact_node"
+                    suggested = (
+                        f"Facts extracted ({raw_facts}) but some are not in the graph: "
+                        f"{unknown}. Add these fact nodes and causal edges in seed.py."
+                    )
+                else:
+                    diagnosis = "missing_edge"
+                    suggested = (
+                        f"Facts extracted ({raw_facts}) exist in the graph but no "
+                        f"causal path leads to an outcome. Add edges from these facts "
+                        f"to the correct outcome node in seed.py."
+                    )
+        elif feedback_type == "wrong_outcome":
+            diagnosis = "wrong_edge"
+            suggested = (
+                f"Model said '{outcome}' but user expected '{expected}'. "
+                f"Weaken edge(s) toward '{outcome}' and strengthen/add edge(s) "
+                f"toward '{expected}' in seed.py."
+            )
+        elif feedback_type == "law_changed":
+            diagnosis = "stale_edge"
+            suggested = (
+                f"The law relating to this outcome may have changed. "
+                f"Review and update valid_until dates or confidence on edges "
+                f"leading to '{outcome}' in seed.py."
+            )
+        else:
+            diagnosis = "manual_review"
+            suggested = "Review manually — user noted: " + (item["expected"] or "no detail given")
+
+        export.append({
+            "id":               item["id"],
+            "date":             item["created_at"],
+            "question":         item["question"],
+            "model_outcome":    outcome,
+            "expected_outcome": expected or None,
+            "feedback_type":    item["type_label"],
+            "jurisdiction":     item["jurisdiction"],
+            "facts_extracted":  raw_facts,
+            "diagnosis":        diagnosis,
+            "suggested_action": suggested,
+            "applied":          item["applied"],
+        })
+
+    # Sort: gaps first (most actionable), then wrong edges, then rest
+    priority = {"fact_extraction_failure": 0, "missing_fact_node": 1, "missing_edge": 2,
+                "wrong_edge": 3, "stale_edge": 4, "manual_review": 5}
+    export.sort(key=lambda x: priority.get(x["diagnosis"], 9))
+
+    payload = {
+        "export_date": datetime.utcnow().isoformat() + "Z",
+        "graph_stats": {
+            "nodes": _cg.node_count,
+            "edges": _cg.edge_count,
+        },
+        "instructions": (
+            "Paste this file into a Claude Code session in the CGLA-Legal directory. "
+            "Say: 'Here is the feedback export. For each item, apply the suggested_action: "
+            "expand seed.py with missing edges, update _keyword_facts() in query.py for "
+            "fact_extraction_failure items, and update FACT_EXTRACTION_PROMPT for "
+            "unknown facts. Commit and push when done.'"
+        ),
+        "items": export,
+    }
+
+    return Response(
+        json.dumps(payload, indent=2, ensure_ascii=False),
+        mimetype="application/json",
+        headers={"Content-Disposition": "attachment; filename=cgla_legal_feedback.json"},
     )
 
 
