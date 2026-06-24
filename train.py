@@ -320,7 +320,7 @@ def main():
 
     db_path = os.path.join(os.path.dirname(__file__), "legal_graph.db")
     cg = LegalCausalGraph(db_path=db_path)
-    seed_legal_priors(cg)
+    cg.seed(seed_legal_priors())
 
     print(f"Graph before: {cg.node_count} nodes, {cg.edge_count} edges")
 

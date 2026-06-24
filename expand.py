@@ -572,7 +572,7 @@ def _call_llm(prompt: str) -> Optional[str]:
             client = anthropic.Anthropic(api_key=api_key)
             msg = client.messages.create(
                 model="claude-haiku-4-5-20251001",
-                max_tokens=4096,
+                max_tokens=8000,
                 messages=[{"role": "user", "content": prompt}],
             )
             return msg.content[0].text
@@ -714,7 +714,7 @@ def expand_topic(
 
 def main():
     parser = argparse.ArgumentParser(description="Expand CGLA-Legal causal graph using LLM")
-    parser.add_argument("--topic",   help="Expand a single topic by key")
+    parser.add_argument("--topic",   help="Expand one or more topics by key", nargs="+")
     parser.add_argument("--list",    action="store_true", help="List available topic keys")
     parser.add_argument("--dry-run", action="store_true", help="Print edges without saving")
     parser.add_argument("--stats",   action="store_true", help="Print graph stats and exit")
@@ -727,7 +727,7 @@ def main():
 
     db_path = os.path.join(os.path.dirname(__file__), "legal_graph.db")
     cg = LegalCausalGraph(db_path=db_path)
-    seed_legal_priors(cg)
+    cg.seed(seed_legal_priors())
 
     if args.stats:
         print(f"Graph: {cg.node_count} nodes, {cg.edge_count} edges")
@@ -737,10 +737,11 @@ def main():
 
     topics_to_run = {}
     if args.topic:
-        if args.topic not in TOPICS:
-            print(f"Unknown topic '{args.topic}'. Run --list to see options.")
-            sys.exit(1)
-        topics_to_run = {args.topic: TOPICS[args.topic]}
+        for t in args.topic:
+            if t not in TOPICS:
+                print(f"Unknown topic '{t}'. Run --list to see options.")
+                sys.exit(1)
+            topics_to_run[t] = TOPICS[t]
     else:
         topics_to_run = TOPICS
 
