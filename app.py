@@ -116,6 +116,13 @@ HTML = """<!DOCTYPE html>
       line-height: 1;
     }
 
+    .nav-beta {
+      font-family: var(--font-display);
+      font-size: 0.75em;
+      letter-spacing: 0;
+      color: var(--paper-warm-40);
+      font-weight: 400;
+    }
     .nav-caption {
       font-family: var(--font-body);
       font-size: 0.78rem;
@@ -642,7 +649,7 @@ HTML = """<!DOCTYPE html>
 <div class="grain" aria-hidden="true"></div>
 
 <header class="site-nav">
-  <span class="nav-wordmark">CGLA-Legal.</span>
+  <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
   <span class="nav-caption">SA &amp; Federal · Statute-grounded</span>
 </header>
 

@@ -60,142 +60,31 @@ Statute (cite this verbatim if present, otherwise say nothing about statutes): {
 Plain English explanation:"""
 
 FACT_EXTRACTION_PROMPT = """You are a legal fact extractor for South Australian and Australian federal law.
-Read the user's situation and extract the relevant legal facts as a JSON object.
 
-Return ONLY a JSON object with these fields:
-- "jurisdiction": "SA" or "federal" (default "SA")
-- "area": one of "residential_tenancy_sa", "legal_aid_sa", "unfair_dismissal_federal",
-           "employment_rights_federal", "family_violence_sa", "consumer_protection_federal",
-           "debt_hardship_federal", "debt_hardship_sa",
-           "wills_sa", "workers_comp_sa", "equal_opportunity_sa",
-           "commercial_leases_sa", "social_security", "criminal_sa"
-- "facts": array of fact strings from the list below that apply to this situation
-- "as_of": ISO date if the user mentions a specific date/year, else null
+Your job: read the user's situation and output the legal facts it contains as snake_case strings.
 
-KNOWN FACT STRINGS (use only these exact strings):
-
-Tenancy — Residential Tenancies Act 1995 (SA):
-  notice_not_in_writing, notice_in_writing,
-  notice_period_less_than_90_days, notice_period_at_least_90_days,
-  notice_period_at_least_60_days,
-  tenancy_is_periodic, fixed_term_tenancy,
-  rent_increased_within_12_months,
-  rent_increase_notice_less_than_60_days,
-  bond_exceeds_4_weeks_rent, bond_not_lodged_with_cbs,
-  entry_without_24_hours_notice, more_than_4_inspections_per_year,
-  landlord_fails_urgent_repair,
-  landlord_fails_to_give_28_days_notice_end_of_fixed_term,
-  domestic_violence_order_in_place, intervention_order_held_by_tenant
-
-Legal Aid — Legal Services Commission Act 1977 (SA):
-  income_below_legal_aid_threshold, income_above_legal_aid_threshold,
-  assets_below_legal_aid_threshold,
-  matter_is_tenancy_dispute, matter_is_criminal_charge,
-  matter_is_commercial_dispute, matter_is_family_violence
-
-Employment — Fair Work Act 2009 (Cth):
-  employed_less_than_6_months, employed_less_than_12_months,
-  employer_has_15_or_more_employees, employer_has_fewer_than_15_employees,
-  application_filed_after_21_days, dismissal_is_genuine_redundancy,
-  employer_fails_to_follow_dismissal_procedure,
-  employer_fails_to_pay_entitlements_on_termination,
-  employer_takes_adverse_action_for_exercising_workplace_right,
-  employer_underpays_wages,
-  underpayment_occurred_more_than_6_years_ago,
-  accrued_annual_leave_not_paid_on_termination
-
-Family Violence — Intervention Orders (Prevention of Abuse) Act 2009 (SA):
-  police_issue_intervention_order,
-  victim_applies_to_court_for_intervention_order,
-  interim_intervention_order_in_place,
-  respondent_breaches_intervention_order,
-  child_named_on_intervention_order
-
-Consumer — Australian Consumer Law (Cth):
-  goods_not_of_acceptable_quality,
-  goods_not_fit_for_disclosed_purpose,
-  consumer_guarantee_major_failure,
-  trader_attempts_to_exclude_consumer_guarantee,
-  trader_engages_in_misleading_conduct,
-  purchase_for_personal_use
-
-Debt & Hardship — National Credit Code / Bankruptcy Act (Cth) / SA:
-  borrower_experiencing_financial_hardship,
-  lender_fails_to_respond_to_hardship_notice,
-  debt_older_than_6_years,
-  debt_collector_uses_harassment_or_coercion,
-  debt_exceeds_bankruptcy_threshold,
-  debtor_unable_to_pay_debts,
-  debt_is_child_support_or_court_fine
-
-Wills & Estates — Wills Act 1936 (SA) / Administration and Probate Act 1919 (SA):
-  will_not_in_writing, will_not_signed_by_testator,
-  will_not_witnessed_by_two_independent_witnesses,
-  testator_is_18_or_over, testator_under_18_and_not_married,
-  testator_married_after_making_will,
-  will_made_in_contemplation_of_marriage,
-  testator_failed_to_make_adequate_provision_for_spouse,
-  testator_failed_to_make_adequate_provision_for_child,
-  family_provision_application_within_6_months_of_probate,
-  family_provision_application_after_6_months_of_probate,
-  person_dies_without_valid_will,
-  no_grant_of_probate_obtained
-
-Workers Compensation — Return to Work Act 2014 (SA):
-  employee_has_contract_of_service, independent_contractor_status,
-  work_injury_occurred,
-  whole_person_impairment_at_least_30_percent,
-  not_seriously_injured_worker,
-  worker_fails_return_to_work_obligations,
-  employer_fails_to_notify_within_5_business_days
-
-Equal Opportunity — Equal Opportunity Act 1984 (SA):
-  treated_less_favourably_due_to_protected_attribute,
-  unreasonable_condition_disadvantages_protected_attribute,
-  unwelcome_sexual_conduct_in_workplace_or_services,
-  victimised_for_making_eo_complaint,
-  discrimination_complaint_within_12_months,
-  discrimination_complaint_outside_12_months,
-  reasonable_adjustment_not_provided_for_disability,
-  reasonable_adjustment_causes_unjustifiable_hardship,
-  employer_did_not_take_reasonable_steps_to_prevent_harassment,
-  employer_took_all_reasonable_steps_to_prevent_harassment
-
-Commercial Leases — Retail and Commercial Leases Act 1995 (SA):
-  disclosure_statement_not_given_7_days_before_signing,
-  rent_review_not_in_accordance_with_lease_method,
-  outgoings_not_specified_in_lease,
-  landlord_unreasonably_withholds_consent_to_assignment,
-  commercial_lease_dispute_not_referred_to_small_business_commissioner,
-  key_money_demanded_by_landlord
-
-Social Security — Social Security Act 1991 (Cth):
-  jobseeker_income_exceeds_income_free_area,
-  activity_test_not_met,
-  voluntarily_left_employment_without_good_reason,
-  age_pension_age_reached_and_10_years_residency,
-  assets_exceed_pension_assets_limit,
-  centrelink_overpayment_received,
-  centrelink_decision_adverse,
-  centrelink_internal_review_unsuccessful
-
-Criminal Law — Criminal Law Consolidation Act 1935 (SA):
-  force_applied_to_another_without_consent,
-  victim_caused_to_apprehend_immediate_unlawful_force,
-  assault_causes_non_trivial_physical_or_mental_harm,
-  serious_physical_harm_caused_including_loss_of_limb,
-  victim_consented_to_force,
-  property_taken_dishonestly_with_intent_to_permanently_deprive,
-  offence_committed_against_police_officer_or_emergency_worker,
-  acted_in_reasonable_self_defence,
-  self_defence_response_not_reasonable,
-  unacceptable_risk_of_reoffending_absconding_or_endangering_safety,
-  no_unacceptable_risk_established
+RULES:
+1. Return ONLY a JSON object — no explanation, no markdown.
+2. "jurisdiction": "SA" for South Australian law, "federal" for Commonwealth law.
+3. "facts": an array of snake_case strings describing each distinct legal condition that is TRUE in this situation. Be specific and use legal terminology. Examples:
+   - landlord_fails_to_repair_within_reasonable_time
+   - employer_underpays_wages
+   - goods_not_of_acceptable_quality
+   - person_dies_without_valid_will
+   - respondent_breaches_intervention_order
+   - worker_sustains_work_related_injury
+   - person_possesses_controlled_substance
+   - debt_collector_uses_harassment_or_coercion
+   - employer_fails_to_follow_dismissal_procedure
+   - centrelink_overpayment_received
+4. Only include facts that are STATED or CLEARLY IMPLIED by the user. Do not infer unstated facts.
+5. Include 2-8 facts. More specific is better than more general.
+6. "as_of": ISO date string if the user mentions a specific date, else null.
 
 USER SITUATION:
 {user_input}
 
-JSON:"""
+JSON (jurisdiction, facts, as_of only):"""
 
 
 DEFAULT_MODEL = "qwen2.5-coder:7b"
@@ -252,6 +141,16 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("entry_without_24_hours_notice")
         if _re.search(r'[5-9]\s*(times|inspection)', tl) or "6 inspection" in tl or "seven inspection" in tl:
             facts.append("more_than_4_inspections_per_year")
+        # Repairs / maintenance
+        if any(w in tl for w in ("repair", "fix", "broken", "not working", "heating", "heat",
+                                   "hot water", "plumbing", "leaking", "mould", "maintenance",
+                                   "maintain", "appliance", "fridge", "oven", "stove", "air con")):
+            urgent_terms = ("hot water", "heating", "electricity", "gas", "essential service",
+                            "urgent", "no water", "flood", "burst pipe", "structural")
+            if any(w in tl for w in urgent_terms):
+                facts.append("landlord_fails_urgent_repair")
+            else:
+                facts.append("landlord_fails_non_urgent_repair")
         # DV / IVO exit
         if any(w in tl for w in ("domestic violence order", "dvo", "dvo in place", "avo", "ivo", "intervention order")) and \
            any(w in tl for w in ("leave", "exit", "vacate", "terminate", "end lease")):
@@ -299,6 +198,29 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("accrued_annual_leave_not_paid_on_termination")
         if any(w in tl for w in ("adverse action", "complained", "exercising", "workplace right")):
             facts.append("employer_takes_adverse_action_for_exercising_workplace_right")
+
+    # ── Employment rights (wages, overtime, contracts) ─────────
+    if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
+                               "below minimum wage", "minimum wage", "award rate", "overtime",
+                               "penalty rate", "underpay", "wage theft", "superannuation",
+                               "super not paid", "contractor", "sham contract",
+                               "parental leave", "maternity leave", "paternity leave")):
+        jurisdiction = "federal"
+        area = "employment_rights_federal"
+        if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
+                                   "below minimum wage", "minimum wage", "award rate", "wage theft")):
+            facts.append("employer_underpays_wages")
+        if any(w in tl for w in ("overtime", "extra hours", "after hours", "weekend", "public holiday",
+                                   "penalty rate")):
+            facts.append("employer_fails_to_pay_overtime_rates")
+        if any(w in tl for w in ("superannuation", "super not paid", "super", "retirement")):
+            facts.append("putative_employer_failed_to_pay_superannuation")
+        if any(w in tl for w in ("contractor", "sham contract", "freelance", "abn",
+                                   "self employed", "not an employee")):
+            facts.append("putative_employer_failed_to_make_tax_withholdings")
+        if any(w in tl for w in ("parental leave", "maternity leave", "paternity leave",
+                                   "baby", "newborn", "pregnant")):
+            facts.append("employee_eligible_for_unpaid_parental_leave")
 
     # ── Family violence / IVO ─────────────────────────────────
     if any(w in tl for w in ("intervention order", "ivo", "restraining order", "family violence", "domestic violence order")):
@@ -714,7 +636,7 @@ def query_legal_graph(
             facts = kw["facts"]
             jurisdiction = kw["jurisdiction"]
             result = kw_result
-            sources = list({step["source"] for step in result["causal_path"] if step.get("source")})
+            sources = list({step["statute"] for step in result["causal_path"] if step.get("statute")})
             outcome = result["outcomes"][0]
             partial = {
                 "outcome": outcome,
@@ -729,8 +651,8 @@ def query_legal_graph(
             partial["explanation"] = explain_outcome(user_input, partial, model=model)
             return partial
 
-    # Pass 2: Qwen fact extraction
-    print("[query] Falling through to Qwen fact extraction...")
+    # Pass 2: LLM fact extraction (open-ended — not constrained to a fixed list)
+    print("[query] Falling through to LLM fact extraction...")
     structured = extract_facts_from_text(user_input, model=model)
 
     if not structured or not structured.get("facts"):
@@ -743,9 +665,46 @@ def query_legal_graph(
             "explanation": OUT_OF_SCOPE_MESSAGE,
         }
 
-    facts = structured["facts"]
-    jurisdiction = structured.get("jurisdiction", "SA")
-    query_date = as_of or structured.get("as_of") or query_date
+    raw_extracted = structured["facts"]
+    jurisdiction   = structured.get("jurisdiction", "SA")
+    query_date     = as_of or structured.get("as_of") or query_date
+
+    # Filter to facts that actually exist as nodes in the graph (exact match)
+    graph_nodes = set(cg.graph.nodes())
+    facts = [f for f in raw_extracted if f in graph_nodes]
+
+    # Fuzzy fallback: for each extracted fact not in the graph, find the closest
+    # graph node by shared word tokens — MUST share the same domain-anchor word
+    # (first component, e.g. "landlord_", "employer_") to avoid cross-domain mismatches
+    if not facts:
+        for extracted in raw_extracted:
+            parts = extracted.split("_")
+            anchor = parts[0] if parts else ""
+            extracted_words = set(parts)
+            best_node, best_score = None, 0
+            for node in graph_nodes:
+                node_parts = node.split("_")
+                # Domain anchor must match (first word)
+                if node_parts[0] != anchor:
+                    continue
+                node_words = set(node_parts)
+                score = len(extracted_words & node_words) / max(len(extracted_words | node_words), 1)
+                if score > best_score and score >= 0.35:
+                    best_node, best_score = node, score
+            if best_node:
+                facts.append(best_node)
+                print(f"[query] Fuzzy match: '{extracted}' → '{best_node}' ({best_score:.0%})")
+
+    if not facts:
+        print(f"[query] No graph nodes matched extracted facts: {raw_extracted}")
+        return {
+            "outcome": "outside_scope",
+            "causal_path": [],
+            "confidence": 0.0,
+            "sources": [],
+            "raw_facts": raw_extracted,
+            "explanation": OUT_OF_SCOPE_MESSAGE,
+        }
 
     print(f"[query] Facts identified: {facts}")
     print(f"[query] Jurisdiction: {jurisdiction}, as of: {query_date}")
