@@ -84,12 +84,16 @@ class LegalCausalGraph:
     def save(self) -> None:
         data = nx.node_link_data(self.graph)
         with sqlite3.connect(self.db_path) as conn:
+            # Ensure name column has a unique index so INSERT OR REPLACE works
             conn.execute(
-                "INSERT INTO graph_store (name, data) VALUES (?, ?)",
+                "CREATE UNIQUE INDEX IF NOT EXISTS idx_graph_store_name ON graph_store(name)"
+            )
+            conn.execute(
+                "INSERT OR REPLACE INTO graph_store (name, data) VALUES (?, ?)",
                 ("main", json.dumps(data)),
             )
             conn.execute(
-                "INSERT INTO graph_store (name, data) VALUES (?, ?)",
+                "INSERT OR REPLACE INTO graph_store (name, data) VALUES (?, ?)",
                 ("conjunction_gates", json.dumps(self._conjunction_gates)),
             )
             conn.commit()

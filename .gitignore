@@ -2,5 +2,6 @@ __pycache__/
 *.pyc
 *.pyo
 .DS_Store
-legal_graph.db
+legal_graph.db-shm
+legal_graph.db-wal
 .env
