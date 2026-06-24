@@ -1,16 +1,16 @@
 """User feedback store for CGLA-Legal.
 
-Every answer shown in the web UI has a "Flag this answer" button.
-When a user submits feedback, it is stored here and optionally applied
-to the causal graph:
+Every chat answer has a "Flag this answer" button. When submitted:
 
-  wrong_outcome       → weaken the edges that produced the reported outcome
-  should_be_answerable→ logged as an unserviced demand (gap in the graph)
-  incomplete / other  → stored for manual review; no automatic graph change
-  law_changed         → stored for manual review; edges flagged
+  wrong_outcome         → weakens edges that caused the bad outcome
+                          AND strengthens edges toward the expected outcome
+                          (if user provided one) — the graph self-corrects.
+  should_be_answerable  → stored as a gap signal for manual graph expansion.
+  incomplete / other    → stored for manual review only.
+  law_changed           → stored; edges flagged for review.
 
-Graph changes are conservative: only wrong_outcome triggers automatic weakening.
-All others require a human (via /admin/feedback) to apply them deliberately.
+All changes store the original confidence values so any action can be
+fully reversed via reverse_feedback() without damaging the model.
 """
 
 import json
@@ -29,7 +29,6 @@ FEEDBACK_TYPES = {
 
 
 class FeedbackStore:
-    """Persists user feedback and provides graph-learning actions."""
 
     def __init__(self, db_path: str = "legal_graph.db"):
         self.db_path = db_path
@@ -44,18 +43,29 @@ class FeedbackStore:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS user_feedback (
-                    id            INTEGER PRIMARY KEY AUTOINCREMENT,
-                    question      TEXT    NOT NULL,
-                    outcome       TEXT    NOT NULL,
-                    feedback_type TEXT    NOT NULL,
-                    expected      TEXT    DEFAULT '',
-                    raw_facts     TEXT    DEFAULT '[]',
-                    jurisdiction  TEXT    DEFAULT 'SA',
-                    applied       INTEGER DEFAULT 0,
-                    created_at    TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    id                INTEGER PRIMARY KEY AUTOINCREMENT,
+                    question          TEXT    NOT NULL,
+                    outcome           TEXT    NOT NULL,
+                    feedback_type     TEXT    NOT NULL,
+                    expected          TEXT    DEFAULT '',
+                    expected_outcome  TEXT    DEFAULT '',
+                    raw_facts         TEXT    DEFAULT '[]',
+                    jurisdiction      TEXT    DEFAULT 'SA',
+                    original_state    TEXT    DEFAULT '{}',
+                    applied           INTEGER DEFAULT 0,
+                    created_at        TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 )
                 """
             )
+            # Add columns that may be missing on existing DBs (safe to call on new DBs too)
+            for col, definition in [
+                ("expected_outcome", "TEXT DEFAULT ''"),
+                ("original_state",   "TEXT DEFAULT '{}'"),
+            ]:
+                try:
+                    conn.execute(f"ALTER TABLE user_feedback ADD COLUMN {col} {definition}")
+                except Exception:
+                    pass  # Column already exists
             conn.commit()
 
     # ------------------------------------------------------------------
@@ -68,22 +78,24 @@ class FeedbackStore:
         outcome: str,
         feedback_type: str,
         expected: str = "",
+        expected_outcome: str = "",
         raw_facts: Optional[List[str]] = None,
         jurisdiction: str = "SA",
     ) -> int:
-        """Persist one feedback item and return its row id."""
         with sqlite3.connect(self.db_path) as conn:
             cur = conn.execute(
                 """
                 INSERT INTO user_feedback
-                    (question, outcome, feedback_type, expected, raw_facts, jurisdiction)
-                VALUES (?, ?, ?, ?, ?, ?)
+                    (question, outcome, feedback_type, expected, expected_outcome,
+                     raw_facts, jurisdiction)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     question,
                     outcome,
                     feedback_type,
                     expected or "",
+                    expected_outcome or "",
                     json.dumps(raw_facts or []),
                     jurisdiction,
                 ),
@@ -100,7 +112,8 @@ class FeedbackStore:
             cur = conn.execute(
                 """
                 SELECT id, question, outcome, feedback_type, expected,
-                       raw_facts, jurisdiction, applied, created_at
+                       expected_outcome, raw_facts, jurisdiction,
+                       original_state, applied, created_at
                 FROM user_feedback
                 ORDER BY created_at DESC
                 LIMIT ?
@@ -110,23 +123,28 @@ class FeedbackStore:
             rows = cur.fetchall()
         return [
             {
-                "id":            r[0],
-                "question":      r[1],
-                "outcome":       r[2],
-                "feedback_type": r[3],
-                "expected":      r[4],
-                "raw_facts":     json.loads(r[5] or "[]"),
-                "jurisdiction":  r[6],
-                "applied":       bool(r[7]),
-                "created_at":    r[8],
-                "type_label":    FEEDBACK_TYPES.get(r[3], r[3]),
+                "id":               r[0],
+                "question":         r[1],
+                "outcome":          r[2],
+                "feedback_type":    r[3],
+                "expected":         r[4],
+                "expected_outcome": r[5] or "",
+                "raw_facts":        json.loads(r[6] or "[]"),
+                "jurisdiction":     r[7],
+                "original_state":   json.loads(r[8] or "{}"),
+                "applied":          bool(r[9]),
+                "created_at":       r[10],
+                "type_label":       FEEDBACK_TYPES.get(r[3], r[3]),
             }
             for r in rows
         ]
 
+    def get_by_id(self, feedback_id: int) -> Optional[Dict[str, Any]]:
+        items = self.get_all(limit=10000)
+        return next((i for i in items if i["id"] == feedback_id), None)
+
     def get_pending(self) -> List[Dict[str, Any]]:
-        all_items = self.get_all()
-        return [i for i in all_items if not i["applied"]]
+        return [i for i in self.get_all() if not i["applied"]]
 
     def count_pending(self) -> int:
         with sqlite3.connect(self.db_path) as conn:
@@ -136,54 +154,175 @@ class FeedbackStore:
             return cur.fetchone()[0]
 
     # ------------------------------------------------------------------
-    # Apply feedback to graph
+    # Apply feedback to graph — returns detailed change log
     # ------------------------------------------------------------------
 
     def apply_to_graph(self, feedback_id: int, cg) -> Dict[str, Any]:
-        """Apply a single feedback item to the causal graph.
+        """Apply feedback to the causal graph. Stores original state for reversal.
 
-        wrong_outcome → weaken edges that caused the reported outcome
-        All others    → mark applied (no auto graph edit)
-
-        Returns {"applied": bool, "action": str}
+        Returns:
+            {
+              "applied": bool,
+              "changes": [{"fact": str, "edge": str, "old_conf": float, "new_conf": float, "action": str}],
+              "summary": str   # human-readable description of what changed
+            }
         """
-        with sqlite3.connect(self.db_path) as conn:
-            cur = conn.execute(
-                """
-                SELECT outcome, feedback_type, raw_facts, jurisdiction, applied
-                FROM user_feedback WHERE id = ?
-                """,
-                (feedback_id,),
-            )
-            row = cur.fetchone()
+        item = self.get_by_id(feedback_id)
+        if not item:
+            return {"applied": False, "changes": [], "summary": "Feedback not found."}
+        if item["applied"]:
+            return {"applied": False, "changes": [], "summary": "Already applied."}
 
-        if not row:
-            return {"applied": False, "action": "not_found"}
+        outcome         = item["outcome"]
+        feedback_type   = item["feedback_type"]
+        raw_facts       = item["raw_facts"]
+        jurisdiction    = item["jurisdiction"]
+        expected_outcome = item["expected_outcome"]
 
-        outcome, feedback_type, raw_facts_json, jurisdiction, already_applied = row
-        if already_applied:
-            return {"applied": False, "action": "already_applied"}
-
-        raw_facts: List[str] = json.loads(raw_facts_json or "[]")
-        action = "marked_reviewed"
+        changes: List[Dict[str, Any]] = []
+        original_state: Dict[str, Any] = {}
 
         if feedback_type == "wrong_outcome" and raw_facts:
-            weakened = 0
+            # 1. Weaken the wrong edges
             for fact in raw_facts:
                 edges = cg.get_edges_for_fact(fact, jurisdiction=jurisdiction)
                 for edge in edges:
                     if edge["effect"] == outcome:
+                        old_conf = cg.get_edge_confidence(fact, outcome, None)
+                        original_state[f"{fact}→{outcome}"] = old_conf
                         cg.weaken_edge(fact, outcome, None)
-                        weakened += 1
-            if weakened:
-                cg.save()
-                action = f"weakened_{weakened}_edges"
+                        new_conf = cg.get_edge_confidence(fact, outcome, None)
+                        changes.append({
+                            "fact":     fact,
+                            "edge":     f"{fact} → {outcome}",
+                            "old_conf": round(old_conf, 3),
+                            "new_conf": round(new_conf, 3),
+                            "action":   "weakened",
+                        })
 
+            # 2. Strengthen the correct edges (if user told us the expected outcome)
+            if expected_outcome:
+                for fact in raw_facts:
+                    edges = cg.get_edges_for_fact(fact, jurisdiction=jurisdiction)
+                    edge_effects = {e["effect"] for e in edges}
+                    if expected_outcome in edge_effects:
+                        # Edge exists — strengthen it
+                        old_conf = cg.get_edge_confidence(fact, expected_outcome, None)
+                        original_state[f"{fact}→{expected_outcome}"] = old_conf
+                        cg.strengthen_edge(fact, expected_outcome, None)
+                        new_conf = cg.get_edge_confidence(fact, expected_outcome, None)
+                        changes.append({
+                            "fact":     fact,
+                            "edge":     f"{fact} → {expected_outcome}",
+                            "old_conf": round(old_conf, 3),
+                            "new_conf": round(new_conf, 3),
+                            "action":   "strengthened",
+                        })
+                    else:
+                        # Edge doesn't exist yet — create it with moderate starting confidence
+                        cg.add_edge(
+                            cause=fact,
+                            effect=expected_outcome,
+                            condition=None,
+                            provenance="user_verified",
+                            jurisdiction=jurisdiction,
+                        )
+                        cg.strengthen_edge(fact, expected_outcome, None)
+                        new_conf = cg.get_edge_confidence(fact, expected_outcome, None)
+                        original_state[f"{fact}→{expected_outcome}:new"] = True
+                        changes.append({
+                            "fact":     fact,
+                            "edge":     f"{fact} → {expected_outcome}",
+                            "old_conf": 0.0,
+                            "new_conf": round(new_conf, 3),
+                            "action":   "created",
+                        })
+
+            if changes:
+                cg.save()
+
+        # Build summary string
+        weakened   = [c for c in changes if c["action"] == "weakened"]
+        corrected  = [c for c in changes if c["action"] in ("strengthened", "created")]
+        parts = []
+        if weakened:
+            parts.append(
+                f"Weakened {len(weakened)} path(s) to '{outcome.replace('_',' ')}'"
+            )
+        if corrected:
+            parts.append(
+                f"strengthened {len(corrected)} path(s) to '{expected_outcome.replace('_',' ')}'"
+            )
+        summary = " · ".join(parts) if parts else "Stored for manual review."
+
+        # Persist original state for reversal
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
-                "UPDATE user_feedback SET applied = 1 WHERE id = ?",
+                "UPDATE user_feedback SET applied = 1, original_state = ? WHERE id = ?",
+                (json.dumps(original_state), feedback_id),
+            )
+            conn.commit()
+
+        return {"applied": True, "changes": changes, "summary": summary}
+
+    # ------------------------------------------------------------------
+    # Reverse a previously applied feedback item
+    # ------------------------------------------------------------------
+
+    def reverse_feedback(self, feedback_id: int, cg) -> Dict[str, Any]:
+        """Undo a previously applied feedback item.
+
+        Restores edge confidences to their pre-feedback values.
+        Removes edges that were created from scratch (did not exist before).
+
+        Returns {"reversed": bool, "summary": str}
+        """
+        item = self.get_by_id(feedback_id)
+        if not item:
+            return {"reversed": False, "summary": "Feedback not found."}
+        if not item["applied"]:
+            return {"reversed": False, "summary": "This feedback was never applied."}
+
+        original_state = item["original_state"]
+        if not original_state:
+            return {"reversed": False, "summary": "No original state stored — cannot reverse."}
+
+        outcome          = item["outcome"]
+        expected_outcome = item["expected_outcome"]
+        jurisdiction     = item["jurisdiction"]
+        restored = []
+
+        for key, value in original_state.items():
+            if key.endswith(":new"):
+                # Edge was created from scratch — remove it
+                parts = key.replace(":new", "").split("→")
+                if len(parts) == 2:
+                    fact, eff = parts
+                    if cg.graph.has_edge(fact, eff):
+                        cg.graph.remove_edge(fact, eff)
+                        restored.append(f"Removed created edge {fact} → {eff}")
+            else:
+                # Restore old confidence
+                parts = key.split("→")
+                if len(parts) == 2:
+                    fact, eff = parts
+                    key_name = "none"
+                    if cg.graph.has_edge(fact, eff, key=key_name):
+                        cg.graph.edges[fact, eff, key_name]["confidence"] = value
+                        restored.append(
+                            f"Restored {fact} → {eff} to {round(value, 3):.1%}"
+                        )
+
+        if restored:
+            cg.save()
+
+        # Mark as un-applied so it can be re-applied later
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                "UPDATE user_feedback SET applied = 0, original_state = '{}' WHERE id = ?",
                 (feedback_id,),
             )
             conn.commit()
 
-        return {"applied": True, "action": action}
+        summary = f"Reversed: {'; '.join(restored)}" if restored else "Nothing to restore."
+        return {"reversed": True if restored else False, "summary": summary}
