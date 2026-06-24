@@ -184,9 +184,12 @@ class LegalCausalGraph:
         valid_until: Optional[str] = None,
         jurisdiction: Optional[str] = "SA",
         source: Optional[str] = None,
+        statute: Optional[str] = None,
     ) -> None:
         """Add a new legal causal edge."""
         key = condition or "none"
+        # Accept either 'statute' or legacy 'source' for the statute reference
+        statute_ref = statute or source
         if not self.graph.has_edge(cause, effect, key=key):
             self.graph.add_edge(
                 cause,
@@ -200,7 +203,7 @@ class LegalCausalGraph:
                 valid_from=valid_from,
                 valid_until=valid_until,
                 jurisdiction=jurisdiction,
-                source=source,
+                statute=statute_ref,
             )
             if cause not in self.graph:
                 self.graph.add_node(cause, node_type="legal_fact")
@@ -264,7 +267,7 @@ class LegalCausalGraph:
                 "key": key,
                 "confidence": data.get("confidence", 0.0),
                 "trial_count": data.get("trial_count", 0),
-                "source": data.get("source"),
+                "statute": data.get("statute") or data.get("source"),
                 "jurisdiction": data.get("jurisdiction"),
                 "valid_from": data.get("valid_from"),
                 "valid_until": data.get("valid_until"),
@@ -340,7 +343,7 @@ class LegalCausalGraph:
                     "cause": current,
                     "effect": effect,
                     "confidence": edge["confidence"],
-                    "source": edge.get("source"),
+                    "statute": edge.get("statute") or edge.get("source"),
                     "jurisdiction": edge.get("jurisdiction"),
                 })
                 if self._is_terminal_outcome(effect):
@@ -367,7 +370,7 @@ class LegalCausalGraph:
                         "cause": f"[{gate_label}]",
                         "effect": effect,
                         "confidence": gate["confidence"],
-                        "source": gate.get("source"),
+                        "statute": gate.get("statute") or gate.get("source"),
                         "jurisdiction": gate.get("jurisdiction"),
                     })
                     if self._is_terminal_outcome(effect):
@@ -395,7 +398,7 @@ class LegalCausalGraph:
                     valid_from=edge.get("valid_from"),
                     valid_until=edge.get("valid_until"),
                     jurisdiction=edge.get("jurisdiction", "SA"),
-                    source=edge.get("source"),
+                    source=edge.get("statute") or edge.get("source"),
                     confidence=edge.get("confidence", 0.8),
                 )
                 continue
@@ -407,7 +410,7 @@ class LegalCausalGraph:
                 valid_from=edge.get("valid_from"),
                 valid_until=edge.get("valid_until"),
                 jurisdiction=edge.get("jurisdiction", "SA"),
-                source=edge.get("source"),
+                statute=edge.get("statute") or edge.get("source"),
             )
             key = edge.get("condition") or "none"
             if self.graph.has_edge(edge["cause"], edge["effect"], key=key):

@@ -43,21 +43,21 @@ OUT_OF_SCOPE_MESSAGE = (
 )
 
 EXPLAIN_PROMPT = """You are a legal information assistant explaining the result of a legal graph query.
-The causal graph has already determined the legal outcome — your job is to translate it into plain English.
+The causal graph has already determined the legal outcome — your ONLY job is to translate it into plain English.
 
-Rules you MUST follow:
-1. State what the law says and what the outcome is. Be direct.
-2. Cite the statute provided (if any).
-3. Do NOT tell the person what they should do. Do NOT use words like "should", "must", "recommend", "advise", "suggest".
-4. End with exactly this sentence: "For advice about your specific situation, contact a lawyer or Legal Aid SA on 1300 366 424."
-5. Write 2-4 sentences maximum. No bullet points. No headings.
+STRICT RULES — violation is not permitted:
+1. State what the legal outcome is, in plain English. Be direct.
+2. STATUTE RULE: If a statute is shown below, quote it exactly as written and cite it. If the statute field is empty or says "none", do NOT mention any act, section number, or year. Do not invent or guess any statute. Do not write phrases like "under Australian law" or "under the Fair Work Act" unless that exact act is in the statute field below.
+3. Do NOT use the words: should, must, recommend, advise, suggest, ensure, consider.
+4. End with EXACTLY this sentence, nothing after it: "For advice about your specific situation, contact a lawyer or Legal Aid SA on 1300 366 424."
+5. Maximum 3 sentences before the contact line. No bullet points. No headings.
 
-Situation described: {user_input}
-Legal outcome determined by graph: {outcome}
-Causal reasoning: {causal_summary}
-Statute: {statute}
+Situation: {user_input}
+Outcome determined by graph: {outcome}
+Reasoning chain: {causal_summary}
+Statute (cite this verbatim if present, otherwise say nothing about statutes): {statute}
 
-Plain English explanation (2-4 sentences, no action advice):"""
+Plain English explanation:"""
 
 FACT_EXTRACTION_PROMPT = """You are a legal fact extractor for South Australian and Australian federal law.
 Read the user's situation and extract the relevant legal facts as a JSON object.
@@ -640,7 +640,7 @@ def explain_outcome(
         for s in causal_path
     ) if causal_path else outcome.replace("_", " ")
 
-    statute = sources[0] if sources else ""
+    statute = sources[0] if sources else "none"
 
     prompt = EXPLAIN_PROMPT.format(
         user_input=user_input[:500],
@@ -670,9 +670,9 @@ def format_causal_path(causal_path: List[Dict]) -> str:
         return "  (no causal path derived)"
     lines = []
     for step in causal_path:
-        source = step.get("source", "")
+        statute = step.get("statute", "")
         conf = step.get("confidence", 0.0)
-        source_str = f"  [{source}]" if source else ""
+        source_str = f"  [{statute}]" if statute else ""
         lines.append(
             f"  {step['cause']} → {step['effect']}"
             f"  (confidence: {conf:.0%}){source_str}"
@@ -758,7 +758,7 @@ def query_legal_graph(
     )
 
     sources = list({
-        step["source"] for step in result["causal_path"] if step.get("source")
+        step["statute"] for step in result["causal_path"] if step.get("statute")
     })
 
     if not result["outcomes"]:
