@@ -11,6 +11,7 @@ from flask import Flask, render_template_string, request, jsonify
 from causal_graph import LegalCausalGraph
 from seed import seed_legal_priors
 from query import query_legal_graph, OUT_OF_SCOPE_MESSAGE
+from user_feedback import FeedbackStore
 
 app = Flask(__name__)
 
@@ -20,6 +21,8 @@ MODEL = os.environ.get("LLM_MODEL", "qwen2.5-coder:7b")
 _cg = LegalCausalGraph(db_path=DB_PATH)
 if _cg.edge_count == 0:
     _cg.seed(seed_legal_priors())
+
+_feedback = FeedbackStore(db_path=DB_PATH)
 
 HTML = """<!DOCTYPE html>
 <html lang="en">
@@ -532,6 +535,110 @@ HTML = """<!DOCTYPE html>
       .examples-grid { grid-template-columns: 1fr; }
       .welcome-heading { font-size: 2rem; }
     }
+
+    /* ── Feedback ── */
+    .feedback-row {
+      margin-top: 1.1rem;
+      padding-top: 1rem;
+      border-top: 1px solid rgba(237,233,225,0.06);
+    }
+
+    .feedback-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      font-family: var(--font-body);
+      font-size: 0.74rem;
+      letter-spacing: 0.05em;
+      color: var(--paper-warm-40);
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+      transition: color 180ms;
+      position: relative;
+    }
+
+    .feedback-toggle::after {
+      content: '';
+      position: absolute;
+      bottom: -1px;
+      left: 0; right: 0;
+      height: 1px;
+      background: currentColor;
+      transform-origin: left center;
+      transform: scaleX(0);
+      transition: transform 280ms ease-out;
+    }
+
+    .feedback-toggle:hover { color: rgba(177,112,112,0.85); }
+    .feedback-toggle:hover::after { transform: scaleX(1); }
+
+    .feedback-panel {
+      display: none;
+      margin-top: 1rem;
+    }
+
+    .feedback-panel.open { display: block; }
+
+    .feedback-form {
+      padding: 1.2rem 1.6rem;
+      transform: rotate(0.25deg);
+      display: flex;
+      flex-direction: column;
+      gap: 0.75rem;
+    }
+
+    .feedback-select {
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      background: rgba(31,29,27,0.04);
+      border: 1px solid rgba(31,29,27,0.18);
+      color: var(--ink-charcoal-deep);
+      padding: 0.45rem 0.6rem;
+      outline: none;
+      cursor: pointer;
+    }
+
+    .feedback-textarea {
+      font-family: var(--font-body);
+      font-size: 0.85rem;
+      background: rgba(31,29,27,0.04);
+      border: 1px solid rgba(31,29,27,0.18);
+      border-bottom: 1.5px solid rgba(31,29,27,0.35);
+      color: var(--ink-charcoal-deep);
+      padding: 0.5rem 0.6rem;
+      resize: vertical;
+      outline: none;
+      min-height: 60px;
+      line-height: 1.5;
+    }
+
+    .feedback-textarea::placeholder { color: rgba(31,29,27,0.35); font-style: italic; }
+
+    .feedback-submit {
+      align-self: flex-start;
+      font-family: var(--font-body);
+      font-size: 0.78rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      background: var(--ink-charcoal-deep);
+      color: var(--paper-warm);
+      border: none;
+      padding: 0.45rem 1.1rem;
+      cursor: pointer;
+      transition: opacity 180ms;
+    }
+
+    .feedback-submit:hover { opacity: 0.8; }
+    .feedback-submit:disabled { opacity: 0.3; cursor: not-allowed; }
+
+    .feedback-confirm {
+      font-family: var(--font-body);
+      font-size: 0.78rem;
+      font-style: italic;
+      color: rgba(31,29,27,0.5);
+    }
   </style>
 </head>
 <body>
@@ -616,6 +723,43 @@ HTML = """<!DOCTYPE html>
   }
 
   let msgId = 0;
+  const _msgStore = new Map();  // id → {question, outcome, rawFacts, jurisdiction}
+  let _currentQ = '';
+
+  function toggleFeedback(id) {
+    const panel = document.getElementById(`fpanel-${id}`);
+    const tog   = document.getElementById(`ftog-${id}`);
+    const open  = panel.classList.toggle('open');
+    tog.textContent = open ? '▾ Hide' : '▸ Flag this answer';
+  }
+
+  async function submitFeedback(id) {
+    const store = _msgStore.get(id);
+    if (!store) return;
+    const type = document.getElementById(`ftype-${id}`).value;
+    const text = document.getElementById(`ftext-${id}`).value.trim();
+    const btn  = document.getElementById(`fbtn-${id}`);
+    const conf = document.getElementById(`fconfirm-${id}`);
+    btn.disabled = true;
+    try {
+      await fetch('/feedback', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          question:      store.question,
+          outcome:       store.outcome,
+          feedback_type: type,
+          expected:      text,
+          raw_facts:     store.rawFacts || [],
+          jurisdiction:  store.jurisdiction || 'SA',
+        }),
+      });
+      conf.textContent = 'Received — thank you. This will help improve the model.';
+    } catch {
+      conf.textContent = 'Could not submit — please try again.';
+      btn.disabled = false;
+    }
+  }
 
   function addUserMsg(text) {
     document.getElementById('welcome')?.remove();
@@ -639,22 +783,51 @@ HTML = """<!DOCTYPE html>
     document.getElementById('typing')?.remove();
   }
 
-  function addSystemMsg(data) {
+  function addSystemMsg(data, question) {
     const id = ++msgId;
     const cls      = outcomeClass(data.outcome);
     const label    = outcomeLabel(data.outcome);
     const expl     = data.explanation || '';
     const isScope  = data.outcome === 'outside_scope';
 
+    // Store context for feedback submission
+    _msgStore.set(id, {
+      question:     question || _currentQ,
+      outcome:      data.outcome,
+      rawFacts:     data.raw_facts || [],
+      jurisdiction: data.jurisdiction || 'SA',
+    });
+
+    const feedbackHtml = `
+      <div class="feedback-row">
+        <button class="feedback-toggle" id="ftog-${id}" onclick="toggleFeedback(${id})">▸ Flag this answer</button>
+        <div class="feedback-panel" id="fpanel-${id}">
+          <div class="feedback-form paper-card">
+            <div class="audit-section-title">Report an issue</div>
+            <select id="ftype-${id}" class="feedback-select">
+              <option value="wrong_outcome">Wrong outcome</option>
+              <option value="incomplete">Incomplete answer</option>
+              <option value="should_be_answerable">Should be answerable (was out of scope)</option>
+              <option value="law_changed">Law has changed</option>
+              <option value="other">Other</option>
+            </select>
+            <textarea id="ftext-${id}" class="feedback-textarea" placeholder="What did you expect? (optional)"></textarea>
+            <button class="feedback-submit" id="fbtn-${id}" onclick="submitFeedback(${id})">Submit</button>
+            <div id="fconfirm-${id}" class="feedback-confirm"></div>
+          </div>
+        </div>
+      </div>`;
+
     let innerHtml = '';
 
     if (isScope) {
-      // Hard-stop: paper card, no Qwen, no audit
+      // Hard-stop: paper card, no audit
       innerHtml = `
         <div class="scope-card paper-card">
           <div class="scope-label">Outside current scope</div>
           <div class="scope-body">${renderMd(expl)}</div>
-        </div>`;
+        </div>
+        ${feedbackHtml}`;
     } else {
       // Build audit trail
       let auditHtml = '';
@@ -704,6 +877,7 @@ HTML = """<!DOCTYPE html>
           </div>
           <div class="response-explanation">${renderMd(expl)}</div>
           ${auditHtml}
+          ${feedbackHtml}
         </div>`;
     }
 
@@ -756,6 +930,7 @@ HTML = """<!DOCTYPE html>
     const q   = inp.value.trim();
     if (!q) return;
 
+    _currentQ = q;
     inp.value = '';
     autoResize(inp);
     document.getElementById('sendBtn').disabled = true;
@@ -771,13 +946,13 @@ HTML = """<!DOCTYPE html>
       });
       const data = await resp.json();
       removeTyping();
-      addSystemMsg(data);
+      addSystemMsg(data, q);
     } catch (err) {
       removeTyping();
       addSystemMsg({
         outcome: 'outside_scope',
         explanation: 'Server error — please try again in a moment.',
-      });
+      }, q);
     } finally {
       document.getElementById('sendBtn').disabled = false;
       inp.focus();
@@ -809,11 +984,136 @@ def query():
 
 @app.route("/health")
 def health():
-    return jsonify({"status": "ok", "edges": _cg.edge_count, "nodes": _cg.node_count})
+    return jsonify({
+        "status": "ok",
+        "edges": _cg.edge_count,
+        "nodes": _cg.node_count,
+        "pending_feedback": _feedback.count_pending(),
+    })
+
+
+@app.route("/feedback", methods=["POST"])
+def feedback():
+    data = request.get_json(force=True)
+    question      = (data.get("question") or "").strip()
+    outcome       = (data.get("outcome") or "outside_scope").strip()
+    feedback_type = (data.get("feedback_type") or "other").strip()
+    expected      = (data.get("expected") or "").strip()
+    raw_facts     = data.get("raw_facts") or []
+    jurisdiction  = (data.get("jurisdiction") or "SA").strip()
+
+    if not question:
+        return jsonify({"saved": False, "error": "question required"}), 400
+
+    fid = _feedback.record(
+        question=question,
+        outcome=outcome,
+        feedback_type=feedback_type,
+        expected=expected,
+        raw_facts=raw_facts,
+        jurisdiction=jurisdiction,
+    )
+
+    # Auto-apply: only for wrong_outcome with known facts — weakens the bad edge immediately
+    action = "stored"
+    if feedback_type == "wrong_outcome" and raw_facts:
+        result = _feedback.apply_to_graph(fid, _cg)
+        action = result.get("action", "stored")
+
+    return jsonify({"saved": True, "id": fid, "action": action})
+
+
+ADMIN_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CGLA-Legal — Feedback</title>
+  <style>
+    body { font-family: Georgia, serif; background: #1F1D1B; color: #EDE9E1; margin: 0; padding: 2rem; }
+    h1 { font-size: 1.4rem; margin-bottom: 0.5rem; }
+    .sub { font-size: 0.8rem; color: rgba(237,233,225,0.4); margin-bottom: 2rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th { text-align: left; border-bottom: 1px solid rgba(237,233,225,0.15); padding: 0.5rem 0.75rem;
+         font-size: 0.7rem; letter-spacing: 0.08em; text-transform: uppercase; color: rgba(237,233,225,0.5); }
+    td { padding: 0.65rem 0.75rem; border-bottom: 1px solid rgba(237,233,225,0.06);
+         vertical-align: top; }
+    tr.pending td { background: rgba(237,233,225,0.03); }
+    tr.applied td { opacity: 0.45; }
+    .q { max-width: 260px; }
+    .badge { display: inline-block; font-size: 0.65rem; letter-spacing: 0.05em;
+             padding: 2px 8px; border: 1px solid currentColor; }
+    .badge.wrong   { color: #b97070; }
+    .badge.scope   { color: #92B4C8; }
+    .badge.law     { color: #c9a56b; }
+    .badge.other   { color: rgba(237,233,225,0.5); }
+    .apply-btn { background: none; border: 1px solid rgba(237,233,225,0.3); color: #EDE9E1;
+                 padding: 3px 10px; font-size: 0.72rem; cursor: pointer; }
+    .apply-btn:hover { background: rgba(237,233,225,0.08); }
+    .none { color: rgba(237,233,225,0.3); font-style: italic; }
+  </style>
+</head>
+<body>
+<h1>CGLA-Legal · Feedback</h1>
+<p class="sub">{{ pending }} item(s) pending review · {{ total }} total</p>
+<table>
+  <thead>
+    <tr>
+      <th>#</th><th>Date</th><th>Question</th><th>Outcome</th>
+      <th>Type</th><th>Expected</th><th>Status</th><th>Action</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for f in items %}
+    <tr class="{{ 'applied' if f.applied else 'pending' }}">
+      <td>{{ f.id }}</td>
+      <td style="white-space:nowrap;font-size:0.72rem">{{ f.created_at[:16] }}</td>
+      <td class="q">{{ f.question[:120] }}{% if f.question|length > 120 %}…{% endif %}</td>
+      <td style="font-size:0.75rem">{{ f.outcome.replace('_',' ') }}</td>
+      <td>
+        {% set cls = 'wrong' if f.feedback_type == 'wrong_outcome'
+                     else 'scope' if f.feedback_type == 'should_be_answerable'
+                     else 'law' if f.feedback_type == 'law_changed'
+                     else 'other' %}
+        <span class="badge {{ cls }}">{{ f.type_label }}</span>
+      </td>
+      <td class="q">
+        {% if f.expected %}<span>{{ f.expected[:100] }}</span>
+        {% else %}<span class="none">—</span>{% endif %}
+      </td>
+      <td>{{ 'Applied' if f.applied else 'Pending' }}</td>
+      <td>
+        {% if not f.applied %}
+        <form method="POST" action="/admin/feedback/apply/{{ f.id }}" style="display:inline">
+          <button class="apply-btn" type="submit">Apply</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</body>
+</html>"""
+
+
+@app.route("/admin/feedback")
+def admin_feedback():
+    items = _feedback.get_all(limit=200)
+    pending = sum(1 for i in items if not i["applied"])
+    return render_template_string(ADMIN_HTML, items=items, pending=pending, total=len(items))
+
+
+@app.route("/admin/feedback/apply/<int:feedback_id>", methods=["POST"])
+def admin_apply_feedback(feedback_id: int):
+    result = _feedback.apply_to_graph(feedback_id, _cg)
+    items = _feedback.get_all(limit=200)
+    pending = sum(1 for i in items if not i["applied"])
+    return render_template_string(ADMIN_HTML, items=items, pending=pending, total=len(items))
 
 
 if __name__ == "__main__":
     port = int(os.environ.get("PORT", 5001))
     print(f"Graph: {_cg.edge_count} edges, {_cg.node_count} nodes")
+    print(f"Pending feedback: {_feedback.count_pending()}")
     print(f"CGLA-Legal → http://localhost:{port}")
     app.run(host="0.0.0.0", port=port, debug=False)
