@@ -55,15 +55,22 @@ OUT_OF_SCOPE_MESSAGE = (
     "or find your nearest Community Legal Centre at **clcsa.org.au**."
 )
 
-EXPLAIN_PROMPT = """Explain this legal outcome in plain English. Use specific details from what the person said.
+EXPLAIN_PROMPT = """You are speaking directly to the person who just asked this legal question. Not explaining it to a third party — talking TO them, like a knowledgeable friend on the phone.
 
-Outcome: {outcome_label} ({domain})
-Facts: {facts_list}
-Legal chain: {causal_steps}
-{statute_line}Person said: "{user_input}"
+They said: "{user_input}"
 
-Return ONLY this JSON, no other text:
-{{"verdict": "One sentence starting with You or Your.", "why": "Why this outcome applies. Use specific amounts or dates from what they said. Cite statute if listed above.", "means": "What this means practically. What they can do now.", "next_step": "One action. End with: contact Legal Aid SA on 1300 366 424."}}"""
+What the law says about their situation:
+Outcome: {outcome_label}
+How it got there: {causal_steps}
+{statute_line}
+Your response MUST:
+- Use their actual dollar amounts, dates, and durations wherever relevant
+- NEVER say "{outcome_label}" as a phrase — translate it into plain words that describe their real situation
+- Tell them what they can physically do today, not just that they have legal rights
+- If you mention SACAT, Legal Aid, or a statute, explain what it is in plain words
+
+Return ONLY this JSON, nothing else:
+{{"verdict": "One sentence in plain language. Example: 'Your bond is $500 too high.' NOT 'bond amount invalid'.", "why": "2-3 sentences. Their specific situation plus the law. Use their numbers. Cite the statute if listed.", "means": "What they can do right now. Name the specific action — write to landlord, apply to SACAT (the tribunal that handles tenancy disputes), etc.", "next_step": "One concrete action today. End with: contact Legal Aid SA on 1300 366 424."}}"""
 
 FACT_EXTRACTION_PROMPT = """You are a legal fact extractor for South Australian and Australian federal law.
 
@@ -676,17 +683,26 @@ def _parse_explanation(raw: Optional[str], outcome: str, statute: str, result: O
     verdict_tail = suffix_verdict.get(suf, "applies to your situation")
     jur_label = "South Australian" if jurisdiction == "SA" else "Australian federal"
 
+    # Build verdict from the causal chain — never emit the raw node name
+    if causal_path:
+        first_cause = causal_path[0].get("cause", "").replace("_", " ")
+        verdict = f"Because {first_cause}, this {verdict_tail} under {jur_label} law."
+    else:
+        verdict = f"Under {jur_label} law, this situation {verdict_tail}."
+
     return {
-        "verdict": f"Under {jur_label} law, your situation results in: {outcome_r}. This {verdict_tail}.",
+        "verdict": verdict,
         "why": (
             f"The facts identified in your situation — {facts_r} — "
-            f"triggered the following legal chain: {chain}{stat_cite}."
+            f"triggered this legal chain: {chain}{stat_cite}. "
+            f"This means the outcome applies directly to you."
         ),
         "means": (
-            f"Because this outcome applies to you, you have a legal position to assert. "
-            f"The causal chain above shows exactly how the law reached this conclusion for your situation."
+            f"You have a legal position here. "
+            f"Contact Legal Aid SA to find out the specific steps you can take — "
+            f"many tenancy and employment matters can be resolved without a lawyer."
         ),
-        "next_step": "Contact Legal Aid SA on 1300 366 424 for advice about your specific situation.",
+        "next_step": "Contact Legal Aid SA on 1300 366 424 for free advice about your specific situation.",
     }
 
 
