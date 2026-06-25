@@ -307,10 +307,41 @@ HTML = """<!DOCTYPE html>
       color: var(--paper-warm);
       max-width: 58ch;
     }
-
     .response-explanation strong {
       font-weight: 500;
       color: var(--paper-warm);
+    }
+
+    /* 4-part structured explanation */
+    .expl-verdict {
+      font-family: var(--font-display);
+      font-size: 1.15rem;
+      color: var(--paper-warm);
+      margin-bottom: 1rem;
+      line-height: 1.3;
+    }
+    .expl-section {
+      margin-bottom: 0.9rem;
+    }
+    .expl-label {
+      font-family: var(--font-body);
+      font-size: 0.72rem;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--paper-warm-40);
+      margin-bottom: 0.2rem;
+    }
+    .expl-body {
+      font-family: var(--font-body);
+      font-size: 0.97rem;
+      line-height: 1.68;
+      color: var(--paper-warm);
+    }
+    .expl-body strong { font-weight: 500; }
+    .expl-next-step {
+      border-left: 2px solid var(--paper-warm-40);
+      padding-left: 0.85rem;
+      margin-top: 1rem;
     }
 
     /* Hard-stop / out-of-scope */
@@ -824,6 +855,27 @@ HTML = """<!DOCTYPE html>
     document.getElementById('typing')?.remove();
   }
 
+  function renderExplanation(data) {
+    var p = data.explanation_parts;
+    if (p && p.verdict) {
+      var html = '<div class="expl-verdict">' + renderMd(p.verdict) + '</div>';
+      if (p.why) {
+        html += '<div class="expl-section"><div class="expl-label">Why</div>'
+             + '<div class="expl-body">' + renderMd(p.why) + '</div></div>';
+      }
+      if (p.means) {
+        html += '<div class="expl-section"><div class="expl-label">What this means for you</div>'
+             + '<div class="expl-body">' + renderMd(p.means) + '</div></div>';
+      }
+      if (p.next_step) {
+        html += '<div class="expl-section expl-next-step"><div class="expl-label">Next step</div>'
+             + '<div class="expl-body">' + renderMd(p.next_step) + '</div></div>';
+      }
+      return html;
+    }
+    return '<div class="response-explanation">' + renderMd(data.explanation || '') + '</div>';
+  }
+
   function addSystemMsg(data, question) {
     const id = ++msgId;
     const cls      = outcomeClass(data.outcome);
@@ -920,7 +972,7 @@ HTML = """<!DOCTYPE html>
             <span class="outcome-dot ${cls}"></span>
             ${escHtml(label)}
           </div>
-          <div class="response-explanation" id="expl-${id}">${renderMd(expl)}</div>
+          <div id="expl-${id}">${renderExplanation(data)}</div>
           ${auditHtml}
           ${feedbackHtml}
         </div>`;
@@ -1034,8 +1086,10 @@ def query():
         return jsonify({"outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE})
     result = query_legal_graph_no_explain(question, _cg, model=MODEL)
     if result.get("outcome") != "outside_scope":
-        explanation = "".join(stream_explain_outcome(question, result, model=MODEL))
-        result["explanation"] = explanation
+        parts = stream_explain_outcome(question, result, model=MODEL)
+        result["explanation_parts"] = parts
+        # plain-text fallback for any callers that still read .explanation
+        result["explanation"] = " ".join(parts.get(k, "") for k in ("verdict", "why", "means", "next_step"))
     else:
         result.setdefault("explanation", OUT_OF_SCOPE_MESSAGE)
     return jsonify(result)

@@ -55,22 +55,23 @@ OUT_OF_SCOPE_MESSAGE = (
     "or find your nearest Community Legal Centre at **clcsa.org.au**."
 )
 
-EXPLAIN_PROMPT = """You are a legal information assistant explaining the result of a legal graph query.
-The causal graph has already determined the legal outcome — your ONLY job is to translate it into plain English.
+EXPLAIN_PROMPT = """You are translating a legal graph result into plain English for a non-lawyer who is scared and needs clear information right now.
 
-STRICT RULES — violation is not permitted:
-1. State what the legal outcome is, in plain English. Be direct.
-2. STATUTE RULE: If a statute is shown below, quote it exactly as written and cite it. If the statute field is empty or says "none", do NOT mention any act, section number, or year. Do not invent or guess any statute. Do not write phrases like "under Australian law" or "under the Fair Work Act" unless that exact act is in the statute field below.
-3. Do NOT use the words: should, must, recommend, advise, suggest, ensure, consider.
-4. End with EXACTLY this sentence, nothing after it: "For advice about your specific situation, contact a lawyer or Legal Aid SA on 1300 366 424."
-5. Maximum 3 sentences before the contact line. No bullet points. No headings.
+The graph has already done all the legal reasoning. Your ONLY job is to fill four fields using ONLY the facts provided below. Do not add any legal reasoning, opinions, or information not explicitly in the facts.
 
-Situation: {user_input}
-Outcome determined by graph: {outcome}
-Reasoning chain: {causal_summary}
-Statute (cite this verbatim if present, otherwise say nothing about statutes): {statute}
+FACTS:
+Outcome: {outcome}
+Causal path: {causal_summary}
+Statute: {statute}
+User situation: {user_input}
 
-Plain English explanation:"""
+Return ONLY this JSON object, nothing else before or after it:
+{{
+  "verdict": "One direct sentence stating what the law says. Start with Your or You.",
+  "why": "The legal reason this outcome applies. If statute is not 'none' cite it verbatim. If statute is 'none' explain using only the causal path — do NOT invent or guess any act, section, or year.",
+  "means": "What this outcome means practically. What they can or cannot do right now as a result.",
+  "next_step": "One concrete action they can take immediately. End with: contact Legal Aid SA on 1300 366 424."
+}}"""
 
 FACT_EXTRACTION_PROMPT = """You are a legal fact extractor for South Australian and Australian federal law.
 
@@ -590,111 +591,47 @@ def explain_outcome(
     )
 
     raw = _call_qwen(prompt, model=model, timeout=45)
-    if not raw or len(raw.strip()) < 20:
-        # Fallback: construct a minimal explanation without Qwen
-        out_label = outcome.replace("_", " ").capitalize()
-        stat_str = f" ({statute})" if statute else ""
-        return (
-            f"Based on the information provided, the legal position is: {out_label}{stat_str}. "
-            "For advice about your specific situation, contact a lawyer or Legal Aid SA on 1300 366 424."
-        )
+    parts = _parse_explanation(raw, outcome, statute)
+    _explain_cache[cache_key] = parts
+    return parts
 
-    # Strip any action words that slipped through
-    explanation = raw.strip()
-    _explain_cache[cache_key] = explanation
-    return explanation
+
+def _parse_explanation(raw: Optional[str], outcome: str, statute: str) -> dict:
+    """Parse LLM JSON response into 4-part explanation dict.
+
+    Falls back to a template dict if parsing fails.
+    """
+    if raw:
+        try:
+            start = raw.find("{")
+            end   = raw.rfind("}") + 1
+            if start >= 0 and end > start:
+                parts = json.loads(raw[start:end])
+                if all(k in parts for k in ("verdict", "why", "means", "next_step")):
+                    return parts
+        except (json.JSONDecodeError, ValueError):
+            pass
+
+    # Template fallback — never hallucinate
+    label = outcome.replace("_", " ").capitalize()
+    return {
+        "verdict": f"{label}.",
+        "why": f"The graph determined: {outcome.replace('_', ' ')}.",
+        "means": "See the causal reasoning above for details.",
+        "next_step": "Contact Legal Aid SA on 1300 366 424 for advice about your specific situation.",
+    }
 
 
 def stream_explain_outcome(
     user_input: str,
     result: Dict[str, Any],
     model: str = DEFAULT_MODEL,
-):
-    """Yield explanation text chunks via streaming (generator).
+) -> dict:
+    """Return the 4-part explanation dict for a graph result.
 
-    Uses Anthropic streaming when available; falls back to returning
-    the full non-streamed explanation as a single chunk.
+    Alias kept for import compatibility with app.py.
     """
-    outcome = result.get("outcome", "")
-    sources = result.get("sources", [])
-    causal_path = result.get("causal_path", [])
-    statute = sources[0] if sources else "none"
-
-    # Cache hit — yield in one chunk, no LLM call
-    cache_key = f"{outcome}||{statute}"
-    if cache_key in _explain_cache:
-        yield _explain_cache[cache_key]
-        return
-
-    causal_summary = " → ".join(
-        f"{s['cause'].replace('_',' ')} → {s['effect'].replace('_',' ')}"
-        for s in causal_path
-    ) if causal_path else outcome.replace("_", " ")
-
-    prompt = EXPLAIN_PROMPT.format(
-        user_input=user_input[:500],
-        outcome=outcome.replace("_", " "),
-        causal_summary=causal_summary,
-        statute=statute,
-    )
-
-    # Try Ollama streaming first
-    if REQUESTS_AVAILABLE:
-        try:
-            payload = {
-                "model": model,
-                "prompt": prompt,
-                "stream": True,
-                "options": {"num_ctx": 2048, "temperature": 0.1},
-            }
-            full = ""
-            with requests.post(OLLAMA_URL, json=payload, stream=True, timeout=60) as r:
-                r.raise_for_status()
-                for line in r.iter_lines():
-                    if not line:
-                        continue
-                    try:
-                        chunk = json.loads(line)
-                        text = chunk.get("response", "")
-                        if text:
-                            full += text
-                            yield text
-                        if chunk.get("done"):
-                            break
-                    except Exception:
-                        continue
-            if full.strip():
-                _explain_cache[cache_key] = full.strip()
-                return
-        except Exception as e:
-            print(f"[query] Ollama streaming failed: {e} — trying Anthropic")
-
-    # Fallback: Anthropic streaming
-    if _anthropic_client:
-        try:
-            full = ""
-            with _anthropic_client.messages.stream(
-                model="claude-haiku-4-5-20251001",
-                max_tokens=256,
-                temperature=0.1,
-                messages=[{"role": "user", "content": prompt}],
-            ) as stream:
-                for text in stream.text_stream:
-                    full += text
-                    yield text
-            _explain_cache[cache_key] = full.strip()
-            return
-        except Exception as e:
-            print(f"[query] Anthropic streaming also failed: {e}")
-
-    # Final fallback: template
-    out_label = outcome.replace("_", " ").capitalize()
-    stat_str = f" ({statute})" if statute else ""
-    fallback = (
-        f"Based on the information provided, the legal position is: {out_label}{stat_str}. "
-        "For advice about your specific situation, contact a lawyer or Legal Aid SA on 1300 366 424."
-    )
-    yield fallback
+    return explain_outcome(user_input, result, model=model)
 
 
 def query_legal_graph_no_explain(
