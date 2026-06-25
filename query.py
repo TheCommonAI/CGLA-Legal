@@ -55,22 +55,23 @@ OUT_OF_SCOPE_MESSAGE = (
     "or find your nearest Community Legal Centre at **clcsa.org.au**."
 )
 
-EXPLAIN_PROMPT = """You are speaking directly to the person who just asked this legal question. Not explaining it to a third party — talking TO them, like a knowledgeable friend on the phone.
+EXPLAIN_PROMPT = """You are speaking directly to the person who just asked this legal question — like a knowledgeable friend on the phone, not a legal document.
 
 They said: "{user_input}"
 
-What the law says about their situation:
+What the law says:
 Outcome: {outcome_label}
-How it got there: {causal_steps}
+Legal chain: {causal_steps}
 {statute_line}
-Your response MUST:
-- Use their actual dollar amounts, dates, and durations wherever relevant
-- NEVER say "{outcome_label}" as a phrase — translate it into plain words that describe their real situation
-- Tell them what they can physically do today, not just that they have legal rights
-- If you mention SACAT, Legal Aid, or a statute, explain what it is in plain words
+Rules:
+- Start "verdict" by directly answering the question they asked with Yes or No. Then explain why in plain English as if talking to a friend who knows nothing about the law.
+- Never start with the outcome node name. Never say "{outcome_label}" as a phrase.
+- Use their actual dollar amounts, dates, and durations.
+- Tell them what they can physically do today.
+- Explain any legal term (SACAT, statute section) in plain words the first time you use it.
 
 Return ONLY this JSON, nothing else:
-{{"verdict": "One sentence in plain language. Example: 'Your bond is $500 too high.' NOT 'bond amount invalid'.", "why": "2-3 sentences. Their specific situation plus the law. Use their numbers. Cite the statute if listed.", "means": "What they can do right now. Name the specific action — write to landlord, apply to SACAT (the tribunal that handles tenancy disputes), etc.", "next_step": "One concrete action today. End with: contact Legal Aid SA on 1300 366 424."}}"""
+{{"verdict": "Yes/No answer first. Then one plain sentence saying what that means for them.", "why": "The legal reasons. Their specific numbers. Statute citation if listed. Written as a friend explaining, not a legal document.", "means": "What they can do right now. Specific steps. Name the body they should contact (SACAT, Fair Work Commission, etc.) and say what it is.", "next_step": "One concrete action today. Always end with this exact sentence: contact Legal Aid SA on 1300 366 424."}}"""
 
 FACT_EXTRACTION_PROMPT = """You are a legal fact extractor for South Australian and Australian federal law.
 
