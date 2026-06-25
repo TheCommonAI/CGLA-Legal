@@ -995,39 +995,15 @@ HTML = """<!DOCTYPE html>
     addUserMsg(q);
     addTyping();
 
-    var activeMsgId = null;
-    var buf = '';
-
     try {
       var resp = await fetch('/query', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
         body: JSON.stringify({question: q}),
       });
-
-      var reader = resp.body.getReader();
-      var decoder = new TextDecoder();
-
-      while (true) {
-        var chunk = await reader.read();
-        if (chunk.done) break;
-        buf += decoder.decode(chunk.value, {stream: true});
-        var lines = buf.split('\n');
-        buf = lines.pop();
-        for (var i = 0; i < lines.length; i++) {
-          var line = lines[i];
-          if (line.indexOf('data: ') !== 0) continue;
-          var evt;
-          try { evt = JSON.parse(line.slice(6)); } catch(e) { continue; }
-
-          if (evt.type === 'result') {
-            removeTyping();
-            activeMsgId = addSystemMsg(evt, q);
-          } else if (evt.type === 'token' && activeMsgId !== null) {
-            appendExplanationChunk(activeMsgId, evt.text);
-          }
-        }
-      }
+      var data = await resp.json();
+      removeTyping();
+      addSystemMsg(data, q);
     } catch (err) {
       removeTyping();
       addSystemMsg({
@@ -1055,24 +1031,14 @@ def query():
     data = request.get_json(force=True)
     question = (data.get("question") or "").strip()
     if not question:
-        def _empty():
-            yield "data: " + json.dumps({"type": "result", "outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE}) + "\n\n"
-            yield "data: {\"type\": \"done\"}\n\n"
-        return Response(stream_with_context(_empty()), mimetype="text/event-stream")
-
-    def generate():
-        result = query_legal_graph_no_explain(question, _cg, model=MODEL)
-        # Send graph result immediately — client renders outcome + causal path now
-        yield "data: " + json.dumps({"type": "result", **result}) + "\n\n"
-        if result.get("outcome") == "outside_scope":
-            yield "data: {\"type\": \"done\"}\n\n"
-            return
-        # Stream explanation token by token
-        for chunk in stream_explain_outcome(question, result, model=MODEL):
-            yield "data: " + json.dumps({"type": "token", "text": chunk}) + "\n\n"
-        yield "data: {\"type\": \"done\"}\n\n"
-
-    return Response(stream_with_context(generate()), mimetype="text/event-stream")
+        return jsonify({"outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE})
+    result = query_legal_graph_no_explain(question, _cg, model=MODEL)
+    if result.get("outcome") != "outside_scope":
+        explanation = "".join(stream_explain_outcome(question, result, model=MODEL))
+        result["explanation"] = explanation
+    else:
+        result.setdefault("explanation", OUT_OF_SCOPE_MESSAGE)
+    return jsonify(result)
 
 
 @app.route("/health")
