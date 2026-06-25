@@ -491,7 +491,24 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60) -> Opt
       1. Anthropic API (when ANTHROPIC_API_KEY env var is set — used on Railway)
       2. Ollama local (default for local dev)
     """
-    # ── Anthropic API (Railway / production) ──────────────────
+    # ── Ollama (preferred — runs locally on Railway) ──────────
+    if REQUESTS_AVAILABLE:
+        try:
+            payload = {
+                "model": model,
+                "prompt": prompt,
+                "stream": False,
+                "options": {"num_ctx": 2048, "temperature": 0.1},
+            }
+            resp = requests.post(OLLAMA_URL, json=payload, timeout=timeout)
+            resp.raise_for_status()
+            result = resp.json().get("response", "")
+            if result:
+                return result
+        except Exception as e:
+            print(f"[query] Ollama call failed: {e} — trying Anthropic fallback")
+
+    # ── Anthropic API (fallback only) ─────────────────────────
     if _anthropic_client:
         try:
             msg = _anthropic_client.messages.create(
@@ -502,25 +519,9 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60) -> Opt
             )
             return msg.content[0].text
         except Exception as e:
-            print(f"[query] Anthropic call failed: {e}")
-            return None
+            print(f"[query] Anthropic fallback also failed: {e}")
 
-    # ── Ollama (local dev) ────────────────────────────────────
-    if not REQUESTS_AVAILABLE:
-        return None
-    try:
-        payload = {
-            "model": model,
-            "prompt": prompt,
-            "stream": False,
-            "options": {"num_ctx": 4096, "temperature": 0.1},
-        }
-        resp = requests.post(OLLAMA_URL, json=payload, timeout=timeout)
-        resp.raise_for_status()
-        return resp.json().get("response", "")
-    except Exception as e:
-        print(f"[query] Ollama call failed: {e}")
-        return None
+    return None
 
 
 # Keep old name as alias so nothing else breaks
@@ -637,6 +638,38 @@ def stream_explain_outcome(
         statute=statute,
     )
 
+    # Try Ollama streaming first
+    if REQUESTS_AVAILABLE:
+        try:
+            payload = {
+                "model": model,
+                "prompt": prompt,
+                "stream": True,
+                "options": {"num_ctx": 2048, "temperature": 0.1},
+            }
+            full = ""
+            with requests.post(OLLAMA_URL, json=payload, stream=True, timeout=60) as r:
+                r.raise_for_status()
+                for line in r.iter_lines():
+                    if not line:
+                        continue
+                    try:
+                        chunk = json.loads(line)
+                        text = chunk.get("response", "")
+                        if text:
+                            full += text
+                            yield text
+                        if chunk.get("done"):
+                            break
+                    except Exception:
+                        continue
+            if full.strip():
+                _explain_cache[cache_key] = full.strip()
+                return
+        except Exception as e:
+            print(f"[query] Ollama streaming failed: {e} — trying Anthropic")
+
+    # Fallback: Anthropic streaming
     if _anthropic_client:
         try:
             full = ""
@@ -652,21 +685,16 @@ def stream_explain_outcome(
             _explain_cache[cache_key] = full.strip()
             return
         except Exception as e:
-            print(f"[query] Anthropic streaming failed: {e}")
+            print(f"[query] Anthropic streaming also failed: {e}")
 
-    # Fallback: non-streaming
-    raw = _call_qwen(prompt, model=model, timeout=45)
-    if raw and len(raw.strip()) >= 20:
-        _explain_cache[cache_key] = raw.strip()
-        yield raw.strip()
-    else:
-        out_label = outcome.replace("_", " ").capitalize()
-        stat_str = f" ({statute})" if statute else ""
-        fallback = (
-            f"Based on the information provided, the legal position is: {out_label}{stat_str}. "
-            "For advice about your specific situation, contact a lawyer or Legal Aid SA on 1300 366 424."
-        )
-        yield fallback
+    # Final fallback: template
+    out_label = outcome.replace("_", " ").capitalize()
+    stat_str = f" ({statute})" if statute else ""
+    fallback = (
+        f"Based on the information provided, the legal position is: {out_label}{stat_str}. "
+        "For advice about your specific situation, contact a lawyer or Legal Aid SA on 1300 366 424."
+    )
+    yield fallback
 
 
 def query_legal_graph_no_explain(
