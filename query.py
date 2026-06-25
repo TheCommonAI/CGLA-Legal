@@ -55,34 +55,15 @@ OUT_OF_SCOPE_MESSAGE = (
     "or find your nearest Community Legal Centre at **clcsa.org.au**."
 )
 
-EXPLAIN_PROMPT = """You are helping a scared non-lawyer understand their legal situation in South Australia or under Australian federal law.
+EXPLAIN_PROMPT = """Explain this legal outcome in plain English. Use specific details from what the person said.
 
-A rule-based legal graph has already done all the reasoning. Your ONLY job is to translate its conclusion into plain English using ONLY the information below.
+Outcome: {outcome_label} ({domain})
+Facts: {facts_list}
+Legal chain: {causal_steps}
+{statute_line}Person said: "{user_input}"
 
-WHAT THE GRAPH FOUND:
-Outcome: {outcome_label}
-Domain: {domain}
-Facts from this person's situation: {facts_list}
-How the law reached this conclusion:
-{causal_steps}
-{statute_line}
-WHAT THE PERSON SAID:
-"{user_input}"
-
-RULES:
-1. Pull specific details from what the person said — dollar amounts, dates, durations, names
-2. If a statute is listed, cite it verbatim (act name + section). Never invent or guess any act, section or year
-3. If no statute is listed, explain using only the causal chain — do NOT make up legal references
-4. Do not predict outcomes, recommend strategies, or say anything the graph did not conclude
-5. Write at a Year 10 reading level — no jargon
-
-Return ONLY this JSON object, nothing else before or after:
-{{
-  "verdict": "One sentence. What the law says about their situation. Start with You or Your.",
-  "why": "2-3 sentences. Why this outcome applies — use the causal steps and cite the statute if listed. Include specific amounts, dates or durations from what they said.",
-  "means": "2-3 sentences. What this outcome means for them right now. What they can or cannot do.",
-  "next_step": "One concrete action they can take immediately. End with: contact Legal Aid SA on 1300 366 424."
-}}"""
+Return ONLY this JSON, no other text:
+{{"verdict": "One sentence starting with You or Your.", "why": "Why this outcome applies. Use specific amounts or dates from what they said. Cite statute if listed above.", "means": "What this means practically. What they can do now.", "next_step": "One action. End with: contact Legal Aid SA on 1300 366 424."}}"""
 
 FACT_EXTRACTION_PROMPT = """You are a legal fact extractor for South Australian and Australian federal law.
 
@@ -621,33 +602,90 @@ def explain_outcome(
     )
 
     raw   = _call_qwen(prompt, model=model, timeout=45)
-    parts = _parse_explanation(raw, outcome, best_statute)
+    parts = _parse_explanation(raw, outcome, best_statute, result=result)
     _explain_cache[cache_key] = parts
     return parts
 
 
-def _parse_explanation(raw: Optional[str], outcome: str, statute: str) -> dict:
+def _parse_explanation(raw: Optional[str], outcome: str, statute: str, result: Optional[Dict] = None) -> dict:
     """Parse LLM JSON response into 4-part explanation dict.
 
-    Falls back to a template dict if parsing fails.
+    Tries JSON parse, then regex field extraction, then builds a useful
+    plain-English fallback from the causal graph data.
     """
+    import re as _re
+
+    KEYS = ("verdict", "why", "means", "next_step")
+
     if raw:
+        # ── Try full JSON parse ────────────────────────────────────────────
         try:
             start = raw.find("{")
             end   = raw.rfind("}") + 1
             if start >= 0 and end > start:
                 parts = json.loads(raw[start:end])
-                if all(k in parts for k in ("verdict", "why", "means", "next_step")):
+                if all(k in parts for k in KEYS):
                     return parts
         except (json.JSONDecodeError, ValueError):
             pass
 
-    # Template fallback — never hallucinate
-    label = outcome.replace("_", " ").capitalize()
+        # ── Try regex extraction of individual fields ──────────────────────
+        extracted = {}
+        for key in KEYS:
+            m = _re.search(rf'"{key}"\s*:\s*"((?:[^"\\]|\\.)*)"', raw)
+            if m:
+                extracted[key] = m.group(1).replace('\\"', '"').replace("\\n", " ")
+        if all(k in extracted for k in KEYS):
+            return extracted
+
+    # ── Useful graph-derived fallback (no LLM needed) ──────────────────────
+    r            = result or {}
+    causal_path  = r.get("causal_path", [])
+    raw_facts    = r.get("raw_facts", [])
+    jurisdiction = r.get("jurisdiction", "SA")
+
+    outcome_r = outcome.replace("_", " ")
+    facts_r   = ", ".join(f.replace("_", " ") for f in raw_facts) if raw_facts else outcome_r
+    stat_cite = f" ({statute})" if statute else ""
+
+    # Build a readable chain: "bond exceeds 4 weeks rent → bond amount invalid"
+    if causal_path:
+        chain_parts = [causal_path[0]["cause"].replace("_", " ")] + \
+                      [s["effect"].replace("_", " ") for s in causal_path]
+        chain = " → ".join(chain_parts)
+    else:
+        chain = outcome_r
+
+    # Map outcome suffix to verdict and means language
+    suf = outcome.split("_")[-1]
+    suffix_verdict = {
+        "invalid":    "is not legally valid",
+        "valid":      "is legally valid",
+        "unlawful":   "is unlawful",
+        "eligible":   "you are eligible",
+        "ineligible": "you are not eligible",
+        "breach":     "constitutes a legal breach",
+        "owed":       "is owed to you",
+        "void":       "is legally void",
+        "barred":     "is time-barred",
+        "entitled":   "you are entitled",
+        "denied":     "has been denied",
+        "unfair":     "may be unlawful",
+        "immediately": "takes effect immediately",
+    }
+    verdict_tail = suffix_verdict.get(suf, "applies to your situation")
+    jur_label = "South Australian" if jurisdiction == "SA" else "Australian federal"
+
     return {
-        "verdict": f"{label}.",
-        "why": f"The graph determined: {outcome.replace('_', ' ')}.",
-        "means": "See the causal reasoning above for details.",
+        "verdict": f"Under {jur_label} law, your situation results in: {outcome_r}. This {verdict_tail}.",
+        "why": (
+            f"The facts identified in your situation — {facts_r} — "
+            f"triggered the following legal chain: {chain}{stat_cite}."
+        ),
+        "means": (
+            f"Because this outcome applies to you, you have a legal position to assert. "
+            f"The causal chain above shows exactly how the law reached this conclusion for your situation."
+        ),
         "next_step": "Contact Legal Aid SA on 1300 366 424 for advice about your specific situation.",
     }
 
