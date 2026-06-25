@@ -185,11 +185,21 @@ class LegalCausalGraph:
         jurisdiction: Optional[str] = "SA",
         source: Optional[str] = None,
         statute: Optional[str] = None,
+        verified: Optional[bool] = None,
     ) -> None:
         """Add a new legal causal edge."""
         key = condition or "none"
         # Accept either 'statute' or legacy 'source' for the statute reference
         statute_ref = statute or source
+        if verified is None:
+            if provenance in ("prior_knowledge", "trial_verified"):
+                verified_val = True
+            elif provenance == "statute_parsed" and statute_ref is not None:
+                verified_val = True
+            else:
+                verified_val = False
+        else:
+            verified_val = verified
         if not self.graph.has_edge(cause, effect, key=key):
             self.graph.add_edge(
                 cause,
@@ -204,6 +214,7 @@ class LegalCausalGraph:
                 valid_until=valid_until,
                 jurisdiction=jurisdiction,
                 statute=statute_ref,
+                verified=verified_val,
             )
             if cause not in self.graph:
                 self.graph.add_node(cause, node_type="legal_fact")
@@ -232,6 +243,33 @@ class LegalCausalGraph:
             data["confidence"] = max(0.0, data.get("confidence", 0.0) - 0.1)
             data["trial_count"] = data.get("trial_count", 0) + 1
             data["last_updated"] = datetime.now().isoformat()
+
+    def migrate_verified_field(self) -> int:
+        """Set the verified field on all existing edges based on provenance. Returns edge count."""
+        count = 0
+        for u, v, key, data in self.graph.edges(keys=True, data=True):
+            prov = data.get("provenance", "")
+            statute_ref = data.get("statute")
+            if prov in ("prior_knowledge", "trial_verified"):
+                data["verified"] = True
+            elif prov == "statute_parsed" and statute_ref:
+                data["verified"] = True
+            else:
+                data["verified"] = False
+            count += 1
+        self.save()
+        return count
+
+    def mark_verified(self, cause: str, effect: str, condition: Optional[str], statute_citation: str) -> None:
+        """Promote an edge to verified with an attached statute citation."""
+        key = condition or "none"
+        if self.graph.has_edge(cause, effect, key=key):
+            data = self.graph.edges[cause, effect, key]
+            data["verified"] = True
+            data["statute"] = statute_citation
+            data["provenance"] = "statute_parsed"
+            data["last_updated"] = datetime.now().isoformat()
+            self.save()
 
     def get_edge_confidence(self, cause: str, effect: str, condition: Optional[str]) -> float:
         key = condition or "none"
@@ -272,6 +310,7 @@ class LegalCausalGraph:
                 "valid_from": data.get("valid_from"),
                 "valid_until": data.get("valid_until"),
                 "provenance": data.get("provenance"),
+                "verified": data.get("verified", False),
             })
         return results
 
@@ -345,6 +384,7 @@ class LegalCausalGraph:
                     "confidence": edge["confidence"],
                     "statute": edge.get("statute") or edge.get("source"),
                     "jurisdiction": edge.get("jurisdiction"),
+                    "verified": edge.get("verified", False),
                 })
                 if self._is_terminal_outcome(effect):
                     outcomes.append(effect)
@@ -372,6 +412,7 @@ class LegalCausalGraph:
                         "confidence": gate["confidence"],
                         "statute": gate.get("statute") or gate.get("source"),
                         "jurisdiction": gate.get("jurisdiction"),
+                        "verified": gate.get("verified", False),
                     })
                     if self._is_terminal_outcome(effect):
                         outcomes.append(effect)
@@ -380,10 +421,15 @@ class LegalCausalGraph:
             sum(path_confidences) / len(path_confidences) if path_confidences else 0.0
         )
 
+        unverified_count = sum(1 for step in causal_path if not step.get("verified", False))
+        path_verified = bool(causal_path) and unverified_count == 0
+
         return {
             "outcomes": list(dict.fromkeys(outcomes)),
             "causal_path": causal_path,
             "confidence": overall_confidence,
+            "path_verified": path_verified,
+            "unverified_count": unverified_count,
         }
 
     def seed(self, edges: List[Dict[str, Any]]) -> None:

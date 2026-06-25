@@ -344,6 +344,27 @@ HTML = """<!DOCTYPE html>
       margin-top: 1rem;
     }
 
+    .path-verified-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-family: var(--font-body);
+      font-size: 0.72rem;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      padding: 0.2rem 0.6rem;
+      border-radius: 2px;
+      margin-bottom: 0.75rem;
+    }
+    .path-verified-badge.verified {
+      color: #6b9e78;
+      border: 1px solid #6b9e78;
+    }
+    .path-verified-badge.indicative {
+      color: var(--paper-warm-40);
+      border: 1px solid var(--paper-warm-40);
+    }
+
     /* Hard-stop / out-of-scope */
     .scope-card {
       padding: 1.4rem 1.8rem;
@@ -891,6 +912,16 @@ HTML = """<!DOCTYPE html>
       jurisdiction: data.jurisdiction || 'SA',
     };
 
+    var verifiedHtml = '';
+    if (!isScope) {
+      if (data.path_verified) {
+        verifiedHtml = '<div class="path-verified-badge verified">✓ statute-verified path</div>';
+      } else {
+        var uc = data.unverified_count || 0;
+        verifiedHtml = '<div class="path-verified-badge indicative">⚠ indicative · ' + uc + ' unverified edge' + (uc !== 1 ? 's' : '') + '</div>';
+      }
+    }
+
     var fid = id;
     var feedbackHtml = '<div class="feedback-row">'
       + '<button class="feedback-toggle" id="ftog-' + fid + '" onclick="toggleFeedback(' + fid + ')">Flag this answer</button>'
@@ -972,6 +1003,7 @@ HTML = """<!DOCTYPE html>
             <span class="outcome-dot ${cls}"></span>
             ${escHtml(label)}
           </div>
+          ${verifiedHtml}
           <div id="expl-${id}">${renderExplanation(data)}</div>
           ${auditHtml}
           ${feedbackHtml}

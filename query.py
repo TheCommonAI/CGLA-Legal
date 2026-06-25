@@ -668,6 +668,8 @@ def query_legal_graph_no_explain(
                 "raw_facts": kw["facts"],
                 "jurisdiction": kw["jurisdiction"],
                 "as_of": query_date,
+                "path_verified": kw_result.get("path_verified", False),
+                "unverified_count": kw_result.get("unverified_count", 0),
             }
 
     print("[query] Falling through to LLM fact extraction...")
@@ -747,6 +749,8 @@ def query_legal_graph_no_explain(
         "raw_facts": facts,
         "jurisdiction": jurisdiction,
         "as_of": query_date,
+        "path_verified": result.get("path_verified", False),
+        "unverified_count": result.get("unverified_count", 0),
     }
 
 
