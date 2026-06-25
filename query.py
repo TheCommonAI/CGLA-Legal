@@ -36,6 +36,19 @@ except ImportError:
 OLLAMA_URL = "http://localhost:11434/api/generate"
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 
+# Singleton Anthropic client — created once, reused across all requests
+_anthropic_client = None
+if ANTHROPIC_API_KEY and ANTHROPIC_AVAILABLE:
+    try:
+        _anthropic_client = _anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
+    except Exception:
+        pass
+
+# Explanation cache: outcome+statute → plain-English string
+# Explanations for the same legal outcome are effectively identical,
+# so we avoid a second Haiku call for any repeated outcome.
+_explain_cache: dict = {}
+
 OUT_OF_SCOPE_MESSAGE = (
     "This is outside what I can answer reliably. "
     "For free legal help contact **Legal Aid SA** on 1300 366 424, "
@@ -479,10 +492,9 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60) -> Opt
       2. Ollama local (default for local dev)
     """
     # ── Anthropic API (Railway / production) ──────────────────
-    if ANTHROPIC_API_KEY and ANTHROPIC_AVAILABLE:
+    if _anthropic_client:
         try:
-            client = _anthropic.Anthropic(api_key=ANTHROPIC_API_KEY)
-            msg = client.messages.create(
+            msg = _anthropic_client.messages.create(
                 model="claude-haiku-4-5-20251001",
                 max_tokens=512,
                 temperature=0.1,
@@ -564,6 +576,11 @@ def explain_outcome(
 
     statute = sources[0] if sources else "none"
 
+    # Cache hit: same outcome + statute → skip LLM call
+    cache_key = f"{outcome}||{statute}"
+    if cache_key in _explain_cache:
+        return _explain_cache[cache_key]
+
     prompt = EXPLAIN_PROMPT.format(
         user_input=user_input[:500],
         outcome=outcome.replace("_", " "),
@@ -583,7 +600,189 @@ def explain_outcome(
 
     # Strip any action words that slipped through
     explanation = raw.strip()
+    _explain_cache[cache_key] = explanation
     return explanation
+
+
+def stream_explain_outcome(
+    user_input: str,
+    result: Dict[str, Any],
+    model: str = DEFAULT_MODEL,
+):
+    """Yield explanation text chunks via streaming (generator).
+
+    Uses Anthropic streaming when available; falls back to returning
+    the full non-streamed explanation as a single chunk.
+    """
+    outcome = result.get("outcome", "")
+    sources = result.get("sources", [])
+    causal_path = result.get("causal_path", [])
+    statute = sources[0] if sources else "none"
+
+    # Cache hit — yield in one chunk, no LLM call
+    cache_key = f"{outcome}||{statute}"
+    if cache_key in _explain_cache:
+        yield _explain_cache[cache_key]
+        return
+
+    causal_summary = " → ".join(
+        f"{s['cause'].replace('_',' ')} → {s['effect'].replace('_',' ')}"
+        for s in causal_path
+    ) if causal_path else outcome.replace("_", " ")
+
+    prompt = EXPLAIN_PROMPT.format(
+        user_input=user_input[:500],
+        outcome=outcome.replace("_", " "),
+        causal_summary=causal_summary,
+        statute=statute,
+    )
+
+    if _anthropic_client:
+        try:
+            full = ""
+            with _anthropic_client.messages.stream(
+                model="claude-haiku-4-5-20251001",
+                max_tokens=256,
+                temperature=0.1,
+                messages=[{"role": "user", "content": prompt}],
+            ) as stream:
+                for text in stream.text_stream:
+                    full += text
+                    yield text
+            _explain_cache[cache_key] = full.strip()
+            return
+        except Exception as e:
+            print(f"[query] Anthropic streaming failed: {e}")
+
+    # Fallback: non-streaming
+    raw = _call_qwen(prompt, model=model, timeout=45)
+    if raw and len(raw.strip()) >= 20:
+        _explain_cache[cache_key] = raw.strip()
+        yield raw.strip()
+    else:
+        out_label = outcome.replace("_", " ").capitalize()
+        stat_str = f" ({statute})" if statute else ""
+        fallback = (
+            f"Based on the information provided, the legal position is: {out_label}{stat_str}. "
+            "For advice about your specific situation, contact a lawyer or Legal Aid SA on 1300 366 424."
+        )
+        yield fallback
+
+
+def query_legal_graph_no_explain(
+    user_input: str,
+    cg: LegalCausalGraph,
+    model: str = DEFAULT_MODEL,
+    as_of: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Same as query_legal_graph but WITHOUT the explanation LLM call.
+
+    Returns the graph result immediately. Caller streams explanation separately.
+    """
+    query_date = as_of or date.today().isoformat()
+
+    print("\n[query] Keyword pre-pass...")
+    kw = _keyword_facts(user_input)
+    if kw and kw.get("facts"):
+        kw_result = cg.traverse_causal_chain(
+            facts=kw["facts"],
+            jurisdiction=kw["jurisdiction"],
+            as_of=query_date,
+            min_confidence=0.2,
+        )
+        if kw_result["outcomes"]:
+            print(f"[query] Keyword hit: {kw['facts']} → {kw_result['outcomes']}")
+            sources = list({step["statute"] for step in kw_result["causal_path"] if step.get("statute")})
+            outcome = kw_result["outcomes"][0]
+            return {
+                "outcome": outcome,
+                "all_outcomes": kw_result["outcomes"],
+                "causal_path": kw_result["causal_path"],
+                "confidence": kw_result["confidence"],
+                "sources": sources,
+                "raw_facts": kw["facts"],
+                "jurisdiction": kw["jurisdiction"],
+                "as_of": query_date,
+            }
+
+    print("[query] Falling through to LLM fact extraction...")
+    structured = extract_facts_from_text(user_input, model=model)
+
+    if not structured or not structured.get("facts"):
+        return {
+            "outcome": "outside_scope",
+            "causal_path": [],
+            "confidence": 0.0,
+            "sources": [],
+            "raw_facts": [],
+            "explanation": OUT_OF_SCOPE_MESSAGE,
+        }
+
+    raw_extracted = structured["facts"]
+    jurisdiction   = structured.get("jurisdiction", "SA")
+    query_date     = as_of or structured.get("as_of") or query_date
+
+    graph_nodes = set(cg.graph.nodes())
+    facts = [f for f in raw_extracted if f in graph_nodes]
+
+    if not facts:
+        for extracted in raw_extracted:
+            parts = extracted.split("_")
+            anchor = parts[0] if parts else ""
+            extracted_words = set(parts)
+            best_node, best_score = None, 0
+            for node in graph_nodes:
+                node_parts = node.split("_")
+                if node_parts[0] != anchor:
+                    continue
+                node_words = set(node_parts)
+                score = len(extracted_words & node_words) / max(len(extracted_words | node_words), 1)
+                if score > best_score and score >= 0.35:
+                    best_node, best_score = node, score
+            if best_node:
+                facts.append(best_node)
+
+    if not facts:
+        return {
+            "outcome": "outside_scope",
+            "causal_path": [],
+            "confidence": 0.0,
+            "sources": [],
+            "raw_facts": raw_extracted,
+            "explanation": OUT_OF_SCOPE_MESSAGE,
+        }
+
+    print(f"[query] Facts identified: {facts}")
+    result = cg.traverse_causal_chain(
+        facts=facts,
+        jurisdiction=jurisdiction,
+        as_of=query_date,
+        min_confidence=0.2,
+    )
+    sources = list({step["statute"] for step in result["causal_path"] if step.get("statute")})
+
+    if not result["outcomes"]:
+        return {
+            "outcome": "outside_scope",
+            "causal_path": result["causal_path"],
+            "confidence": 0.0,
+            "sources": sources,
+            "raw_facts": facts,
+            "jurisdiction": jurisdiction,
+            "as_of": query_date,
+            "explanation": OUT_OF_SCOPE_MESSAGE,
+        }
+
+    return {
+        "outcome": result["outcomes"][0],
+        "all_outcomes": result["outcomes"],
+        "causal_path": result["causal_path"],
+        "confidence": result["confidence"],
+        "sources": sources,
+        "raw_facts": facts,
+        "jurisdiction": jurisdiction,
+        "as_of": query_date,
+    }
 
 
 def format_causal_path(causal_path: List[Dict]) -> str:
