@@ -55,21 +55,32 @@ OUT_OF_SCOPE_MESSAGE = (
     "or find your nearest Community Legal Centre at **clcsa.org.au**."
 )
 
-EXPLAIN_PROMPT = """You are translating a legal graph result into plain English for a non-lawyer who is scared and needs clear information right now.
+EXPLAIN_PROMPT = """You are helping a scared non-lawyer understand their legal situation in South Australia or under Australian federal law.
 
-The graph has already done all the legal reasoning. Your ONLY job is to fill four fields using ONLY the facts provided below. Do not add any legal reasoning, opinions, or information not explicitly in the facts.
+A rule-based legal graph has already done all the reasoning. Your ONLY job is to translate its conclusion into plain English using ONLY the information below.
 
-FACTS:
-Outcome: {outcome}
-Causal path: {causal_summary}
-Statute: {statute}
-User situation: {user_input}
+WHAT THE GRAPH FOUND:
+Outcome: {outcome_label}
+Domain: {domain}
+Facts from this person's situation: {facts_list}
+How the law reached this conclusion:
+{causal_steps}
+{statute_line}
+WHAT THE PERSON SAID:
+"{user_input}"
 
-Return ONLY this JSON object, nothing else before or after it:
+RULES:
+1. Pull specific details from what the person said — dollar amounts, dates, durations, names
+2. If a statute is listed, cite it verbatim (act name + section). Never invent or guess any act, section or year
+3. If no statute is listed, explain using only the causal chain — do NOT make up legal references
+4. Do not predict outcomes, recommend strategies, or say anything the graph did not conclude
+5. Write at a Year 10 reading level — no jargon
+
+Return ONLY this JSON object, nothing else before or after:
 {{
-  "verdict": "One direct sentence stating what the law says. Start with Your or You.",
-  "why": "The legal reason this outcome applies. If statute is not 'none' cite it verbatim. If statute is 'none' explain using only the causal path — do NOT invent or guess any act, section, or year.",
-  "means": "What this outcome means practically. What they can or cannot do right now as a result.",
+  "verdict": "One sentence. What the law says about their situation. Start with You or Your.",
+  "why": "2-3 sentences. Why this outcome applies — use the causal steps and cite the statute if listed. Include specific amounts, dates or durations from what they said.",
+  "means": "2-3 sentences. What this outcome means for them right now. What they can or cannot do.",
   "next_step": "One concrete action they can take immediately. End with: contact Legal Aid SA on 1300 366 424."
 }}"""
 
@@ -558,40 +569,59 @@ def explain_outcome(
     user_input: str,
     result: Dict[str, Any],
     model: str = DEFAULT_MODEL,
-) -> str:
-    """Translate a graph result into a plain-English explanation via Qwen.
+) -> dict:
+    """Translate a graph result into a 4-part plain-English explanation.
 
-    Strictly Mode A only — only called when result has a real outcome.
-    Qwen is constrained to state the law and cite the statute.
-    It is explicitly forbidden from recommending actions.
-
-    Returns a plain-English string, or a fallback if Qwen fails.
+    Passes the full graph context to the LLM so it can write specific,
+    useful prose — including dollar amounts and statute citations from the path.
     """
-    outcome = result.get("outcome", "")
-    causal_path = result.get("causal_path", [])
-    sources = result.get("sources", [])
+    outcome      = result.get("outcome", "")
+    causal_path  = result.get("causal_path", [])
+    raw_facts    = result.get("raw_facts", [])
+    jurisdiction = result.get("jurisdiction", "SA")
 
-    causal_summary = " → ".join(
-        f"{s['cause'].replace('_',' ')} → {s['effect'].replace('_',' ')}"
-        for s in causal_path
-    ) if causal_path else outcome.replace("_", " ")
+    # ── Build readable causal steps with per-edge statute refs ────────────────
+    step_lines = []
+    for i, step in enumerate(causal_path):
+        cause_r  = step.get("cause",  "").replace("_", " ")
+        effect_r = step.get("effect", "").replace("_", " ")
+        stat     = step.get("statute") or ""
+        stat_str = f"  [{stat}]" if stat else ""
+        step_lines.append(f"  {i+1}. {cause_r} → {effect_r}{stat_str}")
+    causal_steps = "\n".join(step_lines) if step_lines else f"  1. {outcome.replace('_', ' ')}"
 
-    statute = sources[0] if sources else "none"
+    # ── Best statute: prefer step-level, fall back to sources list ────────────
+    path_statutes = [s.get("statute") for s in causal_path if s.get("statute")]
+    source_list   = result.get("sources", [])
+    best_statute  = path_statutes[0] if path_statutes else (source_list[0] if source_list else "")
+    statute_line  = f"Statute: {best_statute}" if best_statute else ""
 
-    # Cache hit: same outcome + statute → skip LLM call
-    cache_key = f"{outcome}||{statute}"
+    # ── Facts and domain ──────────────────────────────────────────────────────
+    facts_list = ", ".join(f.replace("_", " ") for f in raw_facts) if raw_facts else "extracted from situation"
+    domain_map = {
+        "SA":      "South Australian law",
+        "federal": "Australian federal law",
+        "VIC":     "Victorian law",
+    }
+    domain = domain_map.get(jurisdiction, f"{jurisdiction} law")
+
+    # ── Cache: keyed on outcome + facts so specific dollar amounts vary ───────
+    facts_key  = "|".join(sorted(raw_facts))
+    cache_key  = f"{outcome}||{facts_key}||{best_statute}"
     if cache_key in _explain_cache:
         return _explain_cache[cache_key]
 
     prompt = EXPLAIN_PROMPT.format(
-        user_input=user_input[:500],
-        outcome=outcome.replace("_", " "),
-        causal_summary=causal_summary,
-        statute=statute,
+        outcome_label=outcome.replace("_", " "),
+        domain=domain,
+        facts_list=facts_list,
+        causal_steps=causal_steps,
+        statute_line=statute_line,
+        user_input=user_input[:600],
     )
 
-    raw = _call_qwen(prompt, model=model, timeout=45)
-    parts = _parse_explanation(raw, outcome, statute)
+    raw   = _call_qwen(prompt, model=model, timeout=45)
+    parts = _parse_explanation(raw, outcome, best_statute)
     _explain_cache[cache_key] = parts
     return parts
 
