@@ -647,9 +647,11 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         "workers comp", "workers compensation", "return to work", "whole person impairment",
         "wpi", "incapacitated", "work accident",
     )) or (
-        # catch "I injured my back at work" — "injured" and "work" separate words
-        any(w in tl for w in ("injured", "hurt", "harmed", "accident")) and
-        any(w in tl for w in ("at work", "at the workplace", "on the job", "during work", "while working", "work site", "worksite"))
+        # catch "I slipped / injured / hurt myself at work / at my workplace"
+        any(w in tl for w in ("injured", "hurt", "harmed", "accident", "slipped", "fell",
+                              "fractured", "broken", "burned", "cut myself", "crush")) and
+        any(w in tl for w in ("at work", "at the workplace", "my workplace", "the workplace",
+                              "on the job", "during work", "while working", "work site", "worksite"))
     )
     if _work_injury:
         area = "workers_comp_sa"
@@ -738,7 +740,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "activity test", "debt notice", "overpayment")):
         area = "social_security"
         jurisdiction = "federal"
-        if any(w in tl for w in ("overpayment", "debt", "paid too much", "owes centrelink")):
+        if any(w in tl for w in ("overpayment", "overpaid", "debt", "paid too much", "owes centrelink", "wants money back")):
             facts.append("centrelink_overpayment_received")
         if any(w in tl for w in ("cancelled", "suspended", "cut off", "stopped payment", "rejected")):
             facts.append("centrelink_decision_adverse")
@@ -854,10 +856,12 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
       3. Ollama local    (local dev only)
     """
     # ── 1. OpenRouter ─────────────────────────────────────────
+    # Use passed model if it looks like an OpenRouter path (contains "/"), else fall back to env var
+    _or_model = model if ("/" in model) else OPENROUTER_MODEL
     if OPENROUTER_API_KEY and REQUESTS_AVAILABLE:
         try:
             payload: dict = {
-                "model": OPENROUTER_MODEL,
+                "model": _or_model,
                 "messages": [{"role": "user", "content": prompt}],
                 "temperature": 0.1,
                 "max_tokens": 1024,

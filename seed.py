@@ -848,4 +848,7 @@ def seed_legal_priors() -> List[Dict]:
         # Debt: lender non-response → court proceedings premature (already exists, add hardship path)
         {"cause": "borrower_experiencing_financial_hardship", "effect": "hardship_notice_right_exists", "condition": "debt_hardship_federal", "confidence": 0.93, "provenance": "prior_knowledge", "source": "National Credit Code s.72 — hardship notice right", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
 
+        # Employment: unpaid superannuation → underpayment claim
+        {"cause": "putative_employer_failed_to_pay_superannuation", "effect": "underpayment_claim_eligible", "condition": "employment_rights_federal", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Superannuation Guarantee (Administration) Act 1992 (Cth) s.16; Fair Work Act 2009 (Cth) s.323", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
+
     ]

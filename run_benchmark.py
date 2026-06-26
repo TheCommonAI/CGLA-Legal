@@ -22,6 +22,13 @@ from collections import defaultdict
 DB_PATH = os.path.join(os.path.dirname(__file__), "legal_graph.db")
 MODEL   = os.environ.get("LLM_MODEL", "qwen2.5-coder:7b")
 
+# Allow --model override before imports so the module picks up the right env
+import sys as _sys
+for _i, _a in enumerate(_sys.argv):
+    if _a == "--model" and _i + 1 < len(_sys.argv):
+        MODEL = _sys.argv[_i + 1]
+        break
+
 from causal_graph import LegalCausalGraph
 from seed import seed_legal_priors
 from query import query_legal_graph_no_explain
@@ -50,10 +57,10 @@ def colour(text: str, code: str) -> str:
     return code + text + RESET
 
 # ── run one item ──────────────────────────────────────────────────────────────
-def run_item(item: dict) -> dict:
+def run_item(item: dict, model: str = MODEL) -> dict:
     t0 = time.time()
     try:
-        result = query_legal_graph_no_explain(item["question"], _cg, model=MODEL)
+        result = query_legal_graph_no_explain(item["question"], _cg, model=model)
     except Exception as e:
         return {
             "id":         item["id"],
@@ -147,6 +154,7 @@ def main():
     parser.add_argument("--domain",    help="Filter to one domain (substring match)")
     parser.add_argument("--ids",       help="Comma-separated list of IDs to run (e.g. T001,U002)")
     parser.add_argument("--fail-only", action="store_true", help="Only print failures in detail")
+    parser.add_argument("--model",     help="LLM model override (e.g. anthropic/claude-haiku-4-5-20251001 for OpenRouter)", default=MODEL)
     args = parser.parse_args()
 
     benchmark_path = os.path.join(os.path.dirname(__file__), "benchmark.json")
@@ -163,13 +171,14 @@ def main():
         print("No benchmark items matched the given filters.")
         sys.exit(1)
 
-    print(f"\n  Running {len(items)} benchmark items...")
+    active_model = args.model or MODEL
+    print(f"\n  Running {len(items)} benchmark items with model: {active_model}")
 
     results = []
     for item in items:
         sys.stdout.write(f"  [{item['id']}] {item['question'][:55]:<55} ")
         sys.stdout.flush()
-        r = run_item(item)
+        r = run_item(item, model=active_model)
         tick = colour("✓", GREEN) if r["pass"] else colour("✗", RED)
         print(f"{tick}  {r['elapsed_ms']}ms")
         results.append(r)
