@@ -67,14 +67,29 @@ Outcome: {outcome_label}
 Legal chain: {causal_steps}
 {statute_line}
 Rules:
-- If they asked a yes/no question (e.g. "can my landlord do this?", "do I have a case?", "is this legal?"), start with Yes or No. Otherwise open with a direct plain-English statement of what the law says — e.g. "Your landlord is asking for $1,000 more than the law allows." Never start with an outcome node name.
+- {verdict_instruction}
 - Never start with the outcome node name. Never say "{outcome_label}" as a phrase.
 - Use their actual dollar amounts, dates, and durations.
 - Tell them what they can physically do today.
 - Explain any legal term (SACAT, statute section) in plain words the first time you use it.
 
 Return ONLY this JSON, nothing else:
-{{"verdict": "Yes/No answer first. Then one plain sentence saying what that means for them.", "why": "The legal reasons. Their specific numbers. Statute citation if listed. Written as a friend explaining, not a legal document.", "means": "What they can do right now. Specific steps. Name the body they should contact (SACAT, Fair Work Commission, etc.) and say what it is.", "next_step": "One concrete action today. Always end with this exact sentence: contact Legal Aid SA on 1300 366 424."}}"""
+{{"verdict": "{verdict_instruction}", "why": "The legal reasons. Their specific numbers. Statute citation if listed. Written as a friend explaining, not a legal document.", "means": "What they can do right now. Specific steps. Name the body they should contact (SACAT, Fair Work Commission, etc.) and say what it is.", "next_step": "One concrete action today. Always end with this exact sentence: contact Legal Aid SA on 1300 366 424."}}"""
+
+
+_QUESTION_STARTERS = (
+    "can ", "could ", "do ", "does ", "did ", "is ", "are ", "was ", "were ",
+    "am ", "will ", "would ", "should ", "have ", "has ", "had ",
+    "what ", "how ", "why ", "when ", "where ", "which ", "who ",
+)
+
+
+def _is_question(text: str) -> bool:
+    t = text.strip()
+    if t.endswith("?"):
+        return True
+    lower = t.lower()
+    return any(lower.startswith(s) for s in _QUESTION_STARTERS)
 
 FACT_EXTRACTION_PROMPT = """You are a legal fact extractor for South Australian and Australian federal law.
 
@@ -665,6 +680,11 @@ def explain_outcome(
     if cache_key in _explain_cache:
         return _explain_cache[cache_key]
 
+    if _is_question(user_input):
+        verdict_instruction = "Start with Yes or No. Then one plain sentence saying what that means for them."
+    else:
+        verdict_instruction = "Open with a direct plain-English statement of what the law says — e.g. 'Your landlord is asking for $1,000 more than the law allows.' Do not start with Yes or No."
+
     prompt = EXPLAIN_PROMPT.format(
         outcome_label=outcome.replace("_", " "),
         domain=domain,
@@ -672,6 +692,7 @@ def explain_outcome(
         causal_steps=causal_steps,
         statute_line=statute_line,
         user_input=user_input[:600],
+        verdict_instruction=verdict_instruction,
     )
 
     raw   = _call_qwen(prompt, model=model, timeout=45, json_mode=True)
