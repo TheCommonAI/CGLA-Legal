@@ -35,7 +35,7 @@ except ImportError:
 
 OLLAMA_URL        = "http://localhost:11434/api/generate"
 OPENROUTER_URL    = "https://openrouter.ai/api/v1/chat/completions"
-OPENROUTER_MODEL  = os.environ.get("OPENROUTER_MODEL", "qwen/qwen3-8b")
+OPENROUTER_MODEL  = os.environ.get("OPENROUTER_MODEL", "meta-llama/llama-3.1-8b-instruct")
 OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 

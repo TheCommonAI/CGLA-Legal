@@ -1445,46 +1445,60 @@ ABOUT_HTML = """<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>About CGLA-Legal</title>
   <style>
+    @font-face {
+      font-family: 'Wild Pines Park';
+      src: url('/static/fonts/WildPinesPark-Regular.woff2') format('woff2'),
+           url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
+      font-weight: 400; font-style: normal; font-display: block;
+    }
+    @font-face {
+      font-family: 'Notemakers Mark';
+      src: url('/static/fonts/NotemakersMark-Regular.woff2') format('woff2'),
+           url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
+      font-weight: 400; font-style: normal; font-display: block;
+    }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     :root {
-      --ink: #282624; --paper: #EDE9E1; --paper-dim: rgba(40,38,36,0.55);
+      --ink: #282624; --paper: #EDE9E1;
       --accent: #92B4C8;
+      --font-display: 'Wild Pines Park', Georgia, serif;
+      --font-body: 'Notemakers Mark', Georgia, serif;
     }
     html { font-size: 17px; -webkit-font-smoothing: antialiased; }
-    body { background: var(--ink); color: var(--paper); font-family: Georgia, serif; min-height: 100vh; }
+    body { background: var(--ink); color: var(--paper); font-family: var(--font-body); min-height: 100vh; }
     header {
       display: flex; align-items: center; gap: 1.25rem;
       padding: 0 2rem; height: 4.5rem;
       border-bottom: 1px solid rgba(237,233,225,0.10);
     }
-    .nav-wordmark { font-size: 1.25rem; letter-spacing: -0.025em; color: var(--paper); text-decoration: none; }
+    .nav-wordmark { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: -0.025em; color: var(--paper); text-decoration: none; }
     .nav-beta { font-size: 0.75em; color: rgba(237,233,225,0.4); }
     .back-link {
-      margin-left: auto; font-size: 0.8rem; color: rgba(237,233,225,0.4);
+      margin-left: auto; font-family: var(--font-body); font-size: 0.8rem; color: rgba(237,233,225,0.4);
       text-decoration: none; border: 1px solid rgba(237,233,225,0.15);
       padding: 0.25rem 0.6rem; border-radius: 2px;
     }
     .back-link:hover { color: var(--paper); border-color: rgba(237,233,225,0.4); }
     main { max-width: 680px; margin: 0 auto; padding: 3rem 2rem 5rem; }
-    h1 { font-size: 1.75rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
-    .tagline { color: rgba(237,233,225,0.5); font-size: 0.9rem; margin-bottom: 2.5rem; }
-    h2 { font-size: 1.05rem; font-weight: 400; letter-spacing: 0.04em;
-         text-transform: uppercase; color: rgba(237,233,225,0.5);
-         margin: 2.25rem 0 0.75rem; border-bottom: 1px solid rgba(237,233,225,0.08); padding-bottom: 0.4rem; }
-    p { line-height: 1.7; margin-bottom: 1rem; color: rgba(237,233,225,0.88); font-size: 0.97rem; }
+    h1 { font-family: var(--font-display); font-size: 2rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+    .tagline { font-family: var(--font-body); color: rgba(237,233,225,0.5); font-size: 0.88rem; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2.5rem; }
+    h2 { font-family: var(--font-body); font-size: 0.78rem; font-weight: 400; letter-spacing: 0.08em;
+         text-transform: uppercase; color: rgba(237,233,225,0.45);
+         margin: 2.5rem 0 0.85rem; border-bottom: 1px solid rgba(237,233,225,0.08); padding-bottom: 0.4rem; }
+    p { line-height: 1.75; margin-bottom: 1rem; color: rgba(237,233,225,0.85); font-size: 0.97rem; }
     ul { padding-left: 1.4rem; margin-bottom: 1rem; }
-    li { line-height: 1.7; margin-bottom: 0.35rem; color: rgba(237,233,225,0.88); font-size: 0.97rem; }
+    li { line-height: 1.75; margin-bottom: 0.4rem; color: rgba(237,233,225,0.85); font-size: 0.97rem; }
     .disclaimer-box {
-      background: rgba(237,233,225,0.05); border: 1px solid rgba(237,233,225,0.15);
+      background: rgba(237,233,225,0.04); border: 1px solid rgba(237,233,225,0.14);
       border-left: 3px solid var(--accent);
       border-radius: 3px; padding: 1.25rem 1.5rem; margin: 2rem 0;
     }
     .disclaimer-box p { margin-bottom: 0; }
     .domain-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1.5rem;
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1.5rem;
       margin-bottom: 1rem;
     }
-    .domain-item { font-size: 0.92rem; color: rgba(237,233,225,0.75); line-height: 1.5; }
+    .domain-item { font-size: 0.93rem; color: rgba(237,233,225,0.72); line-height: 1.6; }
     .domain-item::before { content: "✓ "; color: var(--accent); }
     .contact { color: var(--accent); text-decoration: none; }
     .contact:hover { text-decoration: underline; }
