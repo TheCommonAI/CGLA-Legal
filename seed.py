@@ -681,6 +681,8 @@ def seed_legal_priors() -> List[Dict]:
         # WORKERS COMPENSATION — Return to Work Act 2014 (SA)
         # ══════════════════════════════════════════════════════════════════════
         # Direct edges — no intermediate nodes that share terminal suffixes with outcomes
+        # Alias for the LLM-extracted node name (maps to same outcome as work_injury_occurred)
+        {"cause": "worker_sustains_injury_at_work", "effect": "weekly_payments_eligible", "condition": "workers_comp_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.18, s.32", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
         {"cause": "employee_has_contract_of_service", "effect": "worker_status_valid", "condition": "workers_comp_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.7", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
         {"cause": "independent_contractor_status", "effect": "worker_status_invalid", "condition": "workers_comp_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.7", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
         {"cause": "work_injury_occurred", "effect": "weekly_payments_eligible", "condition": "workers_comp_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.18, s.32", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},

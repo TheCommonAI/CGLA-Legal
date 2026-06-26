@@ -254,17 +254,25 @@ def _keyword_facts(text: str) -> Optional[Dict]:
 
     # ── Consumer protection ───────────────────────────────────
     # Require a product/purchase context — avoid false matches on "broke my nose" etc.
-    _consumer_product = any(w in tl for w in ("product", "phone", "laptop", "appliance", "item",
+    _consumer_product = any(w in tl for w in ("product", "phone", "laptop", "tablet", "computer",
+                                                "appliance", "item", "device", "fridge", "washing machine",
+                                                "tv", "television", "car", "vehicle",
                                                 "bought", "purchased", "shop", "store", "retailer"))
-    if any(w in tl for w in ("refund", "warranty", "consumer", "defect", "faulty",
-                               "not working", "misleading", "false advertising", "acceptable quality")) or \
-       (_consumer_product and "broke" in tl):
+    _consumer_fault = any(w in tl for w in ("refund", "warranty", "consumer guarantee",
+                                              "misleading", "false advertising", "acceptable quality"))
+    # Only fire on "not working / stopped working / broken" if there is ALSO a product word
+    _consumer_product_fault = _consumer_product and any(w in tl for w in (
+        "broke", "broken", "not working", "stopped working", "doesn't work", "wont work",
+        "failed", "faulty", "defect", "fault",
+    ))
+    if _consumer_fault or _consumer_product_fault:
         area = "consumer_protection_federal"
         jurisdiction = "federal"
         facts.append("purchase_for_personal_use")
         if any(w in tl for w in ("warranty", "void", "exclud", "doesn't apply", "does not apply")):
             facts.append("trader_attempts_to_exclude_consumer_guarantee")
-        if any(w in tl for w in ("broke", "not working", "defect", "faulty", "failed", "stopped working",
+        if any(w in tl for w in ("broke", "broken", "not working", "stopped working", "doesn't work",
+                                   "wont work", "defect", "faulty", "failed", "fault",
                                    "acceptable quality", "not of acceptable")):
             facts.append("goods_not_of_acceptable_quality")
         if any(w in tl for w in ("cannot fix", "can't fix", "unrepairable", "replace", "major failure",
@@ -361,9 +369,16 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("family_provision_application_after_6_months_of_probate")
 
     # ── Workers Compensation ──────────────────────────────────
-    if any(w in tl for w in ("work injury", "injured at work", "hurt at work", "workplace injury",
-                               "workers comp", "workers compensation", "return to work", "whole person impairment",
-                               "wpi", "incapacitated", "work accident")):
+    _work_injury = any(w in tl for w in (
+        "work injury", "injured at work", "hurt at work", "workplace injury",
+        "workers comp", "workers compensation", "return to work", "whole person impairment",
+        "wpi", "incapacitated", "work accident",
+    )) or (
+        # catch "I injured my back at work" — "injured" and "work" separate words
+        any(w in tl for w in ("injured", "hurt", "harmed", "accident")) and
+        any(w in tl for w in ("at work", "at the workplace", "on the job", "during work", "while working", "work site", "worksite"))
+    )
+    if _work_injury:
         area = "workers_comp_sa"
         jurisdiction = "SA"
         # Only add contractor/employee status when explicitly asking about it
@@ -380,26 +395,40 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("worker_fails_return_to_work_obligations")
 
     # ── Equal Opportunity / Discrimination ───────────────────
-    if any(w in tl for w in ("discriminat", "harassment", "sexual harassment", "equal opportunity",
-                               "treated differently", "treated unfairly", "protected attribute",
-                               "disability discrimination", "racial", "sex discrimination", "age discrimination",
-                               "pregnancy discrimination", "victimis")):
+    # Broad trigger: explicit discrimination language OR protected-attribute context in a work/service situation
+    _discrim_explicit = any(w in tl for w in (
+        "discriminat", "equal opportunity", "treated differently", "treated unfairly",
+        "protected attribute", "disability discrimination", "racial", "sex discrimination",
+        "age discrimination", "pregnancy discrimination", "victimis",
+    ))
+    _protected_attr_context = any(w in tl for w in (
+        "pregnant", "pregnancy", "maternity", "race", "religion", "gender", "sexuality",
+        "disability", "age", "sexual harassment", "sexual comment", "sexual advance", "unwanted sexual",
+    )) and any(w in tl for w in (
+        "fired", "dismissed", "sacked", "demoted", "refused", "rejected", "treated", "harass",
+        "job", "work", "boss", "employer", "manager", "school", "service", "refused service",
+    ))
+    if _discrim_explicit or _protected_attr_context:
         area = "equal_opportunity_sa"
         jurisdiction = "SA"
         if any(w in tl for w in ("sexual harassment", "sexual comment", "sexual advance", "unwanted sexual")):
             facts.append("unwelcome_sexual_conduct_in_workplace_or_services")
-        elif any(w in tl for w in ("treated differently", "treated worse", "less favourably", "discriminat")):
+        # Pregnancy / maternity discrimination → treated_less_favourably_due_to_protected_attribute
+        if any(w in tl for w in ("pregnant", "pregnancy", "maternity")):
+            facts.append("treated_less_favourably_due_to_protected_attribute")
+        elif any(w in tl for w in ("treated differently", "treated worse", "less favourably", "discriminat",
+                                    "race", "religion", "gender", "sexuality", "age discrimination")):
             facts.append("treated_less_favourably_due_to_protected_attribute")
         if any(w in tl for w in ("disability", "adjustment", "accommodate", "modification")):
             facts.append("reasonable_adjustment_not_provided_for_disability")
         if any(w in tl for w in ("complain", "complaint")) and any(w in tl for w in ("sack", "dismiss", "demot", "transfer")):
             facts.append("victimised_for_making_eo_complaint")
         # Complaint timing
-        if _re.search(r'\b(\d+)\s*month', tl):
-            months_m = _re.search(r'\b(\d+)\s*month', tl)
-            if months_m and int(months_m.group(1)) <= 12:
+        months_m = _re.search(r'\b(\d+)\s*month', tl)
+        if months_m:
+            if int(months_m.group(1)) <= 12:
                 facts.append("discrimination_complaint_within_12_months")
-            elif months_m and int(months_m.group(1)) > 12:
+            else:
                 facts.append("discrimination_complaint_outside_12_months")
         if any(w in tl for w in ("years ago", "year ago")) and not any(w in tl for w in ("last year", "this year")):
             facts.append("discrimination_complaint_outside_12_months")

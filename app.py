@@ -131,6 +131,23 @@ HTML = """<!DOCTYPE html>
       color: var(--paper-warm-40);
     }
 
+    .nav-about-link {
+      font-family: var(--font-body);
+      font-size: 0.78rem;
+      letter-spacing: 0.04em;
+      color: var(--paper-warm-40);
+      text-decoration: none;
+      margin-left: auto;
+      padding: 0.25rem 0.5rem;
+      border: 1px solid rgba(237,233,225,0.18);
+      border-radius: 2px;
+      transition: color 0.15s, border-color 0.15s;
+    }
+    .nav-about-link:hover {
+      color: var(--paper-warm);
+      border-color: rgba(237,233,225,0.4);
+    }
+
     /* ── Chat area ── */
     .chat-wrap {
       flex: 1;
@@ -703,6 +720,7 @@ HTML = """<!DOCTYPE html>
 <header class="site-nav">
   <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
   <span class="nav-caption">SA &amp; Federal · Statute-grounded</span>
+  <a href="/about" class="nav-about-link">About &amp; Limitations</a>
 </header>
 
 <div class="chat-wrap" id="chatWrap">
@@ -1418,6 +1436,131 @@ def export_feedback():
         mimetype="application/json",
         headers={"Content-Disposition": "attachment; filename=cgla_legal_feedback.json"},
     )
+
+
+ABOUT_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>About CGLA-Legal</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ink: #282624; --paper: #EDE9E1; --paper-dim: rgba(40,38,36,0.55);
+      --accent: #92B4C8;
+    }
+    html { font-size: 17px; -webkit-font-smoothing: antialiased; }
+    body { background: var(--ink); color: var(--paper); font-family: Georgia, serif; min-height: 100vh; }
+    header {
+      display: flex; align-items: center; gap: 1.25rem;
+      padding: 0 2rem; height: 4.5rem;
+      border-bottom: 1px solid rgba(237,233,225,0.10);
+    }
+    .nav-wordmark { font-size: 1.25rem; letter-spacing: -0.025em; color: var(--paper); text-decoration: none; }
+    .nav-beta { font-size: 0.75em; color: rgba(237,233,225,0.4); }
+    .back-link {
+      margin-left: auto; font-size: 0.8rem; color: rgba(237,233,225,0.4);
+      text-decoration: none; border: 1px solid rgba(237,233,225,0.15);
+      padding: 0.25rem 0.6rem; border-radius: 2px;
+    }
+    .back-link:hover { color: var(--paper); border-color: rgba(237,233,225,0.4); }
+    main { max-width: 680px; margin: 0 auto; padding: 3rem 2rem 5rem; }
+    h1 { font-size: 1.75rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
+    .tagline { color: rgba(237,233,225,0.5); font-size: 0.9rem; margin-bottom: 2.5rem; }
+    h2 { font-size: 1.05rem; font-weight: 400; letter-spacing: 0.04em;
+         text-transform: uppercase; color: rgba(237,233,225,0.5);
+         margin: 2.25rem 0 0.75rem; border-bottom: 1px solid rgba(237,233,225,0.08); padding-bottom: 0.4rem; }
+    p { line-height: 1.7; margin-bottom: 1rem; color: rgba(237,233,225,0.88); font-size: 0.97rem; }
+    ul { padding-left: 1.4rem; margin-bottom: 1rem; }
+    li { line-height: 1.7; margin-bottom: 0.35rem; color: rgba(237,233,225,0.88); font-size: 0.97rem; }
+    .disclaimer-box {
+      background: rgba(237,233,225,0.05); border: 1px solid rgba(237,233,225,0.15);
+      border-left: 3px solid var(--accent);
+      border-radius: 3px; padding: 1.25rem 1.5rem; margin: 2rem 0;
+    }
+    .disclaimer-box p { margin-bottom: 0; }
+    .domain-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1.5rem;
+      margin-bottom: 1rem;
+    }
+    .domain-item { font-size: 0.92rem; color: rgba(237,233,225,0.75); line-height: 1.5; }
+    .domain-item::before { content: "✓ "; color: var(--accent); }
+    .contact { color: var(--accent); text-decoration: none; }
+    .contact:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+<header>
+  <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
+  <a href="/" class="back-link">← Back</a>
+</header>
+<main>
+  <h1>About CGLA-Legal</h1>
+  <p class="tagline">Statute-grounded legal reasoning for SA and Australian federal law.</p>
+
+  <div class="disclaimer-box">
+    <p><strong>This tool provides legal information, not legal advice.</strong> It identifies what the law says about a described situation. It does not replace a lawyer. Always verify conclusions with a qualified legal professional before acting on them.</p>
+  </div>
+
+  <h2>What it is</h2>
+  <p>CGLA-Legal is a rule-based reasoning system. When you describe your situation, it extracts the legally relevant facts and runs them through a causal graph of South Australian and Australian federal statute law. The graph follows if/then rules directly grounded in legislation — no guessing, no pattern matching on similar cases.</p>
+  <p>Every conclusion is traceable: the causal path shown in each answer is the exact chain of legal rules that produced the outcome, with the statute section that each rule comes from.</p>
+
+  <h2>What it can answer</h2>
+  <div class="domain-grid">
+    <span class="domain-item">Residential tenancy (SA)</span>
+    <span class="domain-item">Unfair dismissal (federal)</span>
+    <span class="domain-item">Wages &amp; entitlements (federal)</span>
+    <span class="domain-item">Family violence / IVO (SA)</span>
+    <span class="domain-item">Consumer guarantees (ACL)</span>
+    <span class="domain-item">Wills &amp; estates (SA)</span>
+    <span class="domain-item">Workers compensation (SA)</span>
+    <span class="domain-item">Discrimination (SA)</span>
+    <span class="domain-item">Debt &amp; hardship (federal)</span>
+    <span class="domain-item">Social security / Centrelink</span>
+    <span class="domain-item">Criminal basics (SA)</span>
+    <span class="domain-item">Commercial leases (SA)</span>
+    <span class="domain-item">Legal aid eligibility (SA)</span>
+  </div>
+
+  <h2>What it cannot do</h2>
+  <ul>
+    <li>It cannot give advice on strategy, litigation tactics, or what to say in court.</li>
+    <li>It does not cover areas outside its 13 domains — immigration, family law property settlements, tax, and many others are not in scope.</li>
+    <li>It cannot account for individual facts that change the legal outcome but aren't in your description.</li>
+    <li>Statute law changes. While the graph is updated regularly, it may not reflect the most recent amendments. Always check the current version of an Act before relying on a citation.</li>
+    <li>It cannot tell you whether you will win. It can tell you what the law says, not how a court or tribunal will apply it to your specific facts.</li>
+  </ul>
+
+  <h2>How answers are graded</h2>
+  <p>Each answer shows a verification badge:</p>
+  <ul>
+    <li><strong>Statute-verified path</strong> — every edge in the causal chain has been matched to a specific statute section and confirmed against the legislation.</li>
+    <li><strong>Indicative</strong> — the causal chain is legally plausible but one or more edges have not yet been individually verified against the statute text. These answers are more likely to be correct than a general search result, but should be verified before relying on them.</li>
+  </ul>
+
+  <h2>Limitations you should disclose to clients</h2>
+  <ul>
+    <li>This tool reasons about the general law, not your client's specific circumstances.</li>
+    <li>It cannot assess credibility, evidence strength, or prospects of success.</li>
+    <li>An "indicative" answer means the reasoning is plausible — not that the outcome is certain.</li>
+    <li>Dates matter in law. The graph applies temporal filters (e.g. the 2021 SA tenancy notice period change) but complex retrospective questions may not be handled correctly.</li>
+  </ul>
+
+  <h2>Feedback</h2>
+  <p>Every answer has a "Flag this answer" button. If the system gets something wrong, please use it. Wrong answers are logged and used to improve the graph. You can also email <a href="mailto:hedrick.miles@gmail.com" class="contact">hedrick.miles@gmail.com</a> with feedback.</p>
+
+  <h2>Built by</h2>
+  <p>CGLA-Legal is a research project by Miles Hedrick, Year 10, in collaboration with the AIML research lab at the University of Adelaide. It is not affiliated with or endorsed by Legal Aid SA, any Community Legal Centre, or any government body.</p>
+</main>
+</body>
+</html>"""
+
+
+@app.route("/about")
+def about():
+    return render_template_string(ABOUT_HTML)
 
 
 if __name__ == "__main__":
