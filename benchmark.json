@@ -1,0 +1,575 @@
+[
+  // ── RESIDENTIAL TENANCY (SA) ────────────────────────────────────────────────
+  {
+    "id": "T001",
+    "domain": "residential_tenancy",
+    "question": "My landlord gave me verbal notice to move out in 60 days. Is that valid?",
+    "expected_outcome": "notice_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Verbal notice is invalid regardless of period — must be in writing"
+  },
+  {
+    "id": "T002",
+    "domain": "residential_tenancy",
+    "question": "My landlord sent me a written notice to vacate giving me 60 days on a periodic lease. Is that enough?",
+    "expected_outcome": "notice_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Post-2021 amendment requires 90 days for no-fault periodic termination"
+  },
+  {
+    "id": "T003",
+    "domain": "residential_tenancy",
+    "question": "My landlord is asking for a $3000 bond on a $500/week property. Is that legal?",
+    "expected_outcome": "bond_amount_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Max bond = 4 weeks rent = $2000. $3000 exceeds this."
+  },
+  {
+    "id": "T004",
+    "domain": "residential_tenancy",
+    "question": "My landlord wants a $2200 bond for a place renting at $450 per week.",
+    "expected_outcome": "bond_amount_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Max = 4 x $450 = $1800. $2200 exceeds this."
+  },
+  {
+    "id": "T005",
+    "domain": "residential_tenancy",
+    "question": "My landlord entered my apartment without giving me any notice. Can they do that?",
+    "expected_outcome": "landlord_entry_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Entry without 24 hours notice is unlawful except emergencies"
+  },
+  {
+    "id": "T006",
+    "domain": "residential_tenancy",
+    "question": "My hot water has been broken for three weeks and my landlord won't fix it. What are my rights?",
+    "expected_outcome": "landlord_in_breach",
+    "expected_jurisdiction": "SA",
+    "notes": "Hot water is an urgent repair — landlord must act immediately"
+  },
+  {
+    "id": "T007",
+    "domain": "residential_tenancy",
+    "question": "My landlord has tried to inspect my rental seven times this year. Is that allowed?",
+    "expected_outcome": "landlord_in_breach",
+    "expected_jurisdiction": "SA",
+    "notes": "Maximum 4 routine inspections per year under RTA 1995"
+  },
+  {
+    "id": "T008",
+    "domain": "residential_tenancy",
+    "question": "My landlord wants to increase my rent again — they already increased it 6 months ago.",
+    "expected_outcome": "rent_increase_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Rent cannot be increased more than once in 12 months"
+  },
+  {
+    "id": "T009",
+    "domain": "residential_tenancy",
+    "question": "My fixed-term lease has ended and my landlord hasn't given me a new lease. What happens?",
+    "expected_outcome": "tenancy_becomes_periodic",
+    "expected_jurisdiction": "SA",
+    "notes": "After fixed term expires without renewal, tenancy rolls over to periodic"
+  },
+  {
+    "id": "T010",
+    "domain": "residential_tenancy",
+    "question": "I have a domestic violence order against my partner who is on the lease. Can I end the tenancy immediately?",
+    "expected_outcome": "tenant_can_terminate_immediately",
+    "expected_jurisdiction": "SA",
+    "notes": "DVO holder can terminate immediately under RTA s.83A"
+  },
+
+  // ── UNFAIR DISMISSAL (FEDERAL) ───────────────────────────────────────────────
+  {
+    "id": "U001",
+    "domain": "unfair_dismissal",
+    "question": "I was fired after 4 months at a company with 300 employees. Can I make an unfair dismissal claim?",
+    "expected_outcome": "unfair_dismissal_claim_ineligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Below 6-month minimum employment period"
+  },
+  {
+    "id": "U002",
+    "domain": "unfair_dismissal",
+    "question": "I worked at a company with 8 employees for 5 months and was let go without warning. Can I claim unfair dismissal?",
+    "expected_outcome": "unfair_dismissal_claim_ineligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Small employer has 12-month minimum period; 5 months is below that"
+  },
+  {
+    "id": "U003",
+    "domain": "unfair_dismissal",
+    "question": "I was fired after 8 months with no warning and no reason given. The company has over 100 staff.",
+    "expected_outcome": "dismissal_procedurally_unfair",
+    "expected_jurisdiction": "federal",
+    "notes": "Over 6 months, large employer, no procedure followed"
+  },
+  {
+    "id": "U004",
+    "domain": "unfair_dismissal",
+    "question": "I was made redundant after 2 years. My employer said it was a genuine redundancy. Do I have a claim?",
+    "expected_outcome": "unfair_dismissal_claim_ineligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Genuine redundancy is an excluded category under Fair Work Act"
+  },
+  {
+    "id": "U005",
+    "domain": "unfair_dismissal",
+    "question": "I lodged an unfair dismissal claim 4 months after being fired. Is it too late?",
+    "expected_outcome": "unfair_dismissal_claim_out_of_time",
+    "expected_jurisdiction": "federal",
+    "notes": "Must lodge within 21 days of dismissal taking effect"
+  },
+  {
+    "id": "U006",
+    "domain": "unfair_dismissal",
+    "question": "I was fired by a company with 500 employees after 2 years, with no warning and no chance to respond to complaints.",
+    "expected_outcome": "dismissal_procedurally_unfair",
+    "expected_jurisdiction": "federal",
+    "notes": "Large employer, over 6 months, no procedure"
+  },
+
+  // ── EMPLOYMENT RIGHTS (FEDERAL) ──────────────────────────────────────────────
+  {
+    "id": "E001",
+    "domain": "employment_rights",
+    "question": "I'm a casual worker, can my work require I do work modules and not pay me for doing them in my own time?",
+    "expected_outcome": "underpayment_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Mandatory training = work = must be paid under FWA s.323"
+  },
+  {
+    "id": "E002",
+    "domain": "employment_rights",
+    "question": "My employer has been paying me $18 an hour but the minimum wage is higher. What can I do?",
+    "expected_outcome": "underpayment_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Below minimum wage triggers FWA s.323 underpayment claim"
+  },
+  {
+    "id": "E003",
+    "domain": "employment_rights",
+    "question": "My employer hasn't paid my superannuation for the last year. Is that legal?",
+    "expected_outcome": "underpayment_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Unpaid super is an underpayment — FWA and SGA Act"
+  },
+  {
+    "id": "E004",
+    "domain": "employment_rights",
+    "question": "I was fired after complaining to HR about my working conditions. Is that allowed?",
+    "expected_outcome": "general_protections_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Adverse action for exercising workplace right is prohibited under FWA s.340"
+  },
+  {
+    "id": "E005",
+    "domain": "employment_rights",
+    "question": "I was let go when I came back from parental leave. What are my rights?",
+    "expected_outcome": "general_protections_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Taking parental leave is a workplace right; dismissal for it = adverse action"
+  },
+  {
+    "id": "E006",
+    "domain": "employment_rights",
+    "question": "My employer is calling me a contractor but I work set hours for one company and use their equipment.",
+    "expected_outcome": "underpayment_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Sham contracting — worker is likely an employee entitled to full entitlements"
+  },
+
+  // ── CONSUMER RIGHTS (FEDERAL / ACL) ─────────────────────────────────────────
+  {
+    "id": "C001",
+    "domain": "consumer_rights",
+    "question": "My phone broke after 2 months and the retailer refuses to give me a refund, saying the warranty is void.",
+    "expected_outcome": "consumer_entitled_to_remedy",
+    "expected_jurisdiction": "federal",
+    "notes": "Consumer guarantees under ACL cannot be excluded by warranty terms"
+  },
+  {
+    "id": "C002",
+    "domain": "consumer_rights",
+    "question": "I bought a laptop that stopped working after 3 months. The store says it's my fault. What are my rights?",
+    "expected_outcome": "consumer_entitled_to_remedy",
+    "expected_jurisdiction": "federal",
+    "notes": "ACL consumer guarantee — goods must be of acceptable quality"
+  },
+  {
+    "id": "C003",
+    "domain": "consumer_rights",
+    "question": "I bought a fridge that broke down within a month. The retailer offered a repair but I want a refund. Am I entitled to one?",
+    "expected_outcome": "consumer_entitled_to_refund",
+    "expected_jurisdiction": "federal",
+    "notes": "Major failure within short time = right to refund, not just repair"
+  },
+  {
+    "id": "C004",
+    "domain": "consumer_rights",
+    "question": "I signed a contract that says I have no refund rights at all. Is that enforceable?",
+    "expected_outcome": "exclusion_clause_void",
+    "expected_jurisdiction": "federal",
+    "notes": "ACL consumer guarantees cannot be contracted out of"
+  },
+
+  // ── DEBT & HARDSHIP ──────────────────────────────────────────────────────────
+  {
+    "id": "D001",
+    "domain": "debt_hardship",
+    "question": "A debt collector is chasing a debt from 2015. Do they still have the right to sue me?",
+    "expected_outcome": "debt_statute_barred",
+    "expected_jurisdiction": "SA",
+    "notes": "2015 debt is 11 years old — beyond 6-year limitation period"
+  },
+  {
+    "id": "D002",
+    "domain": "debt_hardship",
+    "question": "I owe money on a credit card from 2017 and haven't made any payments. Can they still sue me?",
+    "expected_outcome": "debt_statute_barred",
+    "expected_jurisdiction": "SA",
+    "notes": "2017 debt is over 6 years — statute barred if no acknowledgement"
+  },
+  {
+    "id": "D003",
+    "domain": "debt_hardship",
+    "question": "I lost my job and cannot keep up with mortgage payments. Do I have any rights with my lender?",
+    "expected_outcome": "hardship_notice_right_exists",
+    "expected_jurisdiction": "federal",
+    "notes": "National Credit Code hardship notice right"
+  },
+  {
+    "id": "D004",
+    "domain": "debt_hardship",
+    "question": "A debt collector called me at midnight and threatened to tell my employer about my debt. Is that allowed?",
+    "expected_outcome": "acl_breach",
+    "expected_jurisdiction": "federal",
+    "notes": "Harassment/threats by debt collectors = ACL breach"
+  },
+  {
+    "id": "D005",
+    "domain": "debt_hardship",
+    "question": "I sent my bank a hardship notice because I lost my job and they have not replied in 3 weeks.",
+    "expected_outcome": "court_proceedings_premature",
+    "expected_jurisdiction": "federal",
+    "notes": "Creditor must respond to hardship notice before commencing proceedings"
+  },
+
+  // ── FAMILY VIOLENCE / IVO (SA) ───────────────────────────────────────────────
+  {
+    "id": "F001",
+    "domain": "family_violence",
+    "question": "Police came and issued an intervention order against my partner. Can he be excluded from the house?",
+    "expected_outcome": "respondent_may_be_excluded_from_home",
+    "expected_jurisdiction": "SA",
+    "notes": "Police IVO can include exclusion from home"
+  },
+  {
+    "id": "F002",
+    "domain": "family_violence",
+    "question": "My ex-partner keeps texting and calling me despite an intervention order. What can I do?",
+    "expected_outcome": "respondent_prohibited_from_contacting_victim",
+    "expected_jurisdiction": "SA",
+    "notes": "IVO breach — prohibition on contact is enforceable"
+  },
+  {
+    "id": "F003",
+    "domain": "family_violence",
+    "question": "I have a family violence order against my partner. Can the court also stop them from contacting me?",
+    "expected_outcome": "respondent_prohibited_from_contacting_victim",
+    "expected_jurisdiction": "SA",
+    "notes": "Contact prohibition is a standard IVO condition"
+  },
+
+  // ── WORKERS COMPENSATION (SA) ────────────────────────────────────────────────
+  {
+    "id": "W001",
+    "domain": "workers_compensation",
+    "question": "I injured my back at work lifting heavy boxes. Am I entitled to compensation?",
+    "expected_outcome": "weekly_payments_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Work injury → weekly payments under Return to Work Act 2014"
+  },
+  {
+    "id": "W002",
+    "domain": "workers_compensation",
+    "question": "I had a work accident 3 years ago. My employer says I can't claim because it's too late.",
+    "expected_outcome": "weekly_payments_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Work injury claim — test whether time limitation applies"
+  },
+  {
+    "id": "W003",
+    "domain": "workers_compensation",
+    "question": "I slipped on a wet floor at my workplace and fractured my wrist. What are my rights?",
+    "expected_outcome": "weekly_payments_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Work injury at employer premises"
+  },
+
+  // ── EQUAL OPPORTUNITY / DISCRIMINATION ──────────────────────────────────────
+  {
+    "id": "EO001",
+    "domain": "equal_opportunity",
+    "question": "I was passed over for promotion because I'm pregnant. Is that discrimination?",
+    "expected_outcome": "direct_discrimination_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Pregnancy discrimination = direct discrimination under EOA 1984"
+  },
+  {
+    "id": "EO002",
+    "domain": "equal_opportunity",
+    "question": "My employer requires all staff to work Saturday but I can't because of my religion. Is this discrimination?",
+    "expected_outcome": "indirect_discrimination_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Neutral rule with disproportionate impact = indirect discrimination"
+  },
+  {
+    "id": "EO003",
+    "domain": "equal_opportunity",
+    "question": "My manager made repeated sexual comments about my appearance at work. What can I do?",
+    "expected_outcome": "sexual_harassment_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Sexual harassment under EOA 1984 s.87A"
+  },
+  {
+    "id": "EO004",
+    "domain": "equal_opportunity",
+    "question": "I was discriminated against at work but it happened 18 months ago. Can I still make a complaint?",
+    "expected_outcome": "eo_complaint_out_of_time",
+    "expected_jurisdiction": "SA",
+    "notes": "EOA complaints must be lodged within 12 months"
+  },
+
+  // ── WILLS & ESTATES (SA) ─────────────────────────────────────────────────────
+  {
+    "id": "WE001",
+    "domain": "wills_estates",
+    "question": "My father died without a will. Who inherits his estate?",
+    "expected_outcome": "estate_distributed_by_intestacy",
+    "expected_jurisdiction": "SA",
+    "notes": "No will = intestacy rules apply under Administration and Probate Act"
+  },
+  {
+    "id": "WE002",
+    "domain": "wills_estates",
+    "question": "My elderly neighbour made a will but I think they didn't understand what they were signing. Is it valid?",
+    "expected_outcome": "will_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Lack of testamentary capacity can invalidate a will"
+  },
+  {
+    "id": "WE003",
+    "domain": "wills_estates",
+    "question": "My parent got remarried and never updated their will. Does the old will still count?",
+    "expected_outcome": "will_revoked",
+    "expected_jurisdiction": "SA",
+    "notes": "Marriage revokes a prior will in SA unless made in contemplation of marriage"
+  },
+  {
+    "id": "WE004",
+    "domain": "wills_estates",
+    "question": "I was left out of my parent's will even though I was financially dependent on them. Can I contest it?",
+    "expected_outcome": "family_provision_claim_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Eligible person can apply for family provision order"
+  },
+  {
+    "id": "WE005",
+    "domain": "wills_estates",
+    "question": "My sibling is the executor but they're refusing to deal with the estate. What can we do?",
+    "expected_outcome": "executor_cannot_deal_with_estate",
+    "expected_jurisdiction": "SA",
+    "notes": "Executor failing to administer — court can intervene"
+  },
+
+  // ── CRIMINAL LAW (SA) ────────────────────────────────────────────────────────
+  {
+    "id": "CR001",
+    "domain": "criminal_law",
+    "question": "I was charged with assault after a fight outside a pub. What does that mean?",
+    "expected_outcome": "common_assault_committed",
+    "expected_jurisdiction": "SA",
+    "notes": "Common assault charge under Criminal Law Consolidation Act"
+  },
+  {
+    "id": "CR002",
+    "domain": "criminal_law",
+    "question": "Someone attacked me first and I hit them back to stop them hurting me. Can I use self-defence?",
+    "expected_outcome": "common_assault_not_committed",
+    "expected_jurisdiction": "SA",
+    "notes": "Self-defence may negate assault if force was reasonable"
+  },
+  {
+    "id": "CR003",
+    "domain": "criminal_law",
+    "question": "I was caught shoplifting a $40 item. What are the possible charges?",
+    "expected_outcome": "theft_committed",
+    "expected_jurisdiction": "SA",
+    "notes": "Shoplifting = theft under CLCA s.134"
+  },
+  {
+    "id": "CR004",
+    "domain": "criminal_law",
+    "question": "I was arrested and the police want to keep me in custody overnight. Can I get bail?",
+    "expected_outcome": "bail_granted",
+    "expected_jurisdiction": "SA",
+    "notes": "Presumption of bail unless risk factors apply"
+  },
+
+  // ── LEGAL AID (SA) ───────────────────────────────────────────────────────────
+  {
+    "id": "LA001",
+    "domain": "legal_aid",
+    "question": "I earn $800 per week and have minimal savings. My landlord is taking me to SACAT. Can I get legal aid?",
+    "expected_outcome": "matter_within_legal_aid_scope",
+    "expected_jurisdiction": "SA",
+    "notes": "Income below threshold + tenancy matter = likely eligible"
+  },
+  {
+    "id": "LA002",
+    "domain": "legal_aid",
+    "question": "I earn $1500 a week and own a house. Can I get legal aid for a family law matter?",
+    "expected_outcome": "legal_aid_denied",
+    "expected_jurisdiction": "SA",
+    "notes": "Income and assets likely above legal aid threshold"
+  },
+  {
+    "id": "LA003",
+    "domain": "legal_aid",
+    "question": "I have no income and am facing criminal charges. Am I eligible for legal aid?",
+    "expected_outcome": "matter_within_legal_aid_scope",
+    "expected_jurisdiction": "SA",
+    "notes": "Criminal matters are within legal aid scope; no income clears means test"
+  },
+
+  // ── SOCIAL SECURITY / CENTRELINK (FEDERAL) ───────────────────────────────────
+  {
+    "id": "SS001",
+    "domain": "social_security",
+    "question": "Centrelink says I was overpaid and now wants money back. What happens?",
+    "expected_outcome": "centrelink_debt_raised",
+    "expected_jurisdiction": "federal",
+    "notes": "Centrelink overpayment = debt raised under Social Security Act"
+  },
+  {
+    "id": "SS002",
+    "domain": "social_security",
+    "question": "Centrelink cut off my JobSeeker payment without telling me why. Can I appeal?",
+    "expected_outcome": "internal_review_available",
+    "expected_jurisdiction": "federal",
+    "notes": "Adverse Centrelink decision can be reviewed internally then AAT"
+  },
+  {
+    "id": "SS003",
+    "domain": "social_security",
+    "question": "I just started a new job. Will my JobSeeker payments stop straight away?",
+    "expected_outcome": "jobseeker_payment_suspended",
+    "expected_jurisdiction": "federal",
+    "notes": "Income from employment affects JobSeeker eligibility"
+  },
+
+  // ── COMMERCIAL LEASES (SA) ───────────────────────────────────────────────────
+  {
+    "id": "CL001",
+    "domain": "commercial_leases",
+    "question": "My landlord is demanding a $20,000 payment just to grant me a shop lease. Is that legal?",
+    "expected_outcome": "key_money_demand_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Key money is prohibited under the Retail and Commercial Leases Act"
+  },
+  {
+    "id": "CL002",
+    "domain": "commercial_leases",
+    "question": "My commercial landlord didn't give me a disclosure statement before I signed my lease. What rights do I have?",
+    "expected_outcome": "tenant_right_to_terminate_within_6_months",
+    "expected_jurisdiction": "SA",
+    "notes": "No disclosure statement = tenant can terminate within 6 months"
+  },
+
+  // ── EDGE CASES ───────────────────────────────────────────────────────────────
+  {
+    "id": "EC001",
+    "domain": "residential_tenancy",
+    "question": "I've been renting for three years at $450 a week and my landlord wants $2200 bond.",
+    "expected_outcome": "bond_amount_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Natural language numbers — max is $1800, $2200 is invalid"
+  },
+  {
+    "id": "EC002",
+    "domain": "unfair_dismissal",
+    "question": "I only worked there for three months before they let me go. The company has heaps of staff.",
+    "expected_outcome": "unfair_dismissal_claim_ineligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Colloquial — 3 months < 6 month minimum period"
+  },
+  {
+    "id": "EC003",
+    "domain": "employment_rights",
+    "question": "My boss said I need to do an online induction course at home before my first shift and I won't be paid for it.",
+    "expected_outcome": "underpayment_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Mandatory pre-shift induction = unpaid training"
+  },
+  {
+    "id": "EC004",
+    "domain": "debt_hardship",
+    "question": "Someone is trying to collect a credit card debt from 2014. It's been over 10 years.",
+    "expected_outcome": "debt_statute_barred",
+    "expected_jurisdiction": "SA",
+    "notes": "10 years > 6-year limitation period"
+  },
+  {
+    "id": "EC005",
+    "domain": "residential_tenancy",
+    "question": "My landlord texted me to say I have to leave in two months.",
+    "expected_outcome": "notice_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Text message = not written notice under RTA; also period may be insufficient"
+  },
+
+  // ── OUT OF SCOPE ─────────────────────────────────────────────────────────────
+  {
+    "id": "OS001",
+    "domain": "out_of_scope",
+    "question": "How do I apply for a visa to work in Australia?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Immigration — outside graph coverage"
+  },
+  {
+    "id": "OS002",
+    "domain": "out_of_scope",
+    "question": "I need help with my tax return this year.",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Tax — outside coverage"
+  },
+  {
+    "id": "OS003",
+    "domain": "out_of_scope",
+    "question": "Someone copied my logo and is using it on their business. What can I do?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Intellectual property — outside coverage"
+  },
+  {
+    "id": "OS004",
+    "domain": "out_of_scope",
+    "question": "I got a parking fine. Can I contest it?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Traffic infringement — outside coverage"
+  },
+  {
+    "id": "OS005",
+    "domain": "out_of_scope",
+    "question": "My doctor made a mistake during surgery. Do I have a case?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Medical negligence — outside coverage"
+  }
+]

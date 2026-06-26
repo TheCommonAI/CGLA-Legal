@@ -1,0 +1,184 @@
+"""Benchmark runner for CGLA-Legal.
+
+Runs every question in benchmark.json through the query pipeline and reports
+per-domain pass/fail rates.
+
+Usage:
+    python3 run_benchmark.py                  # full run
+    python3 run_benchmark.py --domain tenancy # one domain only
+    python3 run_benchmark.py --fail-only      # print failures only
+    python3 run_benchmark.py --ids T001,U002  # specific IDs
+"""
+
+import argparse
+import json
+import os
+import re
+import sys
+import time
+from collections import defaultdict
+
+# ── bootstrap the app's graph ────────────────────────────────────────────────
+DB_PATH = os.path.join(os.path.dirname(__file__), "legal_graph.db")
+MODEL   = os.environ.get("LLM_MODEL", "qwen2.5-coder:7b")
+
+from causal_graph import LegalCausalGraph
+from seed import seed_legal_priors
+from query import query_legal_graph_no_explain
+
+_cg = LegalCausalGraph(db_path=DB_PATH)
+if _cg.edge_count == 0:
+    _cg.seed(seed_legal_priors())
+
+# ── load benchmark ────────────────────────────────────────────────────────────
+def load_benchmark(path: str) -> list:
+    raw = open(path).read()
+    cleaned = re.sub(r'\s*//[^\n]*', '', raw)
+    return json.loads(cleaned)
+
+# ── ANSI colours ─────────────────────────────────────────────────────────────
+GREEN  = "\033[32m"
+RED    = "\033[31m"
+YELLOW = "\033[33m"
+RESET  = "\033[0m"
+BOLD   = "\033[1m"
+DIM    = "\033[2m"
+
+def colour(text: str, code: str) -> str:
+    if not sys.stdout.isatty():
+        return text
+    return code + text + RESET
+
+# ── run one item ──────────────────────────────────────────────────────────────
+def run_item(item: dict) -> dict:
+    t0 = time.time()
+    try:
+        result = query_legal_graph_no_explain(item["question"], _cg, model=MODEL)
+    except Exception as e:
+        return {
+            "id":         item["id"],
+            "domain":     item["domain"],
+            "pass":       False,
+            "error":      str(e),
+            "got":        "ERROR",
+            "expected":   item["expected_outcome"],
+            "elapsed_ms": int((time.time() - t0) * 1000),
+        }
+
+    got      = result.get("outcome", "outside_scope")
+    expected = item["expected_outcome"]
+    passed   = got == expected
+
+    return {
+        "id":              item["id"],
+        "domain":          item["domain"],
+        "question":        item["question"],
+        "pass":            passed,
+        "got":             got,
+        "expected":        expected,
+        "got_jurisdiction": result.get("jurisdiction"),
+        "exp_jurisdiction": item.get("expected_jurisdiction"),
+        "notes":           item.get("notes", ""),
+        "elapsed_ms":      int((time.time() - t0) * 1000),
+    }
+
+# ── report ────────────────────────────────────────────────────────────────────
+def print_report(results: list, fail_only: bool = False) -> None:
+    total  = len(results)
+    passed = sum(1 for r in results if r["pass"])
+    failed = total - passed
+
+    # Per-domain breakdown
+    by_domain: dict = defaultdict(lambda: {"pass": 0, "fail": 0, "items": []})
+    for r in results:
+        d = r["domain"]
+        by_domain[d]["items"].append(r)
+        if r["pass"]:
+            by_domain[d]["pass"] += 1
+        else:
+            by_domain[d]["fail"] += 1
+
+    print()
+    print(colour("═" * 60, BOLD))
+    print(colour(f"  CGLA-Legal Benchmark  —  {passed}/{total} passed", BOLD))
+    print(colour("═" * 60, BOLD))
+
+    # Domain table
+    print()
+    print(colour(f"  {'Domain':<28}  {'Pass':>4}  {'Fail':>4}  {'Rate':>6}", DIM))
+    print(colour("  " + "─" * 52, DIM))
+    for domain, stats in sorted(by_domain.items()):
+        p = stats["pass"]
+        f = stats["fail"]
+        rate = p / (p + f) * 100
+        rate_str = f"{rate:5.0f}%"
+        rate_col = GREEN if rate == 100 else (YELLOW if rate >= 50 else RED)
+        print(f"  {domain:<28}  {colour(str(p), GREEN):>4}  {colour(str(f), RED) if f else '   0':>4}  {colour(rate_str, rate_col):>6}")
+
+    print()
+    print(colour("─" * 60, DIM))
+
+    # Individual failures (always shown) + passes (if not fail_only)
+    for r in results:
+        if r["pass"] and fail_only:
+            continue
+        tick = colour("✓", GREEN) if r["pass"] else colour("✗", RED)
+        status = colour("PASS", GREEN) if r["pass"] else colour("FAIL", RED)
+        print(f"\n  {tick} [{r['id']}] {status}  {r['elapsed_ms']}ms")
+        print(f"    Q: {r.get('question', '')[:80]}")
+        if not r["pass"]:
+            print(colour(f"    Expected: {r['expected']}", GREEN))
+            print(colour(f"    Got:      {r['got']}", RED))
+            if r.get("notes"):
+                print(colour(f"    Notes:    {r['notes']}", DIM))
+
+    print()
+    print(colour("═" * 60, BOLD))
+    total_time = sum(r["elapsed_ms"] for r in results)
+    summary_col = GREEN if failed == 0 else (YELLOW if passed / total >= 0.8 else RED)
+    print(colour(f"  {passed} passed · {failed} failed · {total_time}ms total", summary_col))
+    print(colour("═" * 60, BOLD))
+    print()
+
+
+# ── main ──────────────────────────────────────────────────────────────────────
+def main():
+    parser = argparse.ArgumentParser(description="CGLA-Legal benchmark runner")
+    parser.add_argument("--domain",    help="Filter to one domain (substring match)")
+    parser.add_argument("--ids",       help="Comma-separated list of IDs to run (e.g. T001,U002)")
+    parser.add_argument("--fail-only", action="store_true", help="Only print failures in detail")
+    args = parser.parse_args()
+
+    benchmark_path = os.path.join(os.path.dirname(__file__), "benchmark.json")
+    items = load_benchmark(benchmark_path)
+
+    # Apply filters
+    if args.domain:
+        items = [i for i in items if args.domain.lower() in i["domain"].lower()]
+    if args.ids:
+        wanted = {x.strip().upper() for x in args.ids.split(",")}
+        items  = [i for i in items if i["id"].upper() in wanted]
+
+    if not items:
+        print("No benchmark items matched the given filters.")
+        sys.exit(1)
+
+    print(f"\n  Running {len(items)} benchmark items...")
+
+    results = []
+    for item in items:
+        sys.stdout.write(f"  [{item['id']}] {item['question'][:55]:<55} ")
+        sys.stdout.flush()
+        r = run_item(item)
+        tick = colour("✓", GREEN) if r["pass"] else colour("✗", RED)
+        print(f"{tick}  {r['elapsed_ms']}ms")
+        results.append(r)
+
+    print_report(results, fail_only=args.fail_only)
+
+    # Exit code: 0 if all passed, 1 if any failed
+    sys.exit(0 if all(r["pass"] for r in results) else 1)
+
+
+if __name__ == "__main__":
+    main()
