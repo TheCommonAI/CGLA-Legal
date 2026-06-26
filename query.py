@@ -67,7 +67,7 @@ Outcome: {outcome_label}
 Legal chain: {causal_steps}
 {statute_line}
 Rules:
-- Start "verdict" by directly answering the question they asked with Yes or No. Then explain why in plain English as if talking to a friend who knows nothing about the law.
+- If they asked a yes/no question (e.g. "can my landlord do this?", "do I have a case?", "is this legal?"), start with Yes or No. Otherwise open with a direct plain-English statement of what the law says — e.g. "Your landlord is asking for $1,000 more than the law allows." Never start with an outcome node name.
 - Never start with the outcome node name. Never say "{outcome_label}" as a phrase.
 - Use their actual dollar amounts, dates, and durations.
 - Tell them what they can physically do today.
