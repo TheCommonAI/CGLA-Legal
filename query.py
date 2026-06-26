@@ -136,6 +136,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     facts: list = []
     jurisdiction = "SA"
     area = "residential_tenancy_sa"
+    _bond_computed: dict = {}
 
     # ── Tenancy ──────────────────────────────────────────────
     if any(w in tl for w in ("landlord", "tenant", "rent", "bond", "lease", "evict", "vacate", "notice", "periodic", "tenancy", "sacat")):
@@ -168,6 +169,10 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             bond   = int(bond_m.group(1).replace(",", ""))
             if bond > 4 * weekly:
                 facts.append("bond_exceeds_4_weeks_rent")
+                _bond_computed["weekly_rent"] = weekly
+                _bond_computed["bond_asked"] = bond
+                _bond_computed["max_bond"] = 4 * weekly
+                _bond_computed["overage"] = bond - (4 * weekly)
         # Entry
         if "without notice" in tl or "no notice" in tl:
             facts.append("entry_without_24_hours_notice")
@@ -529,6 +534,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         "area": area,
         "facts": list(dict.fromkeys(facts)),  # deduplicate preserving order
         "as_of": None,
+        "computed": _bond_computed,
     }
 
 
@@ -674,16 +680,36 @@ def explain_outcome(
     }
     domain = domain_map.get(jurisdiction, f"{jurisdiction} law")
 
-    # ── Cache: keyed on outcome + facts so specific dollar amounts vary ───────
+    # ── Pre-computed arithmetic values (from keyword pre-pass) ───────────────
+    computed = result.get("computed", {})
+    computed_lines = []
+    if computed.get("bond_asked"):
+        computed_lines += [
+            f"Pre-computed figures (use these exactly, do not recalculate):",
+            f"  Weekly rent: ${computed['weekly_rent']}",
+            f"  Maximum legal bond (4 weeks): ${computed['max_bond']}",
+            f"  Bond asked: ${computed['bond_asked']}",
+            f"  Overage (bond asked minus legal maximum): ${computed['overage']}",
+        ]
+    computed_block = "\n".join(computed_lines)
+
+    # ── Cache: keyed on outcome + facts + computed so amounts vary ────────────
     facts_key  = "|".join(sorted(raw_facts))
-    cache_key  = f"{outcome}||{facts_key}||{best_statute}"
+    computed_key = json.dumps(computed, sort_keys=True)
+    cache_key  = f"{outcome}||{facts_key}||{best_statute}||{computed_key}"
     if cache_key in _explain_cache:
         return _explain_cache[cache_key]
 
     if _is_question(user_input):
         verdict_instruction = "Start with Yes or No. Then one plain sentence saying what that means for them."
+    elif computed.get("overage"):
+        verdict_instruction = (
+            f"Open with a direct plain-English statement using the pre-computed figures — "
+            f"e.g. 'Your landlord is asking for ${computed['overage']} more than the law allows.' "
+            f"Do not start with Yes or No. Do not recalculate — use the figures above exactly."
+        )
     else:
-        verdict_instruction = "Open with a direct plain-English statement of what the law says — e.g. 'Your landlord is asking for $1,000 more than the law allows.' Do not start with Yes or No."
+        verdict_instruction = "Open with a direct plain-English statement of what the law says. Do not start with Yes or No."
 
     prompt = EXPLAIN_PROMPT.format(
         outcome_label=outcome.replace("_", " "),
@@ -694,6 +720,8 @@ def explain_outcome(
         user_input=user_input[:600],
         verdict_instruction=verdict_instruction,
     )
+    if computed_block:
+        prompt = prompt + f"\n\n{computed_block}"
 
     raw   = _call_qwen(prompt, model=model, timeout=45, json_mode=True)
     parts = _parse_explanation(raw, outcome, best_statute, result=result)
@@ -841,6 +869,7 @@ def query_legal_graph_no_explain(
                 "as_of": query_date,
                 "path_verified": kw_result.get("path_verified", False),
                 "unverified_count": kw_result.get("unverified_count", 0),
+                "computed": kw.get("computed", {}),
             }
 
     print("[query] Falling through to LLM fact extraction...")
