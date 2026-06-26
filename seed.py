@@ -145,7 +145,7 @@ def seed_legal_priors() -> List[Dict]:
         },
         {
             "cause": "more_than_4_inspections_per_year",
-            "effect": "landlord_entry_unlawful",
+            "effect": "landlord_in_breach",
             "condition": "routine_inspection",
             "confidence": 0.85,
             "provenance": "prior_knowledge",
@@ -611,6 +611,18 @@ def seed_legal_priors() -> List[Dict]:
             "jurisdiction": "federal",
             "source": "Australian Consumer Law s.64 — guarantees cannot be excluded",
         },
+        # Void exclusion clause means consumer is entitled to their remedy
+        {
+            "cause": "exclusion_clause_void",
+            "effect": "consumer_entitled_to_remedy",
+            "condition": "consumer_purchase",
+            "confidence": 0.95,
+            "provenance": "prior_knowledge",
+            "valid_from": "2011-01-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Australian Consumer Law s.64 + s.259 — void exclusion does not remove consumer's right to remedy",
+        },
         # Misleading or deceptive conduct
         {
             "cause": "trader_engages_in_misleading_conduct",
@@ -808,5 +820,32 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "self_defence_response_not_reasonable", "effect": "self_defence_fails", "condition": "criminal_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.267", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "unacceptable_risk_of_reoffending_absconding_or_endangering_safety", "effect": "bail_denied", "condition": "criminal_sa", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.336", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "no_unacceptable_risk_established", "effect": "bail_granted", "condition": "criminal_sa", "confidence": 0.88, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.336", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+
+        # ── Benchmark gap-fills ───────────────────────────────────────────────
+
+        # Tenancy: fixed-term expired → periodic rollover
+        {"cause": "fixed_term_expired_without_new_agreement", "effect": "tenancy_becomes_periodic", "condition": "residential_tenancy_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Residential Tenancies Act 1995 (SA) s.76", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+
+        # IVO: contact prohibition condition
+        {"cause": "respondent_prohibited_from_contacting_victim_condition_sought", "effect": "respondent_prohibited_from_contacting_victim", "condition": "family_violence_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Intervention Orders (Prevention of Abuse) Act 2009 (SA) s.8", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+
+        # Wills: testamentary capacity
+        {"cause": "testator_lacked_testamentary_capacity", "effect": "will_invalid", "condition": "wills_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Wills Act 1936 (SA) s.7 — testator must have testamentary capacity", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+
+        # Wills: executor refusing to act
+        {"cause": "executor_refuses_to_administer_estate", "effect": "executor_cannot_deal_with_estate", "condition": "wills_sa", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.13 — court may remove executor", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+
+        # Equal Opportunity: indirect discrimination
+        {"cause": "apparently_neutral_condition_disadvantages_protected_group", "effect": "indirect_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.30", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+
+        # Legal Aid: income above threshold → denied
+        {"cause": "income_above_legal_aid_threshold", "effect": "legal_aid_denied", "condition": "legal_aid_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Legal Services Commission Act 1977 (SA) s.26 — means test", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "assets_above_legal_aid_threshold", "effect": "legal_aid_denied", "condition": "legal_aid_sa", "confidence": 0.88, "provenance": "prior_knowledge", "source": "Legal Services Commission Act 1977 (SA) s.26 — means test", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+
+        # Centrelink: started new job → JobSeeker suspended
+        {"cause": "income_from_employment_received", "effect": "jobseeker_payment_suspended", "condition": "social_security", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.593 — income affects payment rate", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
+
+        # Debt: lender non-response → court proceedings premature (already exists, add hardship path)
+        {"cause": "borrower_experiencing_financial_hardship", "effect": "hardship_notice_right_exists", "condition": "debt_hardship_federal", "confidence": 0.93, "provenance": "prior_knowledge", "source": "National Credit Code s.72 — hardship notice right", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
 
     ]

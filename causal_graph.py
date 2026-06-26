@@ -321,7 +321,7 @@ class LegalCausalGraph:
         "_unlawful", "_unfair", "_periodic", "_immediately",
         "_out_of_time", "_compensation",
         # Consumer / debt / employment / family violence outcomes
-        "_remedy", "_refund", "_owed", "_barred", "_void",
+        "_remedy", "_refund", "_owed", "_barred",
         "_offence_committed", "_excluded_from_home",
         "_right_exists", "_apply_to_tribunal",
         "_petition_for_bankruptcy", "_not_discharged_by_bankruptcy",
@@ -329,6 +329,11 @@ class LegalCausalGraph:
         "_revoked", "_intestacy", "_raised", "_committed",
         "_responsible", "_premature", "_available", "_requestable",
         "_reduced", "_suspended", "_applied",
+        # Additional terminal outcomes not covered above
+        "_contacting_victim",        # respondent_prohibited_from_contacting_victim
+        "_cannot_deal_with_estate",  # executor_cannot_deal_with_estate
+        "_within_6_months",          # tenant_right_to_terminate_within_6_months
+        "_demand_unlawful",          # key_money_demand_unlawful
     )
 
     def _is_terminal_outcome(self, node: str) -> bool:

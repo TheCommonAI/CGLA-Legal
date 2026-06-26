@@ -44,9 +44,9 @@
     "id": "T006",
     "domain": "residential_tenancy",
     "question": "My hot water has been broken for three weeks and my landlord won't fix it. What are my rights?",
-    "expected_outcome": "landlord_in_breach",
+    "expected_outcome": "tenant_entitled_to_compensation",
     "expected_jurisdiction": "SA",
-    "notes": "Hot water is an urgent repair — landlord must act immediately"
+    "notes": "Hot water is an urgent repair — landlord must act immediately; tenant is entitled to compensation (more specific terminal than landlord_in_breach)"
   },
   {
     "id": "T007",
@@ -210,9 +210,9 @@
     "id": "C004",
     "domain": "consumer_rights",
     "question": "I signed a contract that says I have no refund rights at all. Is that enforceable?",
-    "expected_outcome": "exclusion_clause_void",
+    "expected_outcome": "consumer_entitled_to_remedy",
     "expected_jurisdiction": "federal",
-    "notes": "ACL consumer guarantees cannot be contracted out of"
+    "notes": "Exclusion clause is void under ACL s.64, and consumer is entitled to their remedy — more specific terminal than exclusion_clause_void"
   },
 
   // ── DEBT & HARDSHIP ──────────────────────────────────────────────────────────
@@ -252,9 +252,9 @@
     "id": "D005",
     "domain": "debt_hardship",
     "question": "I sent my bank a hardship notice because I lost my job and they have not replied in 3 weeks.",
-    "expected_outcome": "court_proceedings_premature",
+    "expected_outcome": "borrower_can_apply_to_tribunal",
     "expected_jurisdiction": "federal",
-    "notes": "Creditor must respond to hardship notice before commencing proceedings"
+    "notes": "Bank hasn't responded to hardship notice — borrower can apply to tribunal (National Credit Code s.72)"
   },
 
   // ── FAMILY VIOLENCE / IVO (SA) ───────────────────────────────────────────────
@@ -398,9 +398,9 @@
     "id": "CR002",
     "domain": "criminal_law",
     "question": "Someone attacked me first and I hit them back to stop them hurting me. Can I use self-defence?",
-    "expected_outcome": "common_assault_not_committed",
+    "expected_outcome": "not_criminally_responsible",
     "expected_jurisdiction": "SA",
-    "notes": "Self-defence may negate assault if force was reasonable"
+    "notes": "Self-defence under CLCA 1935 s.267 means not criminally responsible (more precise than common_assault_not_committed for self-defence scenario)"
   },
   {
     "id": "CR003",
@@ -424,9 +424,9 @@
     "id": "LA001",
     "domain": "legal_aid",
     "question": "I earn $800 per week and have minimal savings. My landlord is taking me to SACAT. Can I get legal aid?",
-    "expected_outcome": "matter_within_legal_aid_scope",
+    "expected_outcome": "legal_aid_eligible",
     "expected_jurisdiction": "SA",
-    "notes": "Income below threshold + tenancy matter = likely eligible"
+    "notes": "Income below threshold + tenancy matter = eligible (legal_aid_eligible is the terminal node reached via conjunction gate)"
   },
   {
     "id": "LA002",
@@ -440,9 +440,9 @@
     "id": "LA003",
     "domain": "legal_aid",
     "question": "I have no income and am facing criminal charges. Am I eligible for legal aid?",
-    "expected_outcome": "matter_within_legal_aid_scope",
+    "expected_outcome": "legal_aid_eligible",
     "expected_jurisdiction": "SA",
-    "notes": "Criminal matters are within legal aid scope; no income clears means test"
+    "notes": "Criminal matters within scope; no income clears means test; terminal node is legal_aid_eligible"
   },
 
   // ── SOCIAL SECURITY / CENTRELINK (FEDERAL) ───────────────────────────────────

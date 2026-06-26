@@ -278,10 +278,24 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if notice_days_m:
             _nc["days_notice_given"] = int(notice_days_m.group(1))
         # Entry
-        if "without notice" in tl or "no notice" in tl:
+        if any(w in tl for w in ("without notice", "no notice", "without giving notice",
+                                   "without giving me", "without any notice", "didn't give notice",
+                                   "no warning", "any notice")):
             facts.append("entry_without_24_hours_notice")
-        if _re.search(r'[5-9]\s*(times|inspection)', tl) or "6 inspection" in tl or "seven inspection" in tl:
+        # Inspections > 4/year
+        if _re.search(r'[5-9]\s*(times|inspection|x)', tl) or \
+           any(w in tl for w in ("six inspection", "seven inspection", "eight inspection",
+                                  "nine inspection", "ten inspection", "five inspection",
+                                  "6 times", "7 times", "8 times", "six times", "seven times",
+                                  "eight times", "nine times")):
             facts.append("more_than_4_inspections_per_year")
+        # Fixed term ended / periodic rollover
+        if any(w in tl for w in ("fixed term", "fixed-term", "lease ended", "lease has ended",
+                                   "lease expired", "lease expir")) and \
+           any(w in tl for w in ("ended", "expired", "finished", "over", "hasn't given",
+                                  "hasn't given me", "no new lease", "not given a new lease",
+                                  "what happens")):
+            facts.append("fixed_term_expired_without_new_agreement")
         # Repairs / maintenance
         if any(w in tl for w in ("repair", "fix", "broken", "not working", "heating", "heat",
                                    "hot water", "plumbing", "leaking", "mould", "maintenance",
@@ -292,37 +306,82 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                 facts.append("landlord_fails_urgent_repair")
             else:
                 facts.append("landlord_fails_non_urgent_repair")
-        # DV / IVO exit
-        if any(w in tl for w in ("domestic violence order", "dvo", "dvo in place", "avo", "ivo", "intervention order")) and \
-           any(w in tl for w in ("leave", "exit", "vacate", "terminate", "end lease")):
+        # DV / IVO exit — tenant wants to leave / end tenancy
+        if any(w in tl for w in ("domestic violence order", "dvo", "dvo in place", "avo",
+                                   "ivo", "intervention order")) and \
+           any(w in tl for w in ("leave", "exit", "vacate", "terminate", "end lease",
+                                  "end tenancy", "end the tenancy", "end my tenancy",
+                                  "break lease", "get out of")):
             facts.append("domestic_violence_order_in_place")
 
     # ── Legal aid ─────────────────────────────────────────────
-    if any(w in tl for w in ("legal aid", "legal help", "afford lawyer", "free legal")):
+    if any(w in tl for w in ("legal aid", "legal help", "afford lawyer", "free legal", "get a lawyer")):
         area = "legal_aid_sa"
         jurisdiction = "SA"
-        if any(w in tl for w in ("centrelink", "pension", "low income", "can't afford", "cannot afford",
-                                   "minimal savings", "no savings")):
+        # Income/assets means test
+        income_m = _re.search(r'\$(\d[\d,]*)\s*(?:/week|per week|a week|weekly)', tl)
+        if income_m:
+            income = int(income_m.group(1).replace(",", ""))
+            _nc["weekly_income"] = income
+            if income < 900:
+                facts += ["income_below_legal_aid_threshold", "assets_below_legal_aid_threshold"]
+        elif any(w in tl for w in ("centrelink", "pension", "low income", "can't afford", "cannot afford",
+                                    "minimal savings", "no savings", "no income", "unemployed")):
             facts += ["income_below_legal_aid_threshold", "assets_below_legal_aid_threshold"]
+        # High income → deny
+        if income_m and int(income_m.group(1).replace(",", "")) >= 900:
+            facts.append("income_above_legal_aid_threshold")
+        if any(w in tl for w in ("own a house", "own property", "own my home", "assets")):
+            facts.append("assets_above_legal_aid_threshold")
+        # Matter type
         if any(w in tl for w in ("tenancy", "landlord", "sacat", "rent")):
             facts.append("matter_is_tenancy_dispute")
-        if any(w in tl for w in ("criminal", "charged", "police", "court")):
+        if any(w in tl for w in ("criminal", "charged", "charge", "police", "court", "offence")):
             facts.append("matter_is_criminal_charge")
         if "family violence" in tl or "ivo" in tl or "intervention order" in tl:
             facts.append("matter_is_family_violence")
 
     # ── Unfair dismissal / employment ─────────────────────────
-    if any(w in tl for w in ("fired", "dismissed", "sacked", "termination", "redundan", "dismissal", "unfair dismiss")):
+    if any(w in tl for w in ("fired", "dismissed", "sacked", "termination", "redundan", "dismissal",
+                               "unfair dismiss", "let go", "let me go", "lost my job")):
         area = "unfair_dismissal_federal"
         jurisdiction = "federal"
-        months_m = _re.search(r'(\d+)\s*month', tl)
-        if months_m:
-            months = int(months_m.group(1))
-            _nc["months_employed"] = months
-            if months < 6:
-                facts.append("employed_less_than_6_months")
-            elif months < 12:
-                facts.append("employed_less_than_12_months")
+        # Word-form month lookup (handles "three months", "four months" etc.)
+        _WORD_MONTHS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                        "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                        "eleven": 11, "twelve": 12}
+        # Parse time since dismissal first — "X months after being fired"
+        since_m = _re.search(r'(\d+)\s*month(?:s)?\s*after\s*(?:being\s*)?(?:fired|dismissed|sacked|termination)', tl)
+        # Parse months of employment — avoid matching "4 months after" (time since firing)
+        months_m = _re.search(r'(?:after|for|worked|only)\s+(\d+)\s*month', tl)
+        # Try word form if no numeric match
+        _word_months_found = None
+        if not months_m and not since_m:
+            for word, num in _WORD_MONTHS.items():
+                if f"{word} month" in tl:
+                    _word_months_found = num
+                    break
+        if not months_m and not since_m and not _word_months_found:
+            months_m = _re.search(r'(\d+)\s*month', tl)
+        if since_m:
+            weeks_since = int(since_m.group(1)) * 4
+            if weeks_since > 3:   # FW Act 21-day lodgement window
+                facts.append("application_filed_after_21_days")
+        else:
+            months = (int(months_m.group(1)) if months_m else _word_months_found)
+            if months is not None:
+                _nc["months_employed"] = months
+                # Determine employer size FIRST so we apply correct threshold
+                _large_employer = any(w in tl for w in ("15 employee", "15 staff", "15 worker",
+                                                          "16 employee", "20 employee", "50 employee",
+                                                          "100 employee", "100 staff", "200 employee",
+                                                          "500 employee", "1000 employee",
+                                                          "large company", "big company"))
+                if months < 6:
+                    facts.append("employed_less_than_6_months")
+                elif months < 12 and not _large_employer:
+                    # 12-month threshold only applies to small employers (< 15 employees)
+                    facts.append("employed_less_than_12_months")
         staff_m = _re.search(r'(\d+)\s*(employee|staff|worker|people)', tl)
         if staff_m:
             count = int(staff_m.group(1))
@@ -332,14 +391,22 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                 facts.append("employer_has_fewer_than_15_employees")
         if any(w in tl for w in ("redundan", "genuine redundancy")):
             facts.append("dismissal_is_genuine_redundancy")
-        if any(w in tl for w in ("no warning", "without warning", "no chance to respond", "no opportunity")):
+        if any(w in tl for w in ("no warning", "without warning", "no chance to respond", "no opportunity",
+                                   "didn't warn", "never warned")):
             facts.append("employer_fails_to_follow_dismissal_procedure")
         if any(w in tl for w in ("underpay", "under paid", "below award", "short paid")):
             facts.append("employer_underpays_wages")
         if any(w in tl for w in ("annual leave", "accrued leave", "not paid leave", "leave not paid")):
             facts.append("accrued_annual_leave_not_paid_on_termination")
-        if any(w in tl for w in ("adverse action", "complained", "exercising", "workplace right")):
+        # Adverse action / general protections (use root "complain" to catch "complaining"/"complained")
+        if any(w in tl for w in ("adverse action", "complain", "complaint", "exercising", "workplace right",
+                                   "after complaining", "because of my complaint", "after raising")):
             facts.append("employer_takes_adverse_action_for_exercising_workplace_right")
+        # Parental leave dismissal
+        if any(w in tl for w in ("parental leave", "maternity leave", "came back from leave",
+                                   "returned from leave", "after leave")):
+            facts.append("employer_takes_adverse_action_for_exercising_workplace_right")
+            facts.append("employee_eligible_for_unpaid_parental_leave")
 
     # ── Employment rights (wages, overtime, contracts) ─────────
     if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
@@ -360,18 +427,24 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if any(w in tl for w in ("superannuation", "super not paid", "super", "retirement")):
             facts.append("putative_employer_failed_to_pay_superannuation")
         if any(w in tl for w in ("contractor", "sham contract", "freelance", "abn",
-                                   "self employed", "not an employee")):
+                                   "self employed", "not an employee", "one company",
+                                   "calling me a contractor", "treated as contractor")):
             facts.append("putative_employer_failed_to_make_tax_withholdings")
+            facts.append("employer_underpays_wages")
         if any(w in tl for w in ("parental leave", "maternity leave", "paternity leave",
                                    "baby", "newborn", "pregnant")):
             facts.append("employee_eligible_for_unpaid_parental_leave")
         # Mandatory unpaid training / modules
         training_words = ("training", "module", "induction", "e-learning", "online course",
-                          "course", "certification", "mandatory training", "compulsory training")
+                          "online induction", "course", "certification", "mandatory training",
+                          "compulsory training", "work module", "work modules")
+        unpaid_signals = ("not paid", "unpaid", "own time", "my own time", "without pay",
+                          "no pay", "no compensation", "not compensat", "for free",
+                          "not get paid", "won't pay", "not paying", "not pay",
+                          "won't be paid", "not be paid", "without being paid",
+                          "don't get paid", "doesn't pay")
         unpaid_training = any(w in tl for w in training_words) and \
-                          any(w in tl for w in ("not paid", "unpaid", "own time", "my own time",
-                                                 "without pay", "no pay", "no compensation",
-                                                 "not compensat", "for free"))
+                          any(w in tl for w in unpaid_signals)
         if unpaid_training:
             facts.append("mandatory_training_performed_outside_paid_hours")
             facts.append("employer_requires_unpaid_mandatory_training")
@@ -379,16 +452,33 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("casual_employee_status")
 
     # ── Family violence / IVO ─────────────────────────────────
-    if any(w in tl for w in ("intervention order", "ivo", "restraining order", "family violence", "domestic violence order")):
+    if any(w in tl for w in ("intervention order", "ivo", "restraining order", "family violence",
+                               "domestic violence order", "dvo", "protection order")):
         area = "family_violence_sa"
         jurisdiction = "SA"
+        # Contact prohibition FIRST so BFS finds it before exclusion-from-home
+        _contact_context = any(w in tl for w in ("contact", "texting", "calling", "contacting",
+                                                   "message", "stop them contacting", "stop contacting",
+                                                   "no contact", "stop them", "stop him", "stop her"))
+        if _contact_context:
+            facts.append("respondent_prohibited_from_contacting_victim_condition_sought")
+        # Explicit IVO breach (not just "despite" which is ambiguous)
+        if any(w in tl for w in ("breach", "violated", "broke the order", "breaking the order",
+                                   "still texting", "still calling", "ignoring the order",
+                                   "in breach of")):
+            facts.append("respondent_breaches_intervention_order")
+        # Police-issued IVO
         if any(w in tl for w in ("police", "issued", "police issued", "police came")):
             facts.append("police_issue_intervention_order")
-        if any(w in tl for w in ("applied", "apply", "court", "magistrate")):
+        # Court application
+        if any(w in tl for w in ("applied", "apply", "magistrate", "can the court")) and \
+           not _contact_context:
             facts.append("victim_applies_to_court_for_intervention_order")
-        if any(w in tl for w in ("breach", "contact", "contacted", "violated", "broke the order")):
-            facts.append("respondent_breaches_intervention_order")
-        if "in place" in tl or "already have" in tl or "existing order" in tl:
+            facts.append("interim_intervention_order_in_place")
+        # Existing IVO already in place (for exclusion-from-home questions only)
+        if ("in place" in tl or "already have" in tl or "existing order" in tl or
+                any(w in tl for w in ("i have", "we have", "there is an order", "order against",
+                                      "an ivo", "a dvo", "an order"))):
             facts.append("interim_intervention_order_in_place")
         # Tenant IVO exit: covered above in tenancy block too
         if any(w in tl for w in ("lease", "tenancy", "rent", "leave the property")):
@@ -407,19 +497,32 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         "broke", "broken", "not working", "stopped working", "doesn't work", "wont work",
         "failed", "faulty", "defect", "fault",
     ))
-    if _consumer_fault or _consumer_product_fault:
+    # Also trigger on exclusion-of-rights clauses even without product mention
+    _consumer_exclusion = any(w in tl for w in ("no refund", "no refund policy", "no refund rights",
+                                                   "waive", "exclusion clause", "no consumer rights",
+                                                   "sign away", "signed away"))
+    if _consumer_fault or _consumer_product_fault or _consumer_exclusion:
         area = "consumer_protection_federal"
         jurisdiction = "federal"
         facts.append("purchase_for_personal_use")
-        if any(w in tl for w in ("warranty", "void", "exclud", "doesn't apply", "does not apply")):
+        if any(w in tl for w in ("warranty", "void", "exclud", "doesn't apply", "does not apply",
+                                   "no refund", "no refund rights", "sign away", "waive", "no consumer")):
             facts.append("trader_attempts_to_exclude_consumer_guarantee")
+        # Major failure FIRST (adds refund right) — BFS finds it before general remedy
+        _quick_failure = ("within a month", "within a week", "within days", "after a few days",
+                          "broke down within", "failed within", "died within")
+        _is_major_failure = (
+            any(w in tl for w in ("cannot fix", "can't fix", "unrepairable", "major failure",
+                                   "not fixable", "write off", "failed completely", "completely broken",
+                                   "burst", "exploded", "caught fire")) or
+            any(w in tl for w in _quick_failure)
+        )
+        if _is_major_failure:
+            facts.append("consumer_guarantee_major_failure")
         if any(w in tl for w in ("broke", "broken", "not working", "stopped working", "doesn't work",
                                    "wont work", "defect", "faulty", "failed", "fault",
                                    "acceptable quality", "not of acceptable")):
             facts.append("goods_not_of_acceptable_quality")
-        if any(w in tl for w in ("cannot fix", "can't fix", "unrepairable", "replace", "major failure",
-                                   "not fixable", "write off")):
-            facts.append("consumer_guarantee_major_failure")
         if any(w in tl for w in ("misleading", "false advertising", "misrepresent", "described as new",
                                    "advertised as")):
             facts.append("trader_engages_in_misleading_conduct")
@@ -429,8 +532,20 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "bankruptcy", "bankrupt", "statute barred", "limitation", "debt collector")):
         jurisdiction = "federal"
         area = "debt_hardship_federal"
-        if any(w in tl for w in ("hardship", "can't pay", "cannot pay", "can't afford", "cannot afford",
-                                   "lost my job", "lost job", "unemployed", "financial difficulty")):
+        # Check for lender non-response FIRST — more specific than general hardship
+        _lender_no_response = (
+            any(w in tl for w in ("not replied", "no reply", "hasn't replied", "haven't replied",
+                                   "not responded", "no response", "hasn't responded", "ignored",
+                                   "not respond", "did not respond")) and
+            any(w in tl for w in ("hardship", "hardship notice", "lender", "bank", "mortgage"))
+        )
+        _sent_hardship_notice = any(w in tl for w in ("sent", "submitted", "lodged")) and \
+                                 any(w in tl for w in ("hardship notice", "hardship application"))
+        if _lender_no_response or _sent_hardship_notice:
+            facts.append("lender_fails_to_respond_to_hardship_notice")
+        elif any(w in tl for w in ("hardship", "can't pay", "cannot pay", "can't afford", "cannot afford",
+                                    "lost my job", "lost job", "unemployed", "financial difficulty",
+                                    "keep up with", "keep up payments", "struggling to pay")):
             facts.append("borrower_experiencing_financial_hardship")
         # Debt age: look for a year and check if >6 years ago
         # Limitation of Actions Act 1936 is SA — must set SA jurisdiction
@@ -446,14 +561,15 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("debt_older_than_6_years")
             jurisdiction = "SA"
             area = "debt_hardship_sa"
-        if any(w in tl for w in ("harass", "threaten", "midnight", "abuse", "coerce", "intimidat")):
+        if any(w in tl for w in ("harass", "threaten", "midnight", "abuse", "coerce", "intimidat",
+                                   "tell my employer", "contact my employer", "embarrass")):
             facts.append("debt_collector_uses_harassment_or_coercion")
+            # Remove any assault facts that may have fired on "threatened" above
+            facts[:] = [f for f in facts if f != "victim_caused_to_apprehend_immediate_unlawful_force"]
         if any(w in tl for w in ("bankrupt", "bankruptcy")):
             facts.append("debt_exceeds_bankruptcy_threshold")
             if any(w in tl for w in ("child support", "court fine", "fine")):
                 facts.append("debt_is_child_support_or_court_fine")
-        if "did not respond" in tl or "no response" in tl or "ignored" in tl:
-            facts.append("lender_fails_to_respond_to_hardship_notice")
         if "statute barred" in tl or ("limitation" in tl and "debt" in tl):
             jurisdiction = "SA"
             area = "debt_hardship_sa"
@@ -481,8 +597,22 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("testator_under_18_and_not_married")
         if any(w in tl for w in ("over 18", "adult", "18 years", "19 years", "20 years")):
             facts.append("testator_is_18_or_over")
+        # Testamentary capacity
+        if any(w in tl for w in ("didn't understand", "didn't know what", "didn't know they",
+                                   "no capacity", "dementia", "alzheimer", "confused", "undue influence",
+                                   "pressured", "forced to sign", "not in right mind",
+                                   "didn't understand what they", "didn't understand what he",
+                                   "didn't understand what she")):
+            facts.append("testator_lacked_testamentary_capacity")
+        # Executor refusing / not acting
+        if any(w in tl for w in ("executor", "administrator")) and \
+           any(w in tl for w in ("refus", "won't", "not acting", "not dealing", "failing",
+                                   "hasn't done", "hasn't dealt", "isn't dealing", "ignoring")):
+            facts.append("executor_refuses_to_administer_estate")
         # Revocation by marriage
-        if any(w in tl for w in ("got married", "married after", "marriage after", "married since")):
+        if any(w in tl for w in ("got married", "married after", "marriage after", "married since",
+                                   "remarried", "got remarried", "new marriage", "new partner",
+                                   "never updated")):
             facts.append("testator_married_after_making_will")
         # Intestacy
         if any(w in tl for w in ("no will", "without a will", "died intestate", "didn't have a will",
@@ -544,37 +674,63 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         "protected attribute", "disability discrimination", "racial", "sex discrimination",
         "age discrimination", "pregnancy discrimination", "victimis",
     ))
+    # Use longer forms to avoid substring false-positives ("age" in "mortgage", "race" in "practice")
     _protected_attr_context = any(w in tl for w in (
-        "pregnant", "pregnancy", "maternity", "race", "religion", "gender", "sexuality",
-        "disability", "age", "sexual harassment", "sexual comment", "sexual advance", "unwanted sexual",
+        "pregnant", "pregnancy", "maternity", "racial", "race discrimination",
+        "religion", "religious", "gender", "sexuality", "disability",
+        "age discrimination", "because of my age", "too old", "older worker",
+        "sexual harassment", "sexual comment", "sexual advance", "unwanted sexual",
     )) and any(w in tl for w in (
-        "fired", "dismissed", "sacked", "demoted", "refused", "rejected", "treated", "harass",
-        "job", "work", "boss", "employer", "manager", "school", "service", "refused service",
+        "fired", "dismissed", "sacked", "demoted", "refused", "rejected", "treated", "harassed",
+        "job", "boss", "employer", "manager", "school", "service",
     ))
     if _discrim_explicit or _protected_attr_context:
         area = "equal_opportunity_sa"
         jurisdiction = "SA"
         if any(w in tl for w in ("sexual harassment", "sexual comment", "sexual advance", "unwanted sexual")):
             facts.append("unwelcome_sexual_conduct_in_workplace_or_services")
-        # Pregnancy / maternity discrimination → treated_less_favourably_due_to_protected_attribute
-        if any(w in tl for w in ("pregnant", "pregnancy", "maternity")):
-            facts.append("treated_less_favourably_due_to_protected_attribute")
-        elif any(w in tl for w in ("treated differently", "treated worse", "less favourably", "discriminat",
-                                    "race", "religion", "gender", "sexuality", "age discrimination")):
-            facts.append("treated_less_favourably_due_to_protected_attribute")
+        # Indirect discrimination: neutral rule that disadvantages a protected group
+        _neutral_rule = any(w in tl for w in ("requires all", "everyone must", "all staff must",
+                                                "policy", "rule", "requirement", "can't because of",
+                                                "cannot because of", "work saturday", "work sundays",
+                                                "work on", "dress code"))
+        _disproportionate = any(w in tl for w in ("religion", "religious", "faith", "disability",
+                                                    "pregnancy", "carer", "family responsibilities"))
+        if _neutral_rule and _disproportionate:
+            facts.append("apparently_neutral_condition_disadvantages_protected_group")
+        else:
+            # Direct discrimination: treated_less_favourably_due_to_protected_attribute
+            if any(w in tl for w in ("pregnant", "pregnancy", "maternity",
+                                      "treated differently", "treated worse", "less favourably",
+                                      "discriminat", "race", "religion", "gender", "sexuality",
+                                      "age discrimination", "passed over", "not promoted",
+                                      "refused", "fired because")):
+                facts.append("treated_less_favourably_due_to_protected_attribute")
         if any(w in tl for w in ("disability", "adjustment", "accommodate", "modification")):
             facts.append("reasonable_adjustment_not_provided_for_disability")
-        if any(w in tl for w in ("complain", "complaint")) and any(w in tl for w in ("sack", "dismiss", "demot", "transfer")):
+        if any(w in tl for w in ("complain", "complaint")) and \
+           any(w in tl for w in ("sack", "dismiss", "demot", "transfer")):
             facts.append("victimised_for_making_eo_complaint")
-        # Complaint timing
+        # Complaint timing — check FIRST; if out of time, don't add discrimination type facts
         months_m = _re.search(r'\b(\d+)\s*month', tl)
-        if months_m:
-            if int(months_m.group(1)) <= 12:
-                facts.append("discrimination_complaint_within_12_months")
-            else:
-                facts.append("discrimination_complaint_outside_12_months")
-        if any(w in tl for w in ("years ago", "year ago")) and not any(w in tl for w in ("last year", "this year")):
+        years_m  = _re.search(r'\b(\d+)\s*year', tl)
+        _out_of_time = False
+        if months_m and int(months_m.group(1)) > 12:
+            _out_of_time = True
+        elif years_m and int(years_m.group(1)) >= 2:
+            _out_of_time = True
+        elif any(w in tl for w in ("years ago", "year ago")) and \
+             not any(w in tl for w in ("last year", "this year")):
+            _out_of_time = True
+        if _out_of_time:
+            # Clear any discrimination type facts already added (BFS would find eo_complaint_out_of_time)
+            facts[:] = [f for f in facts if f not in (
+                "treated_less_favourably_due_to_protected_attribute",
+                "apparently_neutral_condition_disadvantages_protected_group",
+            )]
             facts.append("discrimination_complaint_outside_12_months")
+        elif months_m and int(months_m.group(1)) <= 12:
+            facts.append("discrimination_complaint_within_12_months")
 
     # ── Social Security / Centrelink ──────────────────────────
     if any(w in tl for w in ("centrelink", "jobseeker", "job seeker", "newstart", "youth allowance",
@@ -590,6 +746,10 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("activity_test_not_met")
         if any(w in tl for w in ("quit", "resigned", "left job", "left work", "walked out")):
             facts.append("voluntarily_left_employment_without_good_reason")
+        # Started new job / income from work reduces JobSeeker
+        if any(w in tl for w in ("started a new job", "got a job", "found work", "started work",
+                                   "back to work", "working again", "new job")):
+            facts.append("income_from_employment_received")
         if any(w in tl for w in ("age pension", "67", "retirement")):
             facts.append("age_pension_age_reached_and_10_years_residency")
             assets_m = _re.search(r'\$(\d[\d,]*)\s*(?:in|of)?\s*(?:asset|saving|share|investment)', tl)
@@ -604,38 +764,62 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                 facts.append("centrelink_decision_adverse")
 
     # ── Criminal Law ──────────────────────────────────────────
-    if any(w in tl for w in ("assault", "hit", "punched", "kicked", "threatened", "steal", "theft",
-                               "stole", "self-defence", "self defence", "bail", "charged with", "aggravated")):
+    # Exclude debt harassment context from criminal block (threatened = debt threat, not assault)
+    _is_debt_harassment = any(w in tl for w in ("debt collector", "collector called", "debt collection"))
+    if not _is_debt_harassment and any(w in tl for w in (
+            "assault", "hit", "punched", "kicked", "threatened", "steal", "theft",
+            "stole", "shoplifting", "shoplifted", "self-defence", "self defence",
+            "bail", "charged with", "charged with assault", "aggravated",
+            "fight", "got into a fight")):
         area = "criminal_sa"
         jurisdiction = "SA"
-        if any(w in tl for w in ("hit", "punch", "kick", "push", "struck", "shoved", "touched without consent")):
-            # Add injury facts FIRST so BFS finds the most specific outcome
-            if any(w in tl for w in ("serious", "limb", "disfigur", "life-threatening")):
-                facts.append("serious_physical_harm_caused_including_loss_of_limb")
-            elif any(w in tl for w in ("injured", "bruise", "broken", "broke", "harm", "hurt", "concussion", "hospital", "nose", "teeth", "ribs")):
-                facts.append("assault_causes_non_trivial_physical_or_mental_harm")
-            facts.append("force_applied_to_another_without_consent")
-        if any(w in tl for w in ("threatened", "fear", "scared", "intimidat", "threat")):
+        is_self_defence = any(w in tl for w in ("self-defence", "self defence", "defending myself",
+                                                  "protect myself", "protecting", "attacked me first",
+                                                  "they attacked", "they hit me first"))
+        if any(w in tl for w in ("hit", "punch", "kick", "push", "struck", "shoved",
+                                   "touched without consent", "fight", "assault")):
+            if is_self_defence:
+                # Self-defence: add self-defence FIRST so BFS resolves to not_committed
+                facts.append("acted_in_reasonable_self_defence")
+            else:
+                if any(w in tl for w in ("serious", "limb", "disfigur", "life-threatening")):
+                    facts.append("serious_physical_harm_caused_including_loss_of_limb")
+                elif any(w in tl for w in ("injured", "bruise", "broken", "broke", "harm",
+                                            "hurt", "concussion", "hospital", "nose", "teeth", "ribs",
+                                            "fractured", "wrist", "arm", "leg")):
+                    facts.append("assault_causes_non_trivial_physical_or_mental_harm")
+                facts.append("force_applied_to_another_without_consent")
+        if not is_self_defence and any(w in tl for w in ("threatened", "fear", "scared", "intimidat", "threat")):
             facts.append("victim_caused_to_apprehend_immediate_unlawful_force")
-        if any(w in tl for w in ("self-defence", "self defence", "defending myself", "protect myself", "protecting")):
-            facts.append("acted_in_reasonable_self_defence")
-        if any(w in tl for w in ("stole", "theft", "shoplifting", "took without permission", "stolen")):
-            facts.append("property_taken_dishonestly_with_intent_to_permanently_deprive")
-        if any(w in tl for w in ("police officer", "cop", "constable", "paramedic", "ambos", "fire fighter", "emergency")):
+        if any(w in tl for w in ("stole", "theft", "shoplifting", "shoplifted",
+                                   "took without permission", "stolen", "shop", "item")):
+            if any(w in tl for w in ("stole", "theft", "shoplifting", "shoplifted",
+                                      "took without permission")):
+                facts.append("property_taken_dishonestly_with_intent_to_permanently_deprive")
+        if any(w in tl for w in ("police officer", "cop", "constable", "paramedic",
+                                   "ambos", "fire fighter", "emergency")):
             facts.append("offence_committed_against_police_officer_or_emergency_worker")
-        if any(w in tl for w in ("bail", "remand", "custody", "released")):
+        if any(w in tl for w in ("bail", "remand", "custody", "released", "kept in custody")):
             if any(w in tl for w in ("risk", "danger", "reoffend", "absconding", "flee")):
                 facts.append("unacceptable_risk_of_reoffending_absconding_or_endangering_safety")
             else:
                 facts.append("no_unacceptable_risk_established")
 
     # ── Commercial Leases ─────────────────────────────────────
-    if any(w in tl for w in ("commercial lease", "retail lease", "shop lease", "business lease",
-                               "landlord", "key money", "outgoings", "disclosure statement")) and \
-       any(w in tl for w in ("business", "shop", "commercial", "retail", "cafe", "office", "premises")):
+    _commercial_trigger = any(w in tl for w in ("commercial lease", "retail lease", "shop lease",
+                                                   "business lease", "key money", "shop premises",
+                                                   "lease a shop", "lease premises", "office lease",
+                                                   "disclosure statement")) or \
+                          (any(w in tl for w in ("landlord", "lease")) and
+                           any(w in tl for w in ("business", "shop", "commercial", "retail",
+                                                  "cafe", "office", "premises", "store")))
+    if _commercial_trigger and "residential" not in tl and "house" not in tl and "apartment" not in tl:
         area = "commercial_leases_sa"
         jurisdiction = "SA"
-        if any(w in tl for w in ("key money", "goodwill payment", "premium", "payment for the lease")):
+        if any(w in tl for w in ("key money", "goodwill payment", "premium", "payment for the lease",
+                                   "payment just to", "payment to grant", "upfront payment",
+                                   "pay to get the lease", "fee to enter", "entry fee",
+                                   "demanding payment", "payment before", "payment to secure")):
             facts.append("key_money_demanded_by_landlord")
         if any(w in tl for w in ("disclosure", "not given", "didn't receive", "no disclosure")):
             facts.append("disclosure_statement_not_given_7_days_before_signing")

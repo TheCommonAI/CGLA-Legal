@@ -890,25 +890,8 @@ HTML = """<!DOCTYPE html>
     xhr.setRequestHeader('Content-Type', 'application/json');
     xhr.onload = function() {
       if (xhr.status >= 200 && xhr.status < 300) {
-        try {
-          var resp = JSON.parse(xhr.responseText);
-          if (resp.changes && resp.changes.length > 0) {
-            var lines = resp.changes.map(function(c) {
-              var arrow = c.action === 'weakened' ? 'down' : 'up';
-              var pct_old = Math.round(c.old_conf * 100);
-              var pct_new = Math.round(c.new_conf * 100);
-              return (c.action === 'weakened' ? 'Weakened' : c.action === 'created' ? 'Created' : 'Strengthened')
-                + ': ' + c.edge + ' (' + pct_old + '% to ' + pct_new + '%)';
-            });
-            conf.innerHTML = '<strong>Graph updated.</strong><br>' + lines.join('<br>');
-            conf.className = 'feedback-confirm positive';
-          } else {
-            conf.textContent = 'Received. Stored for manual review.';
-            conf.className   = 'feedback-confirm';
-          }
-        } catch (e) {
-          conf.textContent = 'Saved.';
-        }
+        conf.textContent = 'Thanks — saved for review.';
+        conf.className   = 'feedback-confirm';
       } else {
         conf.textContent = 'Could not submit. Please try again.';
         btn.disabled = false;
@@ -1489,16 +1472,7 @@ def feedback():
         jurisdiction=jurisdiction,
     )
 
-    changes = []
-    summary = "Stored for manual review."
-
-    # Auto-apply wrong_outcome immediately so the graph self-corrects live
-    if feedback_type == "wrong_outcome" and raw_facts:
-        result  = _feedback.apply_to_graph(fid, _cg)
-        changes = result.get("changes", [])
-        summary = result.get("summary", "Stored.")
-
-    return jsonify({"saved": True, "id": fid, "changes": changes, "summary": summary})
+    return jsonify({"saved": True, "id": fid, "changes": [], "summary": "Stored for review."})
 
 
 ADMIN_HTML = """<!DOCTYPE html>
@@ -1924,10 +1898,10 @@ ABOUT_HTML = """<!DOCTYPE html>
   </ul>
 
   <h2>Feedback</h2>
-  <p>Every answer has a "Flag this answer" button. If the system gets something wrong, please use it. Wrong answers are logged and used to improve the graph. You can also email <a href="mailto:hedrick.miles@gmail.com" class="contact">hedrick.miles@gmail.com</a> with feedback.</p>
+  <p>Every answer has a "Flag this answer" button. If the system gets something wrong, please use it. Wrong answers are logged and used to improve the graph. You can also email <a href="mailto:hello@commonai.com.au" class="contact">hello@commonai.com.au</a> with feedback.</p>
 
   <h2>Built by</h2>
-  <p>CGLA-Legal is a research project by Miles Hedrick, Year 10, in collaboration with the AIML research lab at the University of Adelaide. It is not affiliated with or endorsed by Legal Aid SA, any Community Legal Centre, or any government body.</p>
+  <p>CGLA-Legal is a research project by the Common. Team. It is not affiliated with or endorsed by Legal Aid SA, any Community Legal Centre, or any government body.</p>
 </main>
 </body>
 </html>"""
