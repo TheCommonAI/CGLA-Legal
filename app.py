@@ -31,7 +31,10 @@ HTML = """<!DOCTYPE html>
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Free legal information for South Australian and federal law — tenancy, employment, consumer rights, unfair dismissal, family violence, and more. Answers cite the statute they came from.">
   <title>CGLA-Legal. — Statute-grounded legal reasoning.</title>
+  <link rel="preload" href="/static/fonts/WildPinesPark-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/NotemakersMark-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <style>
     @font-face {
       font-family: 'Wild Pines Park';
@@ -39,7 +42,7 @@ HTML = """<!DOCTYPE html>
            url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
       font-weight: 400;
       font-style: normal;
-      font-display: block;
+      font-display: swap;
     }
 
     @font-face {
@@ -48,7 +51,7 @@ HTML = """<!DOCTYPE html>
            url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
       font-weight: 400;
       font-style: normal;
-      font-display: block;
+      font-display: swap;
     }
 
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
@@ -58,7 +61,7 @@ HTML = """<!DOCTYPE html>
       --ink-charcoal-deep: #1F1D1B;
       --paper-warm:        #EDE9E1;
       --paper-warm-72:     rgba(237,233,225,0.72);
-      --paper-warm-40:     rgba(237,233,225,0.40);
+      --paper-warm-40:     #9a9693;
       --paper-bright:      #FAF7F1;
       --accent-blue:       #92B4C8;
       --grain-opacity:     0.06;
@@ -608,6 +611,14 @@ HTML = """<!DOCTYPE html>
     .send-btn:hover  { color: var(--paper-warm); }
     .send-btn:disabled { opacity: 0.25; cursor: not-allowed; }
 
+    /* ── Main landmark ── */
+    .main-content {
+      display: flex;
+      flex-direction: column;
+      flex: 1;
+      overflow: hidden;
+    }
+
     /* ── Responsive ── */
     @media (max-width: 560px) {
       .examples-grid { grid-template-columns: 1fr; }
@@ -722,6 +733,7 @@ HTML = """<!DOCTYPE html>
   <a href="/about" class="nav-about-link">About &amp; Limitations</a>
 </header>
 
+<main class="main-content">
 <div class="chat-wrap" id="chatWrap">
   <div class="chat-inner" id="chatInner">
 
@@ -766,6 +778,7 @@ HTML = """<!DOCTYPE html>
     </button>
   </div>
 </div>
+</main>
 
 <script>
   const POSITIVE_K = ['valid','eligible','entitled','granted','compensation','immediately','periodic','remedy','refund','owed','right_exists'];
