@@ -91,9 +91,94 @@ def _is_question(text: str) -> bool:
     lower = t.lower()
     return any(lower.startswith(s) for s in _QUESTION_STARTERS)
 
+
+def _compute_legal_arithmetic(facts: list, nc: dict) -> dict:
+    """Pure Python arithmetic dispatch — no LLM involvement.
+
+    Takes the fact strings and numeric_context extracted from the user query
+    and returns a 'computed' dict of pre-calculated values to inject into the
+    explain prompt so the LLM never has to do arithmetic.
+    """
+    from datetime import date as _date
+    computed: dict = {}
+    fact_set = set(facts)
+
+    # Bond overage
+    if "bond_exceeds_4_weeks_rent" in fact_set:
+        wr = nc.get("weekly_rent")
+        ba = nc.get("bond_asked")
+        if wr and ba:
+            max_bond = 4 * wr
+            computed["weekly_rent"] = wr
+            computed["bond_asked"] = ba
+            computed["max_bond"] = max_bond
+            computed["overage"] = ba - max_bond
+
+    # Notice period shortfall (SA residential: 60 days for no-fault periodic termination)
+    if any(f in fact_set for f in ("notice_insufficient_period", "notice_too_short",
+                                    "notice_not_in_writing", "notice_period_less_than_60_days",
+                                    "notice_period_invalid", "notice_period_less_than_required")):
+        days = nc.get("days_notice_given")
+        if days is not None:
+            required = nc.get("notice_days_required", 60)
+            shortfall = max(0, required - days)
+            computed["days_notice_given"] = days
+            computed["days_notice_required"] = required
+            if shortfall:
+                computed["notice_shortfall_days"] = shortfall
+
+    # Unfair dismissal minimum employment period (6 months)
+    if any(f in fact_set for f in ("employment_below_minimum_period",
+                                    "employee_employed_less_than_minimum_employment_period",
+                                    "employed_less_than_6_months", "employed_less_than_12_months")):
+        months = nc.get("months_employed")
+        if months is not None:
+            computed["months_employed"] = months
+            computed["months_required"] = 6
+            computed["months_short"] = max(0, 6 - months)
+
+    # Wage underpayment (federal minimum wage 2024-25: $24.10/hr)
+    MINIMUM_WAGE = 24.10
+    if any(f in fact_set for f in ("employer_underpays_wages", "underpaid_wages",
+                                    "employee_paid_below_minimum_wage")):
+        rate = nc.get("hourly_rate")
+        hrs  = nc.get("hours_per_week")
+        if rate and rate < MINIMUM_WAGE:
+            computed["hourly_rate"] = rate
+            computed["minimum_wage"] = MINIMUM_WAGE
+            computed["shortfall_per_hour"] = round(MINIMUM_WAGE - rate, 2)
+            if hrs:
+                computed["hours_per_week"] = hrs
+                computed["weekly_shortfall"] = round((MINIMUM_WAGE - rate) * hrs, 2)
+
+    # Statute-barred debt (SA: 6-year limitation period)
+    if any(f in fact_set for f in ("debt_statute_barred", "debt_time_barred",
+                                    "limitation_period_expired", "debt_older_than_6_years")):
+        debt_year = nc.get("debt_year")
+        if debt_year:
+            current_year = _date.today().year
+            years_elapsed = current_year - int(debt_year)
+            computed["debt_year"] = int(debt_year)
+            computed["years_elapsed"] = years_elapsed
+            computed["limitation_years"] = 6
+            computed["years_over_limit"] = max(0, years_elapsed - 6)
+
+    # Legal aid income (SA threshold ~$900/week gross for most matters)
+    LEGAL_AID_THRESHOLD = 900
+    if any(f in fact_set for f in ("legal_aid_eligible", "legal_aid_income_below_threshold",
+                                    "person_meets_legal_aid_means_test")):
+        income = nc.get("weekly_income")
+        if income is not None:
+            computed["weekly_income"] = income
+            computed["legal_aid_threshold"] = LEGAL_AID_THRESHOLD
+            computed["income_below_threshold"] = income < LEGAL_AID_THRESHOLD
+
+    return computed
+
+
 FACT_EXTRACTION_PROMPT = """You are a legal fact extractor for South Australian and Australian federal law.
 
-Your job: read the user's situation and output the legal facts it contains as snake_case strings.
+Your job: read the user's situation and output the legal facts it contains as snake_case strings, PLUS a numeric_context object labelling every number mentioned with its legal meaning.
 
 RULES:
 1. Return ONLY a JSON object — no explanation, no markdown.
@@ -112,11 +197,25 @@ RULES:
 4. Only include facts that are STATED or CLEARLY IMPLIED by the user. Do not infer unstated facts.
 5. Include 2-8 facts. More specific is better than more general.
 6. "as_of": ISO date string if the user mentions a specific date, else null.
+7. "numeric_context": an object mapping typed keys to numeric values (integers or floats) for every number in the situation. Use only keys from this list — omit any that are not present:
+   - weekly_rent         (dollar amount per week)
+   - bond_asked         (dollar bond amount requested)
+   - days_notice_given  (number of days notice given)
+   - months_employed    (months of employment)
+   - hourly_rate        (stated pay rate per hour)
+   - hours_per_week     (stated hours per week)
+   - debt_year          (year the debt was incurred, e.g. 2015)
+   - debt_amount        (dollar value of the debt)
+   - weekly_income      (stated weekly income for legal aid)
+   - goods_price        (purchase price of goods)
+   - months_owned       (months since goods were purchased)
+   - weeks_unpaid_rent  (weeks of rent the tenant owes)
+   - notice_days_required (legal minimum days required — only if user states what the law requires)
 
 USER SITUATION:
 {user_input}
 
-JSON (jurisdiction, facts, as_of only):"""
+JSON (jurisdiction, facts, as_of, numeric_context):"""
 
 
 DEFAULT_MODEL = "qwen2.5-coder:7b"
@@ -136,7 +235,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     facts: list = []
     jurisdiction = "SA"
     area = "residential_tenancy_sa"
-    _bond_computed: dict = {}
+    _nc: dict = {}  # typed numeric context, fed into _compute_legal_arithmetic
 
     # ── Tenancy ──────────────────────────────────────────────
     if any(w in tl for w in ("landlord", "tenant", "rent", "bond", "lease", "evict", "vacate", "notice", "periodic", "tenancy", "sacat")):
@@ -164,15 +263,17 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         # Bond arithmetic: $X bond on $Y/week rent
         rent_m = _re.search(r'\$(\d[\d,]*)\s*(?:/week|per week| weekly| a week)', tl)
         bond_m = _re.search(r'\$(\d[\d,]*)\s*bond', tl)
+        if rent_m:
+            _nc["weekly_rent"] = int(rent_m.group(1).replace(",", ""))
+        if bond_m:
+            _nc["bond_asked"] = int(bond_m.group(1).replace(",", ""))
         if rent_m and bond_m:
-            weekly = int(rent_m.group(1).replace(",", ""))
-            bond   = int(bond_m.group(1).replace(",", ""))
-            if bond > 4 * weekly:
+            if _nc["bond_asked"] > 4 * _nc["weekly_rent"]:
                 facts.append("bond_exceeds_4_weeks_rent")
-                _bond_computed["weekly_rent"] = weekly
-                _bond_computed["bond_asked"] = bond
-                _bond_computed["max_bond"] = 4 * weekly
-                _bond_computed["overage"] = bond - (4 * weekly)
+        # Notice period days
+        notice_days_m = _re.search(r'(\d+)\s*day', tl)
+        if notice_days_m:
+            _nc["days_notice_given"] = int(notice_days_m.group(1))
         # Entry
         if "without notice" in tl or "no notice" in tl:
             facts.append("entry_without_24_hours_notice")
@@ -214,6 +315,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         months_m = _re.search(r'(\d+)\s*month', tl)
         if months_m:
             months = int(months_m.group(1))
+            _nc["months_employed"] = months
             if months < 6:
                 facts.append("employed_less_than_6_months")
             elif months < 12:
@@ -318,6 +420,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         year_m = _re.search(r'\b(20\d\d|19\d\d)\b', tl)
         if year_m:
             year = int(year_m.group(1))
+            _nc["debt_year"] = year
             if 2026 - year > 6:
                 facts.append("debt_older_than_6_years")
                 jurisdiction = "SA"
@@ -529,12 +632,14 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     if not facts:
         return None
 
+    deduped_facts = list(dict.fromkeys(facts))
     return {
         "jurisdiction": jurisdiction,
         "area": area,
-        "facts": list(dict.fromkeys(facts)),  # deduplicate preserving order
+        "facts": deduped_facts,
         "as_of": None,
-        "computed": _bond_computed,
+        "numeric_context": _nc,
+        "computed": _compute_legal_arithmetic(deduped_facts, _nc),
     }
 
 
@@ -616,14 +721,10 @@ def _call_qwen(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_
 
 
 def extract_facts_from_text(user_input: str, model: str = DEFAULT_MODEL) -> Optional[Dict]:
-    """Use Qwen to extract structured legal facts from plain text.
-
-    Args:
-        user_input: User's plain-language description of their situation.
-        model: Ollama model name.
+    """Use LLM to extract structured legal facts and typed numeric context from plain text.
 
     Returns:
-        Dict with 'jurisdiction', 'area', 'facts', 'as_of', or None on failure.
+        Dict with 'jurisdiction', 'facts', 'as_of', 'numeric_context', or None on failure.
     """
     prompt = FACT_EXTRACTION_PROMPT.format(user_input=user_input[:2000])
     response = _call_qwen(prompt, model=model, json_mode=True)
@@ -635,7 +736,14 @@ def extract_facts_from_text(user_input: str, model: str = DEFAULT_MODEL) -> Opti
     if start < 0 or end <= start:
         return None
     try:
-        return json.loads(response[start:end])
+        parsed = json.loads(response[start:end])
+        # Ensure numeric_context values are actually numeric — drop strings
+        nc = parsed.get("numeric_context") or {}
+        parsed["numeric_context"] = {
+            k: v for k, v in nc.items()
+            if isinstance(v, (int, float)) and v >= 0
+        }
+        return parsed
     except json.JSONDecodeError:
         return None
 
@@ -920,6 +1028,9 @@ def query_legal_graph_no_explain(
         }
 
     print(f"[query] Facts identified: {facts}")
+    nc = structured.get("numeric_context") or {}
+    computed = _compute_legal_arithmetic(facts, nc)
+
     result = cg.traverse_causal_chain(
         facts=facts,
         jurisdiction=jurisdiction,
@@ -951,6 +1062,7 @@ def query_legal_graph_no_explain(
         "as_of": query_date,
         "path_verified": result.get("path_verified", False),
         "unverified_count": result.get("unverified_count", 0),
+        "computed": computed,
     }
 
 
