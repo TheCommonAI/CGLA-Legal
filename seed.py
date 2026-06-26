@@ -410,6 +410,54 @@ def seed_legal_priors() -> List[Dict]:
             "source": "Fair Work Act 2009 (Cth) s.90(2) — annual leave paid on termination",
         },
 
+        # Mandatory unpaid training / induction modules — wage theft
+        # FWA s.323 requires full payment for all work performed.
+        # Mandatory training directed by the employer counts as work.
+        {
+            "cause": "employer_requires_unpaid_mandatory_training",
+            "effect": "underpayment_claim_eligible",
+            "condition": "wage_dispute",
+            "confidence": 0.92,
+            "provenance": "prior_knowledge",
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Fair Work Act 2009 (Cth) s.323 — employer must pay full amount owed",
+        },
+        {
+            "cause": "employer_requires_unpaid_mandatory_training",
+            "effect": "employer_liable_for_back_pay_owed",
+            "condition": "wage_dispute",
+            "confidence": 0.90,
+            "provenance": "prior_knowledge",
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Fair Work Act 2009 (Cth) s.545 — court may order back pay",
+        },
+        {
+            "cause": "mandatory_training_performed_outside_paid_hours",
+            "effect": "employer_requires_unpaid_mandatory_training",
+            "condition": "wage_dispute",
+            "confidence": 0.95,
+            "provenance": "prior_knowledge",
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Fair Work Act 2009 (Cth) s.323",
+        },
+        {
+            "cause": "casual_employee_status",
+            "effect": "national_employment_standards_apply",
+            "condition": "wage_dispute",
+            "confidence": 0.95,
+            "provenance": "prior_knowledge",
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Fair Work Act 2009 (Cth) s.67 — NES apply to casual employees",
+        },
+
         # ══════════════════════════════════════════════════════════════════════
         # INTERVENTION ORDERS (PREVENTION OF ABUSE) ACT 2009 (SA) — FAMILY VIOLENCE
         # ══════════════════════════════════════════════════════════════════════

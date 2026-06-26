@@ -194,6 +194,9 @@ RULES:
    - debt_collector_uses_harassment_or_coercion
    - employer_fails_to_follow_dismissal_procedure
    - centrelink_overpayment_received
+   - mandatory_training_performed_outside_paid_hours
+   - employer_requires_unpaid_mandatory_training
+   - casual_employee_status
 4. Only include facts that are STATED or CLEARLY IMPLIED by the user. Do not infer unstated facts.
 5. Include 2-8 facts. More specific is better than more general.
 6. "as_of": ISO date string if the user mentions a specific date, else null.
@@ -343,7 +346,9 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "below minimum wage", "minimum wage", "award rate", "overtime",
                                "penalty rate", "underpay", "wage theft", "superannuation",
                                "super not paid", "contractor", "sham contract",
-                               "parental leave", "maternity leave", "paternity leave")):
+                               "parental leave", "maternity leave", "paternity leave",
+                               "training", "module", "induction", "e-learning", "online course",
+                               "mandatory", "compulsory", "required to complete")):
         jurisdiction = "federal"
         area = "employment_rights_federal"
         if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
@@ -360,6 +365,18 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if any(w in tl for w in ("parental leave", "maternity leave", "paternity leave",
                                    "baby", "newborn", "pregnant")):
             facts.append("employee_eligible_for_unpaid_parental_leave")
+        # Mandatory unpaid training / modules
+        training_words = ("training", "module", "induction", "e-learning", "online course",
+                          "course", "certification", "mandatory training", "compulsory training")
+        unpaid_training = any(w in tl for w in training_words) and \
+                          any(w in tl for w in ("not paid", "unpaid", "own time", "my own time",
+                                                 "without pay", "no pay", "no compensation",
+                                                 "not compensat", "for free"))
+        if unpaid_training:
+            facts.append("mandatory_training_performed_outside_paid_hours")
+            facts.append("employer_requires_unpaid_mandatory_training")
+        if any(w in tl for w in ("casual", "casual worker", "casual employee", "casual staff")):
+            facts.append("casual_employee_status")
 
     # ── Family violence / IVO ─────────────────────────────────
     if any(w in tl for w in ("intervention order", "ivo", "restraining order", "family violence", "domestic violence order")):
