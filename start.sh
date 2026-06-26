@@ -4,31 +4,32 @@ set -e
 MODEL="${LLM_MODEL:-qwen2.5:1.5b}"
 PORT="${PORT:-5001}"
 
-# ── 1. Start Ollama in background ────────────────────────────
-echo "[startup] Starting Ollama..."
-ollama serve &
+# ── Ollama is only needed when no cloud LLM key is present ───
+if [ -z "${OPENROUTER_API_KEY}" ] && [ -z "${ANTHROPIC_API_KEY}" ]; then
+    echo "[startup] No cloud LLM key found — starting Ollama..."
+    ollama serve &
 
-# ── 2. Wait until Ollama is accepting connections ─────────────
-echo "[startup] Waiting for Ollama to be ready..."
-for i in $(seq 1 30); do
-    curl -s http://localhost:11434/api/tags > /dev/null 2>&1 && break
-    sleep 2
-    echo "[startup] ... ($i/30)"
-done
+    echo "[startup] Waiting for Ollama to be ready..."
+    for i in $(seq 1 30); do
+        curl -s http://localhost:11434/api/tags > /dev/null 2>&1 && break
+        sleep 2
+        echo "[startup] ... ($i/30)"
+    done
 
-# ── 3. Pull model only if not already cached ─────────────────
-#    (Railway volume at /root/.ollama persists models across deploys)
-if ollama list 2>/dev/null | grep -q "${MODEL%%:*}"; then
-    echo "[startup] Model '$MODEL' already cached — skipping pull."
+    if ollama list 2>/dev/null | grep -q "${MODEL%%:*}"; then
+        echo "[startup] Model '$MODEL' already cached — skipping pull."
+    else
+        echo "[startup] Pulling '$MODEL'..."
+        ollama pull "$MODEL"
+    fi
 else
-    echo "[startup] Pulling '$MODEL'..."
-    ollama pull "$MODEL"
+    echo "[startup] Cloud LLM key present — skipping Ollama."
 fi
 
-# ── 4. Start Flask via gunicorn ───────────────────────────────
+# ── Start Flask via gunicorn ──────────────────────────────────
 echo "[startup] Launching gunicorn on port $PORT..."
 exec gunicorn app:app \
     --bind "0.0.0.0:${PORT}" \
     --workers 1 \
-    --timeout 180 \
+    --timeout 120 \
     --access-logfile -

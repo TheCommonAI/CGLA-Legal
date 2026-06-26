@@ -33,7 +33,10 @@ try:
 except ImportError:
     ANTHROPIC_AVAILABLE = False
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
+OLLAMA_URL        = "http://localhost:11434/api/generate"
+OPENROUTER_URL    = "https://openrouter.ai/api/v1/chat/completions"
+OPENROUTER_MODEL  = os.environ.get("OPENROUTER_MODEL", "qwen/qwen3-8b")
+OPENROUTER_API_KEY = os.environ.get("OPENROUTER_API_KEY", "")
 ANTHROPIC_API_KEY = os.environ.get("ANTHROPIC_API_KEY", "")
 
 # Singleton Anthropic client — created once, reused across all requests
@@ -514,48 +517,81 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     }
 
 
-def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60) -> Optional[str]:
+def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_mode: bool = False) -> Optional[str]:
     """Call whichever LLM backend is available.
 
     Priority:
-      1. Anthropic API (when ANTHROPIC_API_KEY env var is set — used on Railway)
-      2. Ollama local (default for local dev)
+      1. OpenRouter API  (OPENROUTER_API_KEY set — used on Railway)
+         Uses response_format=json_object for constrained decoding when json_mode=True.
+      2. Anthropic API   (ANTHROPIC_API_KEY set — fallback)
+      3. Ollama local    (local dev only)
     """
-    # ── Ollama (preferred — runs locally on Railway) ──────────
-    if REQUESTS_AVAILABLE:
+    # ── 1. OpenRouter ─────────────────────────────────────────
+    if OPENROUTER_API_KEY and REQUESTS_AVAILABLE:
         try:
-            payload = {
-                "model": model,
-                "prompt": prompt,
-                "stream": False,
-                "options": {"num_ctx": 2048, "temperature": 0.1},
+            payload: dict = {
+                "model": OPENROUTER_MODEL,
+                "messages": [{"role": "user", "content": prompt}],
+                "temperature": 0.1,
+                "max_tokens": 1024,
             }
-            resp = requests.post(OLLAMA_URL, json=payload, timeout=timeout)
+            if json_mode:
+                payload["response_format"] = {"type": "json_object"}
+            resp = requests.post(
+                OPENROUTER_URL,
+                headers={
+                    "Authorization": f"Bearer {OPENROUTER_API_KEY}",
+                    "Content-Type": "application/json",
+                    "HTTP-Referer": "https://cgla-legal.up.railway.app",
+                    "X-Title": "CGLA-Legal",
+                },
+                json=payload,
+                timeout=timeout,
+            )
             resp.raise_for_status()
-            result = resp.json().get("response", "")
+            result = resp.json()["choices"][0]["message"]["content"]
             if result:
                 return result
         except Exception as e:
-            print(f"[query] Ollama call failed: {e} — trying Anthropic fallback")
+            print(f"[query] OpenRouter failed: {e} — trying fallback")
 
-    # ── Anthropic API (fallback only) ─────────────────────────
+    # ── 2. Anthropic API ──────────────────────────────────────
     if _anthropic_client:
         try:
             msg = _anthropic_client.messages.create(
                 model="claude-haiku-4-5-20251001",
-                max_tokens=512,
+                max_tokens=1024,
                 temperature=0.1,
                 messages=[{"role": "user", "content": prompt}],
             )
             return msg.content[0].text
         except Exception as e:
-            print(f"[query] Anthropic fallback also failed: {e}")
+            print(f"[query] Anthropic fallback failed: {e} — trying Ollama")
+
+    # ── 3. Ollama (local dev only) ────────────────────────────
+    if REQUESTS_AVAILABLE:
+        try:
+            payload_ollama = {
+                "model": model,
+                "prompt": prompt,
+                "stream": False,
+                "options": {"num_ctx": 2048, "temperature": 0.1},
+            }
+            if json_mode:
+                payload_ollama["format"] = "json"
+            resp = requests.post(OLLAMA_URL, json=payload_ollama, timeout=timeout)
+            resp.raise_for_status()
+            result = resp.json().get("response", "")
+            if result:
+                return result
+        except Exception as e:
+            print(f"[query] Ollama also failed: {e}")
 
     return None
 
 
-# Keep old name as alias so nothing else breaks
-_call_qwen = _call_llm
+def _call_qwen(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_mode: bool = False) -> Optional[str]:
+    return _call_llm(prompt, model=model, timeout=timeout, json_mode=json_mode)
 
 
 def extract_facts_from_text(user_input: str, model: str = DEFAULT_MODEL) -> Optional[Dict]:
@@ -569,7 +605,7 @@ def extract_facts_from_text(user_input: str, model: str = DEFAULT_MODEL) -> Opti
         Dict with 'jurisdiction', 'area', 'facts', 'as_of', or None on failure.
     """
     prompt = FACT_EXTRACTION_PROMPT.format(user_input=user_input[:2000])
-    response = _call_qwen(prompt, model=model)
+    response = _call_qwen(prompt, model=model, json_mode=True)
     if not response:
         return None
 
@@ -638,7 +674,7 @@ def explain_outcome(
         user_input=user_input[:600],
     )
 
-    raw   = _call_qwen(prompt, model=model, timeout=45)
+    raw   = _call_qwen(prompt, model=model, timeout=45, json_mode=True)
     parts = _parse_explanation(raw, outcome, best_statute, result=result)
     _explain_cache[cache_key] = parts
     return parts
