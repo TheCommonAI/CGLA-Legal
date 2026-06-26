@@ -7,6 +7,8 @@ Usage:
 
 import json
 import os
+import secrets
+import sqlite3
 from datetime import datetime
 from flask import Flask, Response, render_template_string, request, jsonify, stream_with_context
 
@@ -25,6 +27,20 @@ if _cg.edge_count == 0:
     _cg.seed(seed_legal_priors())
 
 _feedback = FeedbackStore(db_path=DB_PATH)
+
+def _init_shares(db_path: str) -> None:
+    con = sqlite3.connect(db_path)
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS shares (
+            id         TEXT PRIMARY KEY,
+            created_at TEXT NOT NULL,
+            data       TEXT NOT NULL
+        )
+    """)
+    con.commit()
+    con.close()
+
+_init_shares(DB_PATH)
 
 HTML = """<!DOCTYPE html>
 <html lang="en">
@@ -722,6 +738,35 @@ HTML = """<!DOCTYPE html>
     }
 
     .feedback-confirm.positive { color: rgba(60,120,80,0.85); font-style: normal; font-size: 0.78rem; }
+
+    /* ── Share ── */
+    .share-row {
+      display: flex;
+      align-items: center;
+      gap: 0.75rem;
+      margin-bottom: 0.6rem;
+    }
+    .share-btn {
+      font-family: var(--font-body);
+      font-size: 0.74rem;
+      letter-spacing: 0.05em;
+      color: var(--paper-warm-40);
+      cursor: pointer;
+      background: none;
+      border: none;
+      padding: 0;
+      transition: color 180ms;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(237,233,225,0.2);
+    }
+    .share-btn:hover { color: var(--paper-warm-72); }
+    .share-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+    .share-confirm {
+      font-family: var(--font-body);
+      font-size: 0.72rem;
+      color: #6dae8a;
+    }
   </style>
 </head>
 <body>
@@ -934,12 +979,17 @@ HTML = """<!DOCTYPE html>
     const expl     = data.explanation || '';
     const isScope  = data.outcome === 'outside_scope';
 
-    // Store context for feedback submission
+    // Store context for feedback and share
     _msgStore[id] = {
-      question:     question || _currentQ,
-      outcome:      data.outcome,
-      rawFacts:     data.raw_facts || [],
-      jurisdiction: data.jurisdiction || 'SA',
+      question:         question || _currentQ,
+      outcome:          data.outcome,
+      rawFacts:         data.raw_facts || [],
+      jurisdiction:     data.jurisdiction || 'SA',
+      explanationParts: data.explanation_parts || null,
+      sources:          data.sources || [],
+      causalPath:       data.causal_path || [],
+      pathVerified:     data.path_verified || false,
+      asOf:             data.as_of || null,
     };
 
     var verifiedHtml = '';
@@ -953,7 +1003,11 @@ HTML = """<!DOCTYPE html>
     }
 
     var fid = id;
-    var feedbackHtml = '<div class="feedback-row">'
+    var shareHtml = isScope ? '' : '<div class="share-row">'
+      + '<button class="share-btn" id="sbtn-' + fid + '" onclick="shareResponse(' + fid + ')">↗ Share this answer</button>'
+      + '<span class="share-confirm" id="sconfirm-' + fid + '"></span>'
+      + '</div>';
+    var feedbackHtml = shareHtml + '<div class="feedback-row">'
       + '<button class="feedback-toggle" id="ftog-' + fid + '" onclick="toggleFeedback(' + fid + ')">Flag this answer</button>'
       + '<div class="feedback-panel" id="fpanel-' + fid + '">'
       + '<div class="feedback-form paper-card">'
@@ -1089,6 +1143,45 @@ HTML = """<!DOCTYPE html>
     if (next !== prev) el.style.height = next;
   }
 
+  async function shareResponse(id) {
+    var store = _msgStore[id];
+    if (!store) return;
+    var btn  = document.getElementById('sbtn-' + id);
+    var conf = document.getElementById('sconfirm-' + id);
+    if (btn) btn.disabled = true;
+    try {
+      var resp = await fetch('/share', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          question:          store.question,
+          outcome:           store.outcome,
+          explanation_parts: store.explanationParts,
+          sources:           store.sources,
+          causal_path:       store.causalPath,
+          jurisdiction:      store.jurisdiction,
+          path_verified:     store.pathVerified,
+          as_of:             store.asOf,
+        }),
+      });
+      var result = await resp.json();
+      var url = window.location.origin + '/share/' + result.share_id;
+      try {
+        await navigator.clipboard.writeText(url);
+        if (conf) conf.textContent = 'Link copied!';
+      } catch (_) {
+        if (conf) conf.textContent = url;
+      }
+      setTimeout(() => {
+        if (conf) conf.textContent = '';
+        if (btn) btn.disabled = false;
+      }, 4000);
+    } catch (e) {
+      if (conf) conf.textContent = 'Could not create link.';
+      if (btn) btn.disabled = false;
+    }
+  }
+
   function handleKey(e) {
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
@@ -1131,6 +1224,211 @@ HTML = """<!DOCTYPE html>
   }
 </script>
 
+</body>
+</html>"""
+
+
+SHARE_HTML = """<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Shared answer — CGLA-Legal.</title>
+  <link rel="preload" href="/static/fonts/WildPinesPark-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/static/fonts/NotemakersMark-Regular.woff2" as="font" type="font/woff2" crossorigin>
+  <style>
+    @font-face {
+      font-family: 'Wild Pines Park';
+      src: url('/static/fonts/WildPinesPark-Regular.woff2') format('woff2'),
+           url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+    @font-face {
+      font-family: 'Notemakers Mark';
+      src: url('/static/fonts/NotemakersMark-Regular.woff2') format('woff2'),
+           url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
+      font-weight: 400; font-style: normal; font-display: swap;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ink-charcoal:      #282624;
+      --ink-charcoal-deep: #1F1D1B;
+      --paper-warm:        #EDE9E1;
+      --paper-warm-72:     rgba(237,233,225,0.72);
+      --paper-warm-40:     #9a9693;
+      --paper-bright:      #FAF7F1;
+      --accent-blue:       #92B4C8;
+      --font-display: 'Wild Pines Park', 'Georgia', serif;
+      --font-body:    'Notemakers Mark', Georgia, serif;
+    }
+    html { font-size: 17px; -webkit-font-smoothing: antialiased; }
+    body {
+      font-family: var(--font-body);
+      background: var(--ink-charcoal);
+      color: var(--paper-warm);
+      min-height: 100vh;
+    }
+    .grain {
+      position: fixed; inset: 0; pointer-events: none; z-index: 9998;
+      opacity: 0.06;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E");
+      background-repeat: repeat; background-size: 256px 256px;
+    }
+    .site-nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 clamp(1.5rem, 5vw, 3.5rem); height: 4.5rem;
+      border-bottom: 1px solid rgba(237,233,225,0.08);
+    }
+    .nav-wordmark {
+      font-family: var(--font-display);
+      font-size: clamp(1.15rem, 2vw, 1.4rem);
+      letter-spacing: -0.025em; color: var(--paper-warm);
+      text-decoration: none; font-weight: 400;
+    }
+    .nav-back {
+      font-family: var(--font-body); font-size: 0.78rem;
+      letter-spacing: 0.04em; color: var(--paper-warm-40);
+      text-decoration: none;
+      border: 1px solid rgba(237,233,225,0.18); border-radius: 2px;
+      padding: 0.25rem 0.5rem; transition: color 0.15s, border-color 0.15s;
+    }
+    .nav-back:hover { color: var(--paper-warm); border-color: rgba(237,233,225,0.4); }
+    .page-wrap {
+      max-width: 680px; margin: 0 auto;
+      padding: 3rem clamp(1.2rem, 5vw, 2.5rem) 5rem;
+    }
+    .share-badge {
+      display: inline-block;
+      font-family: var(--font-body); font-size: 0.68rem;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--paper-warm-40);
+      border: 1px solid rgba(237,233,225,0.18); border-radius: 2px;
+      padding: 0.2rem 0.6rem; margin-bottom: 2rem;
+    }
+    .question-bubble {
+      background: var(--paper-bright);
+      color: var(--ink-charcoal-deep);
+      padding: 0.85rem 1.2rem;
+      font-family: var(--font-body); font-size: 0.95rem; line-height: 1.6;
+      box-shadow: 3px 5px 14px rgba(0,0,0,0.32), 0 1px 3px rgba(0,0,0,0.16);
+      transform: rotate(0.3deg);
+      margin-bottom: 2rem; max-width: 75%; margin-left: auto;
+    }
+    .response-sender {
+      font-family: var(--font-display); font-size: 0.85rem;
+      letter-spacing: -0.01em; color: var(--paper-warm-40);
+      margin-bottom: 0.75rem;
+    }
+    .outcome-row {
+      display: flex; align-items: center; gap: 0.5rem;
+      font-style: italic; font-size: 0.82rem; letter-spacing: 0.04em;
+      color: var(--paper-warm-72); margin-bottom: 0.75rem;
+    }
+    .outcome-dot {
+      width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0;
+      background: var(--paper-warm-40);
+    }
+    .outcome-dot.positive { background: #6dae8a; }
+    .outcome-dot.negative { background: #b97070; }
+    .path-verified-badge {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      font-family: var(--font-body); font-size: 0.72rem;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      padding: 0.2rem 0.6rem; border-radius: 2px; margin-bottom: 0.75rem;
+    }
+    .path-verified-badge.verified { color: #6b9e78; border: 1px solid #6b9e78; }
+    .path-verified-badge.indicative { color: var(--paper-warm-40); border: 1px solid var(--paper-warm-40); }
+    .expl-verdict {
+      font-family: var(--font-display); font-size: 1.15rem;
+      color: var(--paper-warm); margin-bottom: 1rem; line-height: 1.3;
+    }
+    .expl-section { margin-bottom: 0.9rem; }
+    .expl-label {
+      font-family: var(--font-body); font-size: 0.72rem;
+      letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--paper-warm-40); margin-bottom: 0.2rem;
+    }
+    .expl-body {
+      font-family: var(--font-body); font-size: 0.97rem;
+      line-height: 1.68; color: var(--paper-warm);
+    }
+    .expl-body strong { font-weight: 500; }
+    .expl-next-step {
+      border-left: 2px solid var(--paper-warm-40);
+      padding-left: 0.85rem; margin-top: 1rem;
+    }
+    .sources-row {
+      margin-top: 1.5rem; padding-top: 1rem;
+      border-top: 1px solid rgba(237,233,225,0.06);
+      font-family: var(--font-body); font-size: 0.72rem;
+      letter-spacing: 0.04em; color: var(--paper-warm-40);
+    }
+    .sources-row span { display: block; margin-top: 0.3rem; }
+    .cta {
+      display: inline-block; margin-top: 2.5rem;
+      font-family: var(--font-body); font-size: 0.82rem;
+      letter-spacing: 0.06em; text-transform: uppercase;
+      color: var(--paper-warm); background: none;
+      border: 1px solid rgba(237,233,225,0.3); border-radius: 2px;
+      padding: 0.6rem 1.2rem; text-decoration: none;
+      transition: border-color 0.15s, color 0.15s;
+    }
+    .cta:hover { border-color: var(--paper-warm); }
+  </style>
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+<header class="site-nav">
+  <span class="nav-wordmark">CGLA-Legal.</span>
+  <a href="/" class="nav-back">← Ask your own question</a>
+</header>
+<main class="page-wrap">
+  <div class="share-badge">Shared answer</div>
+
+  <div class="question-bubble">{{ question }}</div>
+
+  <div class="response-sender">CGLA-Legal.</div>
+  <div class="outcome-row">
+    <span class="outcome-dot {{ dot_class }}"></span>
+    {{ outcome_label }}
+  </div>
+  {% if path_verified %}
+  <div class="path-verified-badge verified">✓ statute-verified path</div>
+  {% else %}
+  <div class="path-verified-badge indicative">⚠ indicative</div>
+  {% endif %}
+
+  {% if verdict %}
+  <div class="expl-verdict">{{ verdict }}</div>
+  {% endif %}
+  {% if why %}
+  <div class="expl-section">
+    <div class="expl-label">Why</div>
+    <div class="expl-body">{{ why }}</div>
+  </div>
+  {% endif %}
+  {% if means %}
+  <div class="expl-section">
+    <div class="expl-label">What this means for you</div>
+    <div class="expl-body">{{ means }}</div>
+  </div>
+  {% endif %}
+  {% if next_step %}
+  <div class="expl-section expl-next-step">
+    <div class="expl-label">Next step</div>
+    <div class="expl-body">{{ next_step }}</div>
+  </div>
+  {% endif %}
+
+  {% if sources %}
+  <div class="sources-row">
+    Sources
+    {% for s in sources %}<span>{{ s }}</span>{% endfor %}
+  </div>
+  {% endif %}
+
+  <a href="/" class="cta">Ask your own question →</a>
+</main>
 </body>
 </html>"""
 
@@ -1307,6 +1605,57 @@ ADMIN_HTML = """<!DOCTYPE html>
 </table>
 </body>
 </html>"""
+
+
+@app.route("/share", methods=["POST"])
+def create_share():
+    data = request.get_json(force=True)
+    share_id = secrets.token_hex(5)
+    con = sqlite3.connect(DB_PATH)
+    con.execute(
+        "INSERT INTO shares (id, created_at, data) VALUES (?, ?, ?)",
+        (share_id, datetime.utcnow().isoformat(), json.dumps(data)),
+    )
+    con.commit()
+    con.close()
+    return jsonify({"share_id": share_id})
+
+
+@app.route("/share/<share_id>")
+def view_share(share_id: str):
+    con = sqlite3.connect(DB_PATH)
+    row = con.execute(
+        "SELECT data FROM shares WHERE id = ?", (share_id,)
+    ).fetchone()
+    con.close()
+    if not row:
+        return "Share not found.", 404
+
+    data = json.loads(row[0])
+    parts = data.get("explanation_parts") or {}
+    outcome = data.get("outcome", "")
+    pos_k = {"valid","eligible","entitled","granted","compensation","immediately","periodic","remedy","refund","owed","right_exists"}
+    neg_k = {"invalid","unlawful","ineligible","denied","breach","unfair","out_of_time","barred","void","offence_committed"}
+    o_lower = outcome.lower()
+    if any(k in o_lower for k in neg_k):
+        dot_class = "negative"
+    elif any(k in o_lower for k in pos_k):
+        dot_class = "positive"
+    else:
+        dot_class = ""
+
+    return render_template_string(
+        SHARE_HTML,
+        question=data.get("question", ""),
+        outcome_label=outcome.replace("_", " "),
+        dot_class=dot_class,
+        path_verified=data.get("path_verified", False),
+        verdict=parts.get("verdict", ""),
+        why=parts.get("why", ""),
+        means=parts.get("means", ""),
+        next_step=parts.get("next_step", ""),
+        sources=data.get("sources", []),
+    )
 
 
 @app.route("/admin/feedback")
