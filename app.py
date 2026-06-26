@@ -719,7 +719,6 @@ HTML = """<!DOCTYPE html>
 
 <header class="site-nav">
   <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
-  <span class="nav-caption">SA &amp; Federal · Statute-grounded</span>
   <a href="/about" class="nav-about-link">About &amp; Limitations</a>
 </header>
 
