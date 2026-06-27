@@ -1185,8 +1185,24 @@ def query_legal_graph_no_explain(
                 "computed": kw.get("computed", {}),
             }
 
-    print("[query] Falling through to LLM fact extraction...")
-    structured = extract_facts_from_text(user_input, model=model)
+    # ── Pass 2: constrained LLM classifier ───────────────────────────────────
+    # Replaces free-text extraction + fuzzy matching.
+    # The LLM selects from the graph's own node vocabulary — no invented facts,
+    # no fuzzy rescue. Arithmetic context from the keyword pass is forwarded so
+    # the classifier can pick the right threshold nodes (e.g. employed_less_than_6_months).
+    print("[query] Falling through to constrained classifier...")
+    from classifier import classify_facts_constrained
+    _nc_ctx = kw.get("numeric_context", {}) if kw else {}
+
+    def _llm(prompt: str, json_mode: bool = False) -> Optional[str]:
+        return _call_llm(prompt, model=model, json_mode=json_mode)
+
+    structured = classify_facts_constrained(
+        user_input, cg,
+        arithmetic_facts=_nc_ctx,
+        model=model,
+        call_llm_fn=_llm,
+    )
 
     if not structured or not structured.get("facts"):
         return {
@@ -1198,39 +1214,8 @@ def query_legal_graph_no_explain(
             "explanation": OUT_OF_SCOPE_MESSAGE,
         }
 
-    raw_extracted = structured["facts"]
-    jurisdiction   = structured.get("jurisdiction", "SA")
-    query_date     = as_of or structured.get("as_of") or query_date
-
-    graph_nodes = set(cg.graph.nodes())
-    facts = [f for f in raw_extracted if f in graph_nodes]
-
-    if not facts:
-        for extracted in raw_extracted:
-            parts = extracted.split("_")
-            anchor = parts[0] if parts else ""
-            extracted_words = set(parts)
-            best_node, best_score = None, 0
-            for node in graph_nodes:
-                node_parts = node.split("_")
-                if node_parts[0] != anchor:
-                    continue
-                node_words = set(node_parts)
-                score = len(extracted_words & node_words) / max(len(extracted_words | node_words), 1)
-                if score > best_score and score >= 0.35:
-                    best_node, best_score = node, score
-            if best_node:
-                facts.append(best_node)
-
-    if not facts:
-        return {
-            "outcome": "outside_scope",
-            "causal_path": [],
-            "confidence": 0.0,
-            "sources": [],
-            "raw_facts": raw_extracted,
-            "explanation": OUT_OF_SCOPE_MESSAGE,
-        }
+    facts      = structured["facts"]
+    jurisdiction = structured["jurisdiction"]
 
     print(f"[query] Facts identified: {facts}")
     nc = structured.get("numeric_context") or {}

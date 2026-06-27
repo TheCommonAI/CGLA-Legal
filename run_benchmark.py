@@ -57,10 +57,38 @@ def colour(text: str, code: str) -> str:
     return code + text + RESET
 
 # ── run one item ──────────────────────────────────────────────────────────────
-def run_item(item: dict, model: str = MODEL) -> dict:
+def run_item(item: dict, model: str = MODEL, classifier_only: bool = False) -> dict:
     t0 = time.time()
     try:
-        result = query_legal_graph_no_explain(item["question"], _cg, model=model)
+        if classifier_only:
+            # Skip keyword pre-pass — force the constrained classifier path.
+            # Used to measure classifier accuracy independently of keywords.
+            from classifier import classify_facts_constrained
+            from query import _call_llm, _compute_legal_arithmetic, OUT_OF_SCOPE_MESSAGE
+            from datetime import date
+
+            def _llm(prompt, json_mode=False):
+                return _call_llm(prompt, model=model, json_mode=json_mode)
+
+            structured = classify_facts_constrained(
+                item["question"], _cg, arithmetic_facts={}, model=model, call_llm_fn=_llm
+            )
+            if not structured or not structured.get("facts"):
+                result = {"outcome": "outside_scope"}
+            else:
+                facts = structured["facts"]
+                nc = structured.get("numeric_context") or {}
+                computed = _compute_legal_arithmetic(facts, nc)
+                bfs = _cg.traverse_causal_chain(
+                    facts=facts, jurisdiction=structured["jurisdiction"],
+                    as_of=date.today().isoformat(), min_confidence=0.2,
+                )
+                if bfs["outcomes"]:
+                    result = {"outcome": bfs["outcomes"][0], "jurisdiction": structured["jurisdiction"]}
+                else:
+                    result = {"outcome": "outside_scope"}
+        else:
+            result = query_legal_graph_no_explain(item["question"], _cg, model=model)
     except Exception as e:
         return {
             "id":         item["id"],
@@ -154,7 +182,8 @@ def main():
     parser.add_argument("--domain",    help="Filter to one domain (substring match)")
     parser.add_argument("--ids",       help="Comma-separated list of IDs to run (e.g. T001,U002)")
     parser.add_argument("--fail-only", action="store_true", help="Only print failures in detail")
-    parser.add_argument("--model",     help="LLM model override (e.g. anthropic/claude-haiku-4-5-20251001 for OpenRouter)", default=MODEL)
+    parser.add_argument("--model",           help="LLM model override (e.g. anthropic/claude-haiku-4.5 for OpenRouter)", default=MODEL)
+    parser.add_argument("--classifier-only", action="store_true", help="Skip keyword pre-pass, force constrained classifier path")
     args = parser.parse_args()
 
     benchmark_path = os.path.join(os.path.dirname(__file__), "benchmark.json")
@@ -172,13 +201,15 @@ def main():
         sys.exit(1)
 
     active_model = args.model or MODEL
-    print(f"\n  Running {len(items)} benchmark items with model: {active_model}")
+    classifier_only = getattr(args, "classifier_only", False)
+    mode_label = "classifier-only" if classifier_only else "keyword+classifier"
+    print(f"\n  Running {len(items)} benchmark items  model: {active_model}  mode: {mode_label}")
 
     results = []
     for item in items:
         sys.stdout.write(f"  [{item['id']}] {item['question'][:55]:<55} ")
         sys.stdout.flush()
-        r = run_item(item, model=active_model)
+        r = run_item(item, model=active_model, classifier_only=classifier_only)
         tick = colour("✓", GREEN) if r["pass"] else colour("✗", RED)
         print(f"{tick}  {r['elapsed_ms']}ms")
         results.append(r)
