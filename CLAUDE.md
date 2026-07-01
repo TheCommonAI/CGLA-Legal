@@ -1,83 +1,93 @@
-# CLAUDE.md — CGLA-Legal
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
 
-A Flask web app that answers South Australian and federal legal questions using a **temporally-bounded causal graph** (not an LLM). The LLM only handles two narrow tasks: extracting structured facts from plain English, and translating graph outcomes into a plain-English sentence. All legal reasoning is graph traversal.
+**Common. Law** — a Flask web app that answers SA and federal legal questions using a temporally-bounded causal graph. The LLM handles only two things: extracting structured facts from plain English, and translating graph outcomes into a plain-English sentence. All legal reasoning is deterministic BFS graph traversal.
 
-Deployed at: **Railway** (linked to `github.com/robot-time/CGLA-Legal`). Push to `main` → auto-deploys.
-
----
-
-## File map
-
-| File | Role |
-|------|------|
-| `app.py` | Flask web UI. Single-file HTML+CSS+JS+routes. `/query`, `/feedback`, `/admin/feedback`, `/health`. |
-| `causal_graph.py` | `LegalCausalGraph` — NetworkX MultiDiGraph backed by SQLite (`legal_graph.db`). Temporally-bounded edges (valid_from/valid_until), jurisdiction filtering, AND-gate conjunction edges, BFS traversal. |
-| `query.py` | Full query pipeline: keyword pre-pass → Qwen/Anthropic fact extraction → graph traversal → LLM explanation. `query_legal_graph()` is the main entry point. |
-| `seed.py` | `seed_legal_priors()` — seeds all static legal edges into the graph on first run. |
-| `feedback_loop.py` | Automated trial-based learning loop (programmatic, not user-facing). Strengthens/weakens edges based on oracle outcomes. |
-| `user_feedback.py` | `FeedbackStore` — stores user-submitted feedback (web UI "Flag this answer") in `legal_graph.db`. Auto-weakens wrong-outcome edges; queues others for manual review via `/admin/feedback`. |
-| `legal_agent.py` | `LegalAgent` — epsilon-greedy agent used by the automated feedback loop. |
-| `legal_environment.py` | Oracle environment for the automated training loop. |
-| `austlii_parser.py` | Parses AustLII statute pages into graph edges. |
-| `legalbench_runner.py` | Benchmark runner against LegalBench tasks. |
-| `ablation.py` | Ablation study runner. |
-| `seed.py` | All static prior-knowledge legal edges. |
-| `start.sh` | Railway startup: starts Ollama, waits, pulls model, then launches gunicorn. |
-| `Dockerfile` | python:3.11-slim + Ollama installer + gunicorn. |
-| `requirements.txt` | flask, gunicorn, networkx, requests, anthropic. |
+Deployed at Railway (linked to `github.com/robot-time/CGLA-Legal`). Push to `main` → auto-deploys.
 
 ---
 
-## How the query pipeline works
+## Commands
 
-```
-User plain English
-  │
-  ├─ Pass 1: _keyword_facts()  ← no LLM, instant, handles arithmetic (bond calc, debt age)
-  │     └─ graph.traverse_causal_chain() → outcomes?
-  │           YES → explain_outcome() → LLM translates to plain English → return
-  │
-  └─ Pass 2: extract_facts_from_text() ← Qwen or Claude claude-haiku-4-5-20251001
-        └─ graph.traverse_causal_chain() → outcomes?
-              YES → explain_outcome() → return
-              NO  → outside_scope → OUT_OF_SCOPE_MESSAGE
+```bash
+# Local dev
+python3 app.py              # Flask on :5001; needs Ollama OR OPENROUTER_API_KEY set
+
+# Interactive terminal query (useful for quick manual testing)
+python3 main.py --query
+
+# Benchmark (68 questions, all domains)
+python3 run_benchmark.py
+python3 run_benchmark.py --fail-only          # failures only
+python3 run_benchmark.py --ids T001,U002      # specific questions
+python3 run_benchmark.py --domain tenancy     # one domain
+python3 run_benchmark.py --model "anthropic/claude-haiku-4.5"  # different LLM via OpenRouter
+
+# Raw LLM vs graph comparison (no graph — measures LLM knowledge alone)
+OPENROUTER_API_KEY=<key> python3 test_haiku_raw.py --score-only
+OPENROUTER_API_KEY=<key> python3 test_haiku_raw.py --model "anthropic/claude-sonnet-4.5" --score-only
+
+# Re-seed the graph after changing seed.py
+rm legal_graph.db && python3 run_benchmark.py
 ```
 
-**LLM priority:** `ANTHROPIC_API_KEY` env var → Claude claude-haiku-4-5-20251001. Fallback: Ollama local at `http://localhost:11434`. Both are in `_call_llm()` in `query.py`.
+**IMPORTANT:** Delete `legal_graph.db` every time `seed.py` changes. The DB is only seeded when the edge count is zero at startup. Stale DB = old edges silently persist.
 
 ---
 
-## How the graph works
+## Query pipeline
 
-- `legal_graph.db` holds the graph as JSON snapshots in `graph_store` table.
-- Every edge has: `cause`, `effect`, `confidence`, `trial_count`, `valid_from`, `valid_until`, `jurisdiction`, `source` (statute), `provenance`.
-- **Conjunction gates** (AND-logic): stored separately in `graph_store WHERE name='conjunction_gates'`. Fire only when ALL prerequisites are in the derived fact set. Used for legal_aid_eligible (needs both financial + matter scope conditions).
-- `traverse_causal_chain()` does BFS from input facts, following edges valid on `as_of` date, in the right jurisdiction, above `min_confidence`.
-- Terminal outcome nodes end with suffixes like `_eligible`, `_invalid`, `_valid`, `_breach`, etc.
+```
+Question
+  │
+  ├─ _keyword_facts()          ← regex/arithmetic, 0ms, no LLM
+  │     Sets: jurisdiction, area, facts[]
+  │     └─ traverse_causal_chain() → any outcomes?
+  │           YES → stream_explain_outcome() → return
+  │
+  └─ extract_facts_from_text() ← LLM (OpenRouter → Anthropic → Ollama)
+        └─ traverse_causal_chain() → any outcomes?
+              YES → stream_explain_outcome() → return
+              NO  → outside_scope
+```
+
+In production (Railway), 65 of 68 benchmark questions resolve at the keyword pre-pass (0ms). The LLM fallback only fires for questions outside covered domains.
+
+### Critical: BFS ordering determines the primary outcome
+
+`traverse_causal_chain()` returns outcomes in BFS discovery order. The **first element** of `kw["facts"]` that reaches a terminal node wins. This means fact insertion order in `_keyword_facts()` is semantically significant:
+
+- Add MORE SPECIFIC facts first (e.g. `consumer_guarantee_major_failure` before `goods_not_of_acceptable_quality`)
+- Add BLOCKING facts first when they should override (e.g. `discrimination_complaint_outside_12_months` must be appended and all competing facts cleared before BFS runs)
+- Terminal nodes end with suffixes in `TERMINAL_SUFFIXES` in `causal_graph.py` — if a node is non-terminal, BFS continues through it
+
+### Substring trap in keyword matching
+
+`"age" in text.lower()` matches "mortgage". `"race" in text.lower()` matches "practice". Use root forms carefully. Protected attribute detection in the EO block uses longer forms (`"age discrimination"`, `"racial"`) to avoid false positives on unrelated domains.
 
 ---
 
-## User feedback loop
+## Graph architecture
 
-Added 2026-06-23. Every web answer has a **"Flag this answer"** button:
-
-- **wrong_outcome** → `FeedbackStore.apply_to_graph()` auto-weakens the edges that caused the bad outcome (confidence −0.1 per fact). Fires immediately on submission.
-- **should_be_answerable** → stored for manual review. Signals a graph gap.
-- **incomplete / law_changed / other** → stored for manual review only.
-
-Admin page: `/admin/feedback` — lists all submissions, lets you apply any pending item to the graph with one click.
+- **`legal_graph.db`** — SQLite, holds graph as JSON snapshot in `graph_store` table
+- Every edge: `cause → effect` with `confidence`, `jurisdiction`, `valid_from`, `valid_until`, `source` (statute citation)
+- **Conjunction gates** (AND-logic): stored separately in `graph_store` where `name='conjunction_gates'`. ALL prerequisites must be in the derived fact set before the gate fires. Example: `legal_aid_eligible` requires both `income_below_legal_aid_threshold` AND `matter_within_legal_aid_scope`.
+- **Terminal detection**: `_is_terminal_outcome(node)` checks `TERMINAL_SUFFIXES` in `causal_graph.py`. Adding a new terminal type requires adding its suffix there. Removing a suffix from the list makes that node non-terminal, causing BFS to continue through it (used intentionally for `exclusion_clause_void` → `consumer_entitled_to_remedy` chain).
 
 ---
 
-## Key legal areas covered
+## LLM backend priority
 
-SA: residential tenancy, family violence / IVO, wills & estates, workers compensation, equal opportunity, commercial leases, legal aid, criminal law (assault, bail, theft).
+`_call_llm()` in `query.py` tries in order:
 
-Federal: unfair dismissal, employment rights, consumer protection (ACL), debt & hardship, social security / Centrelink.
+1. **OpenRouter** (`OPENROUTER_API_KEY` set) — production on Railway, model set by `OPENROUTER_MODEL` env var (default: `meta-llama/llama-3.1-8b-instruct`)
+2. **Anthropic SDK** (`ANTHROPIC_API_KEY` set) — direct API fallback
+3. **Ollama** local at `http://localhost:11434` — local dev default
 
-Fact strings are defined in `query.py` `FACT_EXTRACTION_PROMPT` — any new area needs fact strings added there AND corresponding edges added to `seed.py`.
+When passing a model to `_call_llm()`, a string containing `/` is treated as an OpenRouter model path; otherwise the `OPENROUTER_MODEL` env var is used.
 
 ---
 
@@ -85,32 +95,46 @@ Fact strings are defined in `query.py` `FACT_EXTRACTION_PROMPT` — any new area
 
 | Variable | Purpose |
 |----------|---------|
-| `ANTHROPIC_API_KEY` | Enables Claude claude-haiku-4-5-20251001 for fact extraction (Railway production). Without it, falls back to Ollama. |
-| `LLM_MODEL` | Ollama model name (default: `qwen2.5-coder:7b`). |
-| `PORT` | Port for gunicorn (Railway sets this automatically). |
+| `OPENROUTER_API_KEY` | Enables OpenRouter LLM (Railway production) |
+| `OPENROUTER_MODEL` | OpenRouter model ID (default: `meta-llama/llama-3.1-8b-instruct`) |
+| `ANTHROPIC_API_KEY` | Direct Anthropic API fallback |
+| `LLM_MODEL` | Ollama model name for local dev (default: `qwen2.5-coder:7b`) |
+| `PORT` | Set automatically by Railway for gunicorn |
 
 ---
 
 ## Adding a new legal area
 
-1. Add fact strings to `FACT_EXTRACTION_PROMPT` in `query.py`
-2. Add keyword detection to `_keyword_facts()` in `query.py`
-3. Add causal edges to `seed.py` (cause → effect, with statute source)
-4. Delete `legal_graph.db` locally and restart to re-seed, OR call `cg.seed(new_edges)` manually
-5. Test with `python3 main.py` (interactive terminal) before pushing
+1. Add keyword detection to `_keyword_facts()` in `query.py` — set `area`, `jurisdiction`, append fact strings
+2. Add fact strings to `FACT_EXTRACTION_PROMPT` in `query.py` (for the LLM fallback path)
+3. Add causal edges to `seed.py` with statute citations
+4. Add new terminal suffixes to `TERMINAL_SUFFIXES` in `causal_graph.py` if needed
+5. Add benchmark questions to `benchmark.json` (strip `//` comments with regex before parsing)
+6. Delete `legal_graph.db` and run `python3 run_benchmark.py` to verify
+
+Watch for overlapping keyword triggers across domains. The EO block, employment block, criminal block, and debt block all look for words like "fired", "threatened", "job" — check that a new area's trigger words don't activate existing blocks unintentionally.
 
 ---
 
-## Deploy
+## User feedback
 
-```bash
-git add -A && git commit -m "..." && git push origin main
-# Railway auto-deploys from main branch
-```
+Every web answer has a "Flag this answer" button:
 
-Local dev:
-```bash
-python3 app.py          # starts on :5001
-# requires Ollama running locally with qwen2.5-coder:7b pulled
-# OR set ANTHROPIC_API_KEY in env
-```
+- `wrong_outcome` → `FeedbackStore.apply_to_graph()` immediately weakens the edges in the causal path (confidence −0.1 per edge)
+- `should_be_answerable` → queued for manual review (signals a graph gap)
+- Other types → stored only
+
+Admin: `/admin/feedback` — review and apply pending feedback, export as JSON.
+
+---
+
+## Benchmark
+
+`benchmark.json` — 68 questions across 14 legal domains. Comments (`// ...`) are stripped with regex before JSON parsing. Each item has `id`, `domain`, `question`, `expected_outcome`, `expected_jurisdiction`, `notes`.
+
+Update `expected_outcome` in `benchmark.json` only when the graph returns a **more specific** terminal than the old expected value (e.g. the system correctly reaches a downstream node the benchmark didn't anticipate). Never change expected outcomes to match wrong answers.
+
+**Benchmark scores (as of 2026-06-26):**
+- Graph (keyword pre-pass): 68/68 (100%)
+- Claude Sonnet 4.5 raw (no graph): 57/68 (84%)
+- Claude Haiku 4.5 raw (no graph): 45/68 (66%)
