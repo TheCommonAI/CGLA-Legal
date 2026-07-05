@@ -571,5 +571,71 @@
     "expected_outcome": "outside_scope",
     "expected_jurisdiction": null,
     "notes": "Medical negligence — outside coverage"
+  },
+
+  // ── Capability gap-fills (real-world coverage, added 2026-07-04) ──
+  {
+    "id": "CG001",
+    "domain": "unfair_dismissal",
+    "question": "I resigned because my boss was bullying me every day. Can I claim anything?",
+    "expected_outcome": "constructive_dismissal_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Constructive dismissal — forced resignation is a dismissal under FW Act s.386(1)(b)"
+  },
+  {
+    "id": "CG002",
+    "domain": "employment_rights",
+    "question": "Can my employer cut my hours without telling me?",
+    "expected_outcome": "employer_variation_without_consent_unlawful",
+    "expected_jurisdiction": "federal",
+    "notes": "Unilateral reduction of agreed hours needs employee agreement (not a casual)"
+  },
+  {
+    "id": "CG003",
+    "domain": "unfair_dismissal",
+    "question": "I'm on probation and got fired last week. Can I do anything about it?",
+    "expected_outcome": "general_protections_still_available",
+    "expected_jurisdiction": "federal",
+    "notes": "General protections (s.340) apply regardless of the minimum employment period"
+  },
+  {
+    "id": "CG004",
+    "domain": "employment_rights",
+    "question": "My employer is making me sign a new contract that takes away my entitlements. Do I have to sign it?",
+    "expected_outcome": "contract_term_reducing_entitlements_below_nes_unlawful",
+    "expected_jurisdiction": "federal",
+    "notes": "A term less favourable than the NES has no effect — FW Act s.61, s.55"
+  },
+  {
+    "id": "CG005",
+    "domain": "employment_rights",
+    "question": "I've been casual for 3 years doing the same shifts. Am I entitled to be made permanent?",
+    "expected_outcome": "casual_conversion_entitlement_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Casual conversion after 12 months of a regular pattern — FW Act s.66B"
+  },
+  {
+    "id": "CG006",
+    "domain": "consumer_rights",
+    "question": "A tradesperson did shoddy work on my bathroom and refuses to come back and fix it.",
+    "expected_outcome": "consumer_entitled_to_remedy",
+    "expected_jurisdiction": "federal",
+    "notes": "Services must be rendered with due care and skill — ACL s.60"
+  },
+  {
+    "id": "CG007",
+    "domain": "wills_estates",
+    "question": "I'm the executor of my father's estate but my sibling keeps blocking me from accessing the accounts.",
+    "expected_outcome": "executor_court_application_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Obstructed executor may apply to court — Administration and Probate Act 1919 (SA) s.51"
+  },
+  {
+    "id": "CG008",
+    "domain": "unfair_dismissal",
+    "question": "My boss keeps threatening to fire me if I complain about the unsafe conditions.",
+    "expected_outcome": "general_protections_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Threatening dismissal for exercising a workplace right is adverse action — FW Act s.340"
   }
 ]

@@ -360,7 +360,11 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "fired by text", "fired via text", "fired over text",
                                "fired me", "sacked me", "dismissed me",
                                "job terminated", "employment terminated",
-                               "probation", "on probation", "during probation")):
+                               "probation", "on probation", "during probation",
+                               "threaten to fire", "threatening to fire", "threatened to fire",
+                               "threatens to fire", "threaten to sack", "threatening to sack",
+                               "forced to resign", "forced to quit", "had to resign", "made to resign",
+                               "resigned because", "quit because", "constructive dismissal")):
         area = "unfair_dismissal_federal"
         jurisdiction = "federal"
         # Word-form month lookup (handles "three months", "four months" etc.)
@@ -434,6 +438,18 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                    "returned from leave", "after leave")):
             facts.append("employer_takes_adverse_action_for_exercising_workplace_right")
             facts.append("employee_eligible_for_unpaid_parental_leave")
+        # Constructive dismissal — forced resignation due to employer conduct (s.386(1)(b))
+        if any(w in tl for w in ("forced to resign", "forced to quit", "had to resign", "made to resign",
+                                   "resigned because", "quit because", "constructive dismissal",
+                                   "no choice but to resign", "left because")) and \
+           any(w in tl for w in ("bully", "bullying", "bullied", "harass", "unbearable", "toxic",
+                                   "mistreat", "abuse", "intolerable", "no choice", "every day",
+                                   "made my life", "couldn't take")):
+            facts.append("employee_forced_to_resign_by_employer_conduct")
+        # Probation / minimum employment period — general protections still apply
+        if any(w in tl for w in ("probation", "on probation", "during probation", "probationary",
+                                   "just started", "only started", "first few weeks", "first week")):
+            facts.append("dismissed_during_probation_or_minimum_period")
 
     # ── Employment rights (wages, overtime, contracts) ─────────
     if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
@@ -450,7 +466,12 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "worked 50", "worked 40", "worked 45", "worked 60",
                                "hours i worked", "hours i did", "hours without pay",
                                "only paid for", "not paid for all",
-                               "cut my hours", "reduce my hours", "reduced my hours")):
+                               "cut my hours", "reduce my hours", "reduced my hours",
+                               "cut my shifts", "cutting my hours", "reducing my hours",
+                               "casual", "casual worker", "casual employee",
+                               "new contract", "sign a new contract", "sign a contract",
+                               "takes away my entitlement", "take away my entitlement",
+                               "make me permanent", "made permanent", "be made permanent")):
         jurisdiction = "federal"
         area = "employment_rights_federal"
         if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
@@ -490,6 +511,22 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("employer_requires_unpaid_mandatory_training")
         if any(w in tl for w in ("casual", "casual worker", "casual employee", "casual staff")):
             facts.append("casual_employee_status")
+        # Unilateral reduction of agreed hours (not a casual — a set-hours employee)
+        if any(w in tl for w in ("cut my hours", "cut my shifts", "reduce my hours", "reduced my hours",
+                                   "reducing my hours", "cutting my hours", "cut my ordinary hours",
+                                   "slashed my hours", "dropped my hours")) and "casual" not in tl:
+            facts.append("employer_unilaterally_reduces_agreed_hours")
+        # Employer forcing a new contract that strips entitlements below the NES
+        if any(w in tl for w in ("new contract", "sign a new contract", "sign a contract",
+                                   "sign a new agreement", "resign the contract")) and \
+           any(w in tl for w in ("takes away", "take away", "taking away", "reduce", "reducing",
+                                   "less", "worse", "strip", "remove", "waive", "give up", "lose")):
+            facts.append("employer_requires_contract_reducing_entitlements_below_nes")
+        # Casual conversion — long-term regular casual seeking permanency
+        if "casual" in tl and any(w in tl for w in ("year", "years", "12 month", "permanent",
+                                                       "same shift", "same shifts", "regular",
+                                                       "conversion", "convert", "made permanent")):
+            facts.append("casual_employed_12_months_with_regular_pattern")
 
     # ── Family violence / IVO ─────────────────────────────────
     if any(w in tl for w in ("intervention order", "ivo", "restraining order", "family violence",
@@ -550,10 +587,19 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     _consumer_exclusion = any(w in tl for w in ("no refund", "no refund policy", "no refund rights",
                                                    "waive", "exclusion clause", "no consumer rights",
                                                    "sign away", "signed away"))
-    if _consumer_fault or _consumer_product_fault or _consumer_exclusion:
+    # Services rendered without due care and skill (ACL s.60) — e.g. shoddy tradework
+    _consumer_service = any(w in tl for w in ("tradesperson", "tradie", "builder", "plumber",
+                                                "electrician", "handyman", "renovation", "renovator")) and \
+                        any(w in tl for w in ("shoddy", "poor work", "bad job", "botched", "poorly",
+                                                "badly", "defective", "won't fix", "refuses to fix",
+                                                "refuse to fix", "refuses to come back", "not fixed",
+                                                "damaged", "left it", "wrong"))
+    if _consumer_fault or _consumer_product_fault or _consumer_exclusion or _consumer_service:
         area = "consumer_protection_federal"
         jurisdiction = "federal"
         facts.append("purchase_for_personal_use")
+        if _consumer_service:
+            facts.append("service_not_rendered_with_due_care_and_skill")
         if any(w in tl for w in ("warranty", "void", "exclud", "doesn't apply", "does not apply",
                                    "no refund", "no refund rights", "sign away", "waive", "no consumer")):
             facts.append("trader_attempts_to_exclude_consumer_guarantee")
@@ -658,6 +704,13 @@ def _keyword_facts(text: str) -> Optional[Dict]:
            any(w in tl for w in ("refus", "won't", "not acting", "not dealing", "failing",
                                    "hasn't done", "hasn't dealt", "isn't dealing", "ignoring")):
             facts.append("executor_refuses_to_administer_estate")
+        # Executor being obstructed by a third party (user is the willing executor)
+        if any(w in tl for w in ("executor", "administrator")) and \
+           any(w in tl for w in ("blocking me", "blocks me", "keeps blocking", "blocking access",
+                                   "won't let me", "wont let me", "not letting me", "preventing me",
+                                   "stopping me", "obstruct", "withholding", "denied access",
+                                   "refuses to give me", "refusing to give me", "keeps me from")):
+            facts.append("executor_obstructed_from_administering_estate")
         # Revocation by marriage
         if any(w in tl for w in ("got married", "married after", "marriage after", "married since",
                                    "remarried", "got remarried", "new marriage", "new partner",

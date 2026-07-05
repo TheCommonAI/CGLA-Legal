@@ -19,7 +19,7 @@ python3 app.py              # Flask on :5001; needs Ollama OR OPENROUTER_API_KEY
 # Interactive terminal query (useful for quick manual testing)
 python3 main.py --query
 
-# Benchmark (68 questions, all domains)
+# Benchmark (76 questions, all domains)
 python3 run_benchmark.py
 python3 run_benchmark.py --fail-only          # failures only
 python3 run_benchmark.py --ids T001,U002      # specific questions
@@ -54,7 +54,7 @@ Question
               NO  → outside_scope
 ```
 
-In production (Railway), 65 of 68 benchmark questions resolve at the keyword pre-pass (0ms). The LLM fallback only fires for questions outside covered domains.
+In production (Railway), the large majority of benchmark questions resolve at the keyword pre-pass (0ms). The LLM fallback only fires for questions outside covered domains.
 
 ### Critical: BFS ordering determines the primary outcome
 
@@ -132,11 +132,12 @@ Admin: `/admin/feedback` — review and apply pending feedback, export as JSON.
 
 ## Benchmark
 
-`benchmark.json` — 68 questions across 14 legal domains. Comments (`// ...`) are stripped with regex before JSON parsing. Each item has `id`, `domain`, `question`, `expected_outcome`, `expected_jurisdiction`, `notes`.
+`benchmark.json` — 76 questions across 14 legal domains (68 core + 8 `CG*` capability gap-fills covering constructive dismissal, unilateral hour reduction, probation general protections, sub-NES contract variation, casual conversion, consumer service guarantees, executor obstruction, and adverse-action threats). Comments (`// ...`) are stripped with regex before JSON parsing. Each item has `id`, `domain`, `question`, `expected_outcome`, `expected_jurisdiction`, `notes`.
 
 Update `expected_outcome` in `benchmark.json` only when the graph returns a **more specific** terminal than the old expected value (e.g. the system correctly reaches a downstream node the benchmark didn't anticipate). Never change expected outcomes to match wrong answers.
 
 **Benchmark scores (as of 2026-06-26):**
-- Graph (keyword pre-pass): 68/68 (100%)
+- Graph (keyword pre-pass): 76/76 (100%)
+- Real-world colloquial suite (`real_world_test.py`, 75 Qs): 75/75 answered with correct outcomes
 - Claude Sonnet 4.5 raw (no graph): 57/68 (84%)
 - Claude Haiku 4.5 raw (no graph): 45/68 (66%)

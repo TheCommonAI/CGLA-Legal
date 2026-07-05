@@ -851,4 +851,39 @@ def seed_legal_priors() -> List[Dict]:
         # Employment: unpaid superannuation → underpayment claim
         {"cause": "putative_employer_failed_to_pay_superannuation", "effect": "underpayment_claim_eligible", "condition": "employment_rights_federal", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Superannuation Guarantee (Administration) Act 1992 (Cth) s.16; Fair Work Act 2009 (Cth) s.323", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
 
+        # ── Model capability gap-fills (real-world coverage) ──────────────────
+
+        # Constructive dismissal: forced resignation is a "dismissal" under s.386(1)(b).
+        # A resignation compelled by the employer's conduct (e.g. sustained bullying)
+        # is treated as a dismissal, opening an unfair-dismissal / general-protections claim.
+        {"cause": "employee_forced_to_resign_by_employer_conduct", "effect": "constructive_dismissal_claim_eligible", "condition": "employment_termination", "confidence": 0.82, "provenance": "prior_knowledge", "source": "Fair Work Act 2009 (Cth) s.386(1)(b) — resignation forced by employer conduct is a dismissal", "jurisdiction": "federal", "valid_from": "2009-07-01", "valid_until": None},
+
+        # Unilateral reduction of agreed hours: an employer cannot unilaterally cut a
+        # permanent employee's contracted ordinary hours without agreement — doing so
+        # is a variation without consent (breach of contract / potential repudiation).
+        {"cause": "employer_unilaterally_reduces_agreed_hours", "effect": "employer_variation_without_consent_unlawful", "condition": "employment_rights_federal", "confidence": 0.80, "provenance": "prior_knowledge", "source": "Fair Work Act 2009 (Cth) s.323; contractual variation requires employee agreement", "jurisdiction": "federal", "valid_from": "2009-07-01", "valid_until": None},
+
+        # Probation / minimum employment period: unfair-dismissal rights may not yet
+        # exist, but general protections (s.340) and unlawful-termination protections
+        # apply from day one regardless of probation.
+        {"cause": "dismissed_during_probation_or_minimum_period", "effect": "general_protections_still_available", "condition": "employment_termination", "confidence": 0.83, "provenance": "prior_knowledge", "source": "Fair Work Act 2009 (Cth) s.340 — general protections apply regardless of minimum employment period", "jurisdiction": "federal", "valid_from": "2009-07-01", "valid_until": None},
+
+        # Contract variation below the NES: a term of any contract that is less
+        # favourable than the National Employment Standards has no effect. An employee
+        # cannot be forced to sign away NES entitlements.
+        {"cause": "employer_requires_contract_reducing_entitlements_below_nes", "effect": "contract_term_reducing_entitlements_below_nes_unlawful", "condition": "employment_rights_federal", "confidence": 0.85, "provenance": "prior_knowledge", "source": "Fair Work Act 2009 (Cth) s.61 and s.55 — NES cannot be excluded or reduced by agreement", "jurisdiction": "federal", "valid_from": "2009-07-01", "valid_until": None},
+
+        # Casual conversion: a casual employed 12 months who has worked a regular
+        # pattern for the last 6 is entitled to be offered / may request conversion.
+        {"cause": "casual_employed_12_months_with_regular_pattern", "effect": "casual_conversion_entitlement_eligible", "condition": "employment_rights_federal", "confidence": 0.85, "provenance": "prior_knowledge", "source": "Fair Work Act 2009 (Cth) s.66B–66F — casual conversion", "jurisdiction": "federal", "valid_from": "2021-03-27", "valid_until": None},
+
+        # Consumer guarantee for services: services must be rendered with due care and
+        # skill (ACL s.60). Shoddy work breaches the guarantee → consumer remedy.
+        {"cause": "service_not_rendered_with_due_care_and_skill", "effect": "consumer_entitled_to_remedy", "condition": "consumer_protection", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Australian Consumer Law (Sch 2 CCA 2010) s.60 — guarantee of due care and skill", "jurisdiction": "federal", "valid_from": "2011-01-01", "valid_until": None},
+
+        # Executor obstruction: an executor who is being obstructed from administering
+        # the estate (e.g. a co-beneficiary blocking access to accounts) may apply to
+        # the court for orders compelling access / enforcing the grant.
+        {"cause": "executor_obstructed_from_administering_estate", "effect": "executor_court_application_eligible", "condition": "wills_sa", "confidence": 0.85, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.51 — court may enforce administration of estate", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+
     ]
