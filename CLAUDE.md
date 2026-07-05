@@ -99,6 +99,8 @@ When passing a model to `_call_llm()`, a string containing `/` is treated as an 
 | `OPENROUTER_MODEL` | OpenRouter model ID (default: `meta-llama/llama-3.1-8b-instruct`) |
 | `ANTHROPIC_API_KEY` | Direct Anthropic API fallback |
 | `LLM_MODEL` | Ollama model name for local dev (default: `qwen2.5-coder:7b`) |
+| `ADMIN_PASSWORD` | HTTP Basic password for `/admin/feedback` (any username). **Required in production** — if unset, admin routes 404 (fail closed). |
+| `DATA_DIR` | Directory for `legal_graph.db` (feedback + share links). Point at a mounted Railway volume to persist across redeploys. Defaults to the app dir. |
 | `PORT` | Set automatically by Railway for gunicorn |
 
 ---

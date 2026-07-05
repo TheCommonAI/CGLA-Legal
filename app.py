@@ -5,12 +5,14 @@ Usage:
   Open http://localhost:5001
 """
 
+import functools
+import hmac
 import json
 import os
 import secrets
 import sqlite3
 from datetime import datetime
-from flask import Flask, Response, render_template_string, request, jsonify, stream_with_context
+from flask import Flask, Response, abort, render_template_string, request, jsonify, stream_with_context
 
 from causal_graph import LegalCausalGraph
 from seed import seed_legal_priors
@@ -19,7 +21,12 @@ from user_feedback import FeedbackStore
 
 app = Flask(__name__)
 
-DB_PATH = os.path.join(os.path.dirname(__file__), "legal_graph.db")
+# DATA_DIR lets Railway mount a persistent volume so user feedback + share links
+# survive redeploys. Defaults to the app directory (fine for local dev; the graph
+# itself re-seeds on startup if the file is absent).
+_DATA_DIR = os.environ.get("DATA_DIR", os.path.dirname(__file__))
+os.makedirs(_DATA_DIR, exist_ok=True)
+DB_PATH = os.path.join(_DATA_DIR, "legal_graph.db")
 MODEL = os.environ.get("LLM_MODEL", "qwen2.5-coder:7b")
 
 _cg = LegalCausalGraph(db_path=DB_PATH)
@@ -41,6 +48,33 @@ def _init_shares(db_path: str) -> None:
     con.close()
 
 _init_shares(DB_PATH)
+
+# ── Admin authentication ──────────────────────────────────────────────────────
+# Admin routes mutate the causal graph and expose user-submitted feedback, so
+# they must never be publicly reachable. Auth is HTTP Basic against ADMIN_PASSWORD.
+# Fail closed: if ADMIN_PASSWORD is unset, admin routes 404 (feature disabled,
+# existence not revealed).
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
+
+# Cap request body size to blunt abuse of the LLM fallback (cost/DoS).
+app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # 64 KB
+MAX_QUESTION_CHARS = 2000
+
+
+def require_admin(view):
+    """Gate a view behind HTTP Basic Auth (username ignored, password = ADMIN_PASSWORD)."""
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        if not ADMIN_PASSWORD:
+            abort(404)  # admin disabled — don't reveal the route exists
+        auth = request.authorization
+        if not auth or not hmac.compare_digest(auth.password or "", ADMIN_PASSWORD):
+            return Response(
+                "Authentication required.", 401,
+                {"WWW-Authenticate": 'Basic realm="CGLA-Legal admin"'},
+            )
+        return view(*args, **kwargs)
+    return wrapped
 
 HTML = """<!DOCTYPE html>
 <html lang="en">
@@ -1423,16 +1457,27 @@ def index():
 
 @app.route("/query", methods=["POST"])
 def query():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     question = (data.get("question") or "").strip()
     if not question:
         return jsonify({"outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE})
-    result = query_legal_graph_no_explain(question, _cg, model=MODEL)
+    question = question[:MAX_QUESTION_CHARS]
+    try:
+        result = query_legal_graph_no_explain(question, _cg, model=MODEL)
+    except Exception:
+        app.logger.exception("query pipeline failed")
+        return jsonify({"outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE}), 200
     if result.get("outcome") != "outside_scope":
-        parts = stream_explain_outcome(question, result, model=MODEL)
+        try:
+            parts = stream_explain_outcome(question, result, model=MODEL)
+        except Exception:
+            # LLM narration failed — keep the deterministic graph outcome, degrade the prose.
+            app.logger.exception("explanation step failed")
+            parts = {}
         result["explanation_parts"] = parts
         # plain-text fallback for any callers that still read .explanation
-        result["explanation"] = " ".join(parts.get(k, "") for k in ("verdict", "why", "means", "next_step"))
+        result["explanation"] = " ".join(parts.get(k, "") for k in ("verdict", "why", "means", "next_step")).strip() \
+            or "This outcome was determined from the legal graph; a plain-English explanation is temporarily unavailable."
     else:
         result.setdefault("explanation", OUT_OF_SCOPE_MESSAGE)
     return jsonify(result)
@@ -1450,7 +1495,7 @@ def health():
 
 @app.route("/feedback", methods=["POST"])
 def feedback():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     question         = (data.get("question") or "").strip()
     outcome          = (data.get("outcome") or "outside_scope").strip()
     feedback_type    = (data.get("feedback_type") or "other").strip()
@@ -1583,7 +1628,7 @@ ADMIN_HTML = """<!DOCTYPE html>
 
 @app.route("/share", methods=["POST"])
 def create_share():
-    data = request.get_json(force=True)
+    data = request.get_json(silent=True) or {}
     share_id = secrets.token_hex(5)
     con = sqlite3.connect(DB_PATH)
     con.execute(
@@ -1633,6 +1678,7 @@ def view_share(share_id: str):
 
 
 @app.route("/admin/feedback")
+@require_admin
 def admin_feedback():
     items   = _feedback.get_all(limit=200)
     pending = sum(1 for i in items if not i["applied"])
@@ -1642,6 +1688,7 @@ def admin_feedback():
 
 
 @app.route("/admin/feedback/apply/<int:feedback_id>", methods=["POST"])
+@require_admin
 def admin_apply_feedback(feedback_id: int):
     result  = _feedback.apply_to_graph(feedback_id, _cg)
     summary = result.get("summary", "Applied.")
@@ -1653,6 +1700,7 @@ def admin_apply_feedback(feedback_id: int):
 
 
 @app.route("/admin/feedback/reverse/<int:feedback_id>", methods=["POST"])
+@require_admin
 def admin_reverse_feedback(feedback_id: int):
     result  = _feedback.reverse_feedback(feedback_id, _cg)
     summary = result.get("summary", "Reversed.")
@@ -1664,6 +1712,7 @@ def admin_reverse_feedback(feedback_id: int):
 
 
 @app.route("/admin/feedback/export.json")
+@require_admin
 def export_feedback():
     """Download all feedback as a structured JSON file for offline graph expansion.
 

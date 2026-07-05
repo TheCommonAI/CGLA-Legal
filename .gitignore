@@ -5,3 +5,6 @@ __pycache__/
 legal_graph.db-shm
 legal_graph.db-wal
 .env
+
+# Regenerable SQLite graph (seeded on startup; excluded from Docker)
+legal_graph.db

@@ -252,7 +252,7 @@ def main():
 
     print(f"\n{BOLD}  Raw Sonnet vs Graph — 75 real-world questions{RESET}")
     print(f"  Answer model: {args.model}   Judge: {JUDGE_MODEL}\n")
-    print(f"  Graph score: 64/75 (85%)  ← compare against this\n")
+    print(f"  Graph score: 67/75 (89%)  ← compare against this\n")
 
     passed = 0
     failed = 0
@@ -286,7 +286,7 @@ def main():
     pct   = passed / total * 100
     col   = GREEN if pct >= 90 else (YELLOW if pct >= 75 else RED)
     print(f"\n{BOLD}{'═' * 60}{RESET}")
-    print(f"{col}{BOLD}  {args.model}: {passed}/{total} ({pct:.0f}%)   Graph: 64/75 (85%)   Gap: {64 - passed:+d}{RESET}")
+    print(f"{col}{BOLD}  {args.model}: {passed}/{total} ({pct:.0f}%)   Graph: 67/75 (89%)   Gap: {67 - passed:+d}{RESET}")
     print(f"{BOLD}{'═' * 60}{RESET}\n")
 
 
