@@ -8,6 +8,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Deployed at Railway (linked to `github.com/robot-time/CGLA-Legal`). Push to `main` → auto-deploys.
 
+**Repo layout:** production code at root (`app.py` routes-only, UI in `templates/`, fonts in `static/`); the original RL research stack lives in `research/` and is NOT imported by production. `main.py` is a slim interactive query CLI. The Docker image is slim (no Ollama — OpenRouter is the production LLM; `start.sh` only starts Ollama locally when the binary exists and no cloud key is set).
+
 ---
 
 ## Commands
@@ -17,7 +19,7 @@ Deployed at Railway (linked to `github.com/robot-time/CGLA-Legal`). Push to `mai
 python3 app.py              # Flask on :5001; needs Ollama OR OPENROUTER_API_KEY set
 
 # Interactive terminal query (useful for quick manual testing)
-python3 main.py --query
+python3 main.py
 
 # Benchmark (81 questions, all domains)
 python3 run_benchmark.py
@@ -105,6 +107,8 @@ When passing a model to `_call_llm()`, a string containing `/` is treated as an 
 | `LLM_MODEL` | Ollama model name for local dev (default: `qwen2.5-coder:7b`) |
 | `ADMIN_PASSWORD` | HTTP Basic password for `/admin/feedback` (any username). **Required in production** — if unset, admin routes 404 (fail closed). |
 | `DATA_DIR` | Directory for `legal_graph.db` (feedback + share links). Point at a mounted Railway volume to persist across redeploys. Defaults to the app dir. |
+| `WEB_CONCURRENCY` | gunicorn worker count (default 2; graph is preloaded once and forked) |
+| `GUNICORN_THREADS` | threads per worker (default 4 — LLM calls are I/O-bound) |
 | `PORT` | Set automatically by Railway for gunicorn |
 
 ---

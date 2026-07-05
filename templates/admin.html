@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>CGLA-Legal — Feedback</title>
+  <style>
+    @font-face {
+      font-family: 'Wild Pines Park';
+      src: url('/static/fonts/WildPinesPark-Regular.woff2') format('woff2'),
+           url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Notemakers Mark';
+      src: url('/static/fonts/NotemakersMark-Regular.woff2') format('woff2'),
+           url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
+      font-weight: 400; font-style: normal;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: 'Notemakers Mark', Georgia, serif; background: #1F1D1B;
+           color: #EDE9E1; margin: 0; padding: 2rem; font-size: 15px; }
+    h1 { font-family: 'Wild Pines Park', Georgia, serif; font-size: 1.6rem;
+         margin-bottom: 0.4rem; font-weight: 400; }
+    .sub { font-size: 0.8rem; color: rgba(237,233,225,0.4); margin-bottom: 2rem; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+    th { text-align: left; border-bottom: 1px solid rgba(237,233,225,0.15);
+         padding: 0.5rem 0.75rem; font-size: 0.68rem; letter-spacing: 0.08em;
+         text-transform: uppercase; color: rgba(237,233,225,0.45); }
+    td { padding: 0.65rem 0.75rem; border-bottom: 1px solid rgba(237,233,225,0.06);
+         vertical-align: top; }
+    tr.pending td { background: rgba(237,233,225,0.03); }
+    tr.applied td { opacity: 0.4; }
+    .q { max-width: 220px; word-break: break-word; }
+    .badge { display: inline-block; font-size: 0.65rem; letter-spacing: 0.05em;
+             padding: 2px 7px; border: 1px solid currentColor; }
+    .badge.wrong  { color: #b97070; }
+    .badge.scope  { color: #92B4C8; }
+    .badge.law    { color: #c9a56b; }
+    .badge.other  { color: rgba(237,233,225,0.45); }
+    .act-btn { background: none; border: 1px solid rgba(237,233,225,0.3); color: #EDE9E1;
+               padding: 3px 9px; font-size: 0.7rem; cursor: pointer; font-family: inherit; }
+    .act-btn:hover { background: rgba(237,233,225,0.08); }
+    .act-btn.danger { border-color: rgba(185,112,112,0.45); color: rgba(185,112,112,0.85); }
+    .act-btn.danger:hover { background: rgba(185,112,112,0.1); }
+    .none { color: rgba(237,233,225,0.3); font-style: italic; }
+    .flash { background: rgba(109,174,138,0.15); border: 1px solid rgba(109,174,138,0.3);
+             padding: 0.6rem 1rem; margin-bottom: 1.5rem; font-size: 0.82rem;
+             color: rgba(109,174,138,0.9); }
+  </style>
+</head>
+<body>
+<div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:0.4rem">
+  <h1>CGLA-Legal &middot; Feedback</h1>
+  <a href="/admin/feedback/export.json" download="cgla_legal_feedback.json"
+     style="font-family:inherit;font-size:0.75rem;color:rgba(237,233,225,0.5);
+            border:1px solid rgba(237,233,225,0.2);padding:4px 12px;text-decoration:none">
+    Export for graph expansion &darr;
+  </a>
+</div>
+<p class="sub">{{ pending }} pending &middot; {{ total }} total &mdash; changes to the graph are live immediately</p>
+{% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
+<table>
+  <thead>
+    <tr>
+      <th>#</th><th>Date</th><th>Question</th><th>Reported outcome</th>
+      <th>Expected</th><th>Type</th><th>Status</th><th>Actions</th>
+    </tr>
+  </thead>
+  <tbody>
+    {% for f in items %}
+    <tr class="{{ 'applied' if f.applied else 'pending' }}">
+      <td style="opacity:0.5;font-size:0.72rem">{{ f.id }}</td>
+      <td style="white-space:nowrap;font-size:0.72rem;opacity:0.7">{{ f.created_at[:16] }}</td>
+      <td class="q" style="font-size:0.8rem">{{ f.question[:100] }}{% if f.question|length > 100 %}&hellip;{% endif %}</td>
+      <td style="font-size:0.75rem;opacity:0.8">{{ f.outcome.replace('_',' ') }}</td>
+      <td class="q" style="font-size:0.78rem">
+        {% if f.expected_outcome %}<strong>{{ f.expected_outcome }}</strong>{% endif %}
+        {% if f.expected %}<br><span style="opacity:0.6">{{ f.expected[:80] }}</span>{% endif %}
+        {% if not f.expected_outcome and not f.expected %}<span class="none">&mdash;</span>{% endif %}
+      </td>
+      <td>
+        {% set cls = 'wrong' if f.feedback_type == 'wrong_outcome'
+                     else 'scope' if f.feedback_type == 'should_be_answerable'
+                     else 'law' if f.feedback_type == 'law_changed' else 'other' %}
+        <span class="badge {{ cls }}">{{ f.type_label }}</span>
+      </td>
+      <td style="font-size:0.75rem">{{ 'Applied' if f.applied else 'Pending' }}</td>
+      <td style="white-space:nowrap">
+        {% if not f.applied %}
+        <form method="POST" action="/admin/feedback/apply/{{ f.id }}" style="display:inline">
+          <button class="act-btn" type="submit">Apply</button>
+        </form>
+        {% else %}
+        <form method="POST" action="/admin/feedback/reverse/{{ f.id }}" style="display:inline">
+          <button class="act-btn danger" type="submit">Reverse</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+</body>
+</html>

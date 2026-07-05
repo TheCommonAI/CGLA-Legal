@@ -19,7 +19,6 @@ from datetime import date
 from typing import Any, Dict, List, Optional
 
 from causal_graph import LegalCausalGraph
-from legal_agent import LegalAgent
 
 try:
     import requests
@@ -1667,8 +1666,6 @@ def interactive_query_loop(cg: LegalCausalGraph, model: str = DEFAULT_MODEL) -> 
     print("\nLegal CGLA Query Interface — South Australia (and Federal)")
     print("Describe your legal situation in plain language.")
     print("Type 'quit' to exit.\n")
-
-    agent = LegalAgent(cg, epsilon=0.0)  # no exploration in query mode
 
     while True:
         try:

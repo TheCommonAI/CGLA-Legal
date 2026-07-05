@@ -3,6 +3,18 @@ __pycache__/
 *.pyo
 .DS_Store
 legal_graph.db
+legal_graph.db-wal
+legal_graph.db-shm
 .env
 results/
 .git/
+
+# Not needed in the production image
+research/
+test_haiku_raw.py
+test_sonnet_realworld.py
+real_world_test.py
+run_benchmark.py
+benchmark.json
+CLAUDE.md
+README.md
