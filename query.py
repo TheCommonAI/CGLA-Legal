@@ -224,6 +224,33 @@ JSON (jurisdiction, facts, as_of, numeric_context):"""
 DEFAULT_MODEL = "qwen2.5-coder:7b"
 
 
+# Markers for Australian states/territories other than SA. Used to fail safe when a
+# question would be decided under SA *state* law but the user is clearly elsewhere.
+# Only substrings that don't collide with common words (no bare "wa"/"sa"/"act").
+_OTHER_STATE_MARKERS = (
+    "victoria", "melbourne", "new south wales", "nsw", "sydney", "newcastle",
+    "wollongong", "queensland", "qld", "brisbane", "gold coast", "cairns",
+    "townsville", "western australia", "perth", "tasmania", "hobart",
+    "launceston", "northern territory", "darwin", "canberra",
+    "australian capital territory",
+)
+
+SA_ONLY_MESSAGE = (
+    "This tool only covers South Australian state law plus federal (Australia-wide) "
+    "law. Your question looks like it's about another state or territory, so the "
+    "state-specific rules here may not apply to you. For tenancy, wills, criminal, "
+    "workers compensation, equal opportunity or intervention-order matters outside "
+    "SA, please contact the community legal centre or tenancy/consumer service in "
+    "your own state."
+)
+
+
+def _mentions_other_state(text: str) -> bool:
+    """True if the text explicitly names an Australian state/territory other than SA."""
+    tl = text.lower()
+    return any(m in tl for m in _OTHER_STATE_MARKERS)
+
+
 def _keyword_facts(text: str) -> Optional[Dict]:
     """Fast keyword pre-pass: map plain English to known graph fact strings.
 
@@ -578,10 +605,17 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                                 "bought", "purchased", "shop", "store", "retailer"))
     _consumer_fault = any(w in tl for w in ("refund", "warranty", "consumer guarantee",
                                               "misleading", "false advertising", "acceptable quality"))
-    # Only fire on "not working / stopped working / broken" if there is ALSO a product word
-    _consumer_product_fault = _consumer_product and any(w in tl for w in (
+    # Personal injury / motor-accident context — NOT a consumer-goods matter and a
+    # domain we don't cover. Guard against "car ... at fault" matching consumer goods.
+    _accident_injury_context = any(w in tl for w in (
+        "accident", "crash", "collision", "at fault", "other driver", "rear-ended",
+        "personal injury", "compensation for my injuries", "ctp", "third party insurance",
+    ))
+    # Only fire on "not working / stopped working / broken" if there is ALSO a product word.
+    # Note: "faulty"/"defect" only (NOT bare "fault", which matches "at fault" in accidents).
+    _consumer_product_fault = _consumer_product and not _accident_injury_context and any(w in tl for w in (
         "broke", "broken", "not working", "stopped working", "doesn't work", "wont work",
-        "failed", "faulty", "defect", "fault",
+        "failed", "faulty", "defect", "defective",
     ))
     # Also trigger on exclusion-of-rights clauses even without product mention
     _consumer_exclusion = any(w in tl for w in ("no refund", "no refund policy", "no refund rights",
@@ -1288,10 +1322,25 @@ def query_legal_graph_no_explain(
     Returns the graph result immediately. Caller streams explanation separately.
     """
     query_date = as_of or date.today().isoformat()
+    _other_state = _mentions_other_state(user_input)
+
+    def _sa_only_result() -> Dict[str, Any]:
+        return {
+            "outcome": "outside_scope",
+            "causal_path": [],
+            "confidence": 0.0,
+            "sources": [],
+            "raw_facts": [],
+            "explanation": SA_ONLY_MESSAGE,
+        }
 
     print("\n[query] Keyword pre-pass...")
     kw = _keyword_facts(user_input)
     if kw and kw.get("facts"):
+        # Jurisdiction guard: don't apply SA state law to a user clearly in another state.
+        if _other_state and kw["jurisdiction"] == "SA":
+            print("[query] Other-state mention + SA matter → failing safe (outside_scope)")
+            return _sa_only_result()
         kw_result = cg.traverse_causal_chain(
             facts=kw["facts"],
             jurisdiction=kw["jurisdiction"],
@@ -1347,6 +1396,11 @@ def query_legal_graph_no_explain(
 
     facts      = structured["facts"]
     jurisdiction = structured["jurisdiction"]
+
+    # Jurisdiction guard (classifier path): same fail-safe as the keyword path.
+    if _other_state and jurisdiction == "SA":
+        print("[query] Other-state mention + SA matter (classifier) → outside_scope")
+        return _sa_only_result()
 
     print(f"[query] Facts identified: {facts}")
     nc = structured.get("numeric_context") or {}
@@ -1421,11 +1475,25 @@ def query_legal_graph(
         Dict with outcome, causal_path, confidence, sources, and raw_facts.
     """
     query_date = as_of or date.today().isoformat()
+    _other_state = _mentions_other_state(user_input)
+
+    def _sa_only_result() -> Dict[str, Any]:
+        return {
+            "outcome": "outside_scope",
+            "causal_path": [],
+            "confidence": 0.0,
+            "sources": [],
+            "raw_facts": [],
+            "explanation": SA_ONLY_MESSAGE,
+        }
 
     # Pass 1: fast keyword pre-pass — no LLM, instant, handles arithmetic
     print("\n[query] Keyword pre-pass...")
     kw = _keyword_facts(user_input)
     if kw and kw.get("facts"):
+        if _other_state and kw["jurisdiction"] == "SA":
+            print("[query] Other-state mention + SA matter → failing safe (outside_scope)")
+            return _sa_only_result()
         kw_result = cg.traverse_causal_chain(
             facts=kw["facts"],
             jurisdiction=kw["jurisdiction"],
@@ -1469,6 +1537,10 @@ def query_legal_graph(
     raw_extracted = structured["facts"]
     jurisdiction   = structured.get("jurisdiction", "SA")
     query_date     = as_of or structured.get("as_of") or query_date
+
+    if _other_state and jurisdiction == "SA":
+        print("[query] Other-state mention + SA matter (LLM path) → outside_scope")
+        return _sa_only_result()
 
     # Filter to facts that actually exist as nodes in the graph (exact match)
     graph_nodes = set(cg.graph.nodes())

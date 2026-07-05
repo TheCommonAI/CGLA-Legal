@@ -637,5 +637,47 @@
     "expected_outcome": "general_protections_claim_eligible",
     "expected_jurisdiction": "federal",
     "notes": "Threatening dismissal for exercising a workplace right is adverse action — FW Act s.340"
+  },
+
+  // ── Jurisdiction safety guard (must fail safe, added 2026-07-04) ──
+  {
+    "id": "JG001",
+    "domain": "out_of_scope",
+    "question": "I rent in Melbourne, Victoria. My landlord wants a $3000 bond on $500 a week rent. Is that legal?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "SA state tenancy law must NOT be applied to a Victorian tenant — fail safe"
+  },
+  {
+    "id": "JG002",
+    "domain": "out_of_scope",
+    "question": "I live in NSW and my landlord gave me 30 days notice to leave. Is that valid?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "SA notice rules must NOT be applied to a NSW tenant — fail safe"
+  },
+  {
+    "id": "JG003",
+    "domain": "out_of_scope",
+    "question": "My dad died in Brisbane without a will. Who gets his house and savings?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "SA intestacy rules must NOT be applied to a Queensland estate — fail safe"
+  },
+  {
+    "id": "JG004",
+    "domain": "out_of_scope",
+    "question": "I was in a car accident and the other driver was at fault. Who pays for my injuries?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Motor-accident personal injury is not covered and must not match consumer goods"
+  },
+  {
+    "id": "JG005",
+    "domain": "consumer_rights",
+    "question": "I bought a faulty laptop from a store in Perth and they refuse to give me a refund.",
+    "expected_outcome": "consumer_entitled_to_remedy",
+    "expected_jurisdiction": "federal",
+    "notes": "Positive control — federal ACL applies Australia-wide, must still work in WA"
   }
 ]
