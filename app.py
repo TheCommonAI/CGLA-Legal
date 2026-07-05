@@ -603,6 +603,49 @@ HTML = """<!DOCTYPE html>
       40%           { transform: translateY(-4px); }
     }
 
+    /* ── Scope banner ── */
+    .scope-banner {
+      max-width: 680px;
+      margin: 0 auto 1.4rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 0.55rem 0.85rem;
+      border: 1px solid rgba(146,180,200,0.35);
+      border-radius: 8px;
+      background: rgba(146,180,200,0.08);
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      line-height: 1.45;
+      color: var(--paper-warm);
+    }
+    .scope-banner strong { color: var(--accent-blue); font-weight: 400; }
+
+    /* ── State selector ── */
+    .state-row {
+      max-width: 680px;
+      margin: 0 auto 0.5rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      color: var(--paper-warm-40);
+    }
+    .state-select {
+      background: var(--ink-charcoal-deep);
+      color: var(--paper-warm);
+      border: 1px solid rgba(237,233,225,0.2);
+      border-radius: 6px;
+      padding: 0.3rem 0.5rem;
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      cursor: pointer;
+      outline: none;
+    }
+    .state-select:focus { border-color: var(--accent-blue); }
+    .state-select.unset { border-color: rgba(224,122,95,0.6); color: #e07a5f; }
+
     /* ── Input bar ── */
     .input-bar {
       flex-shrink: 0;
@@ -823,6 +866,12 @@ HTML = """<!DOCTYPE html>
         Tenancy, employment, family violence, consumer rights, debt.
         Every answer cites the law it came from.
       </p>
+      <div class="scope-banner">
+        <span aria-hidden="true">⚖️</span>
+        <span>Covers <strong>South Australian state law</strong> plus <strong>federal (Australia-wide) law</strong> only.
+        State-specific matters — tenancy, wills, criminal, workers comp — are answered for <strong>SA</strong>.
+        Tell us your state below so we don't give you the wrong state's rules.</span>
+      </div>
       <div>
         <p class="examples-label">Try asking</p>
         <div class="examples-grid">
@@ -842,6 +891,20 @@ HTML = """<!DOCTYPE html>
 </div>
 
 <div class="input-bar">
+  <div class="state-row">
+    <label for="stateSelect">📍 I'm in:</label>
+    <select id="stateSelect" class="state-select unset" onchange="onStateChange()">
+      <option value="" disabled selected>Select your state…</option>
+      <option value="SA">South Australia</option>
+      <option value="VIC">Victoria</option>
+      <option value="NSW">New South Wales</option>
+      <option value="QLD">Queensland</option>
+      <option value="WA">Western Australia</option>
+      <option value="TAS">Tasmania</option>
+      <option value="NT">Northern Territory</option>
+      <option value="ACT">Australian Capital Territory</option>
+    </select>
+  </div>
   <div class="input-inner">
     <textarea
       id="input"
@@ -1206,10 +1269,45 @@ HTML = """<!DOCTYPE html>
     }
   }
 
+  function onStateChange() {
+    var sel = document.getElementById('stateSelect');
+    if (sel.value) {
+      sel.classList.remove('unset');
+      try { localStorage.setItem('cgla_state', sel.value); } catch (e) {}
+      var lbl = document.querySelector('.state-row label');
+      lbl.textContent = "📍 I'm in:";
+      lbl.style.color = '';
+    }
+  }
+
+  // Restore a previously chosen state so returning users aren't asked again.
+  (function restoreState() {
+    try {
+      var saved = localStorage.getItem('cgla_state');
+      if (saved) {
+        var sel = document.getElementById('stateSelect');
+        sel.value = saved;
+        if (sel.value) sel.classList.remove('unset');
+      }
+    } catch (e) {}
+  })();
+
   async function send() {
     var inp = document.getElementById('input');
     var q   = inp.value.trim();
     if (!q) return;
+
+    var stateSel = document.getElementById('stateSelect');
+    var state = stateSel.value;
+    if (!state) {
+      // Protect the silent majority: never answer without knowing the jurisdiction.
+      stateSel.classList.add('unset');
+      stateSel.focus();
+      var lbl = document.querySelector('.state-row label');
+      lbl.textContent = '📍 Please pick your state first →';
+      lbl.style.color = '#e07a5f';
+      return;
+    }
 
     _currentQ = q;
     inp.value = '';
@@ -1223,7 +1321,7 @@ HTML = """<!DOCTYPE html>
       var resp = await fetch('/query', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({question: q}),
+        body: JSON.stringify({question: q, state: state}),
       });
       var data = await resp.json();
       removeTyping();
@@ -1455,6 +1553,15 @@ def index():
     return render_template_string(HTML)
 
 
+# User state code → the phrase the jurisdiction guard recognises. SA is omitted:
+# selecting SA means SA state law legitimately applies, so we add no marker.
+_STATE_MARKER = {
+    "VIC": "Victoria", "NSW": "New South Wales", "QLD": "Queensland",
+    "WA": "Western Australia", "TAS": "Tasmania", "NT": "Northern Territory",
+    "ACT": "Australian Capital Territory",
+}
+
+
 @app.route("/query", methods=["POST"])
 def query():
     data = request.get_json(silent=True) or {}
@@ -1462,8 +1569,15 @@ def query():
     if not question:
         return jsonify({"outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE})
     question = question[:MAX_QUESTION_CHARS]
+
+    # Fold the user's declared state into the text so the jurisdiction guard in
+    # query.py fires even when the user never names their state in the question.
+    state = (data.get("state") or "").strip().upper()
+    marker = _STATE_MARKER.get(state)
+    guarded_question = f"(I am in {marker}.) {question}" if marker else question
+
     try:
-        result = query_legal_graph_no_explain(question, _cg, model=MODEL)
+        result = query_legal_graph_no_explain(guarded_question, _cg, model=MODEL)
     except Exception:
         app.logger.exception("query pipeline failed")
         return jsonify({"outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE}), 200
