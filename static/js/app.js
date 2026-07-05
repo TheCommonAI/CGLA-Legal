@@ -1,0 +1,412 @@
+  const POSITIVE_K = ['valid','eligible','entitled','granted','compensation','immediately','periodic','remedy','refund','owed','right_exists'];
+  const NEGATIVE_K = ['invalid','unlawful','ineligible','denied','breach','unfair','out_of_time','barred','void','offence_committed'];
+
+  function outcomeClass(outcome) {
+    const o = (outcome || '').toLowerCase();
+    if (o === 'outside_scope') return 'scope';
+    if (NEGATIVE_K.some(k => o.includes(k))) return 'negative';
+    if (POSITIVE_K.some(k => o.includes(k))) return 'positive';
+    return '';
+  }
+
+  function outcomeLabel(outcome) {
+    if (outcome === 'outside_scope') return 'Outside current scope';
+    return outcome.replace(/_/g, ' ');
+  }
+
+  function escHtml(s) {
+    return String(s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;');
+  }
+
+  function renderMd(s) {
+    return escHtml(s).replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  }
+
+  let msgId = 0;
+  var _msgStore = {};
+  var _currentQ = '';
+
+  function toggleFeedback(id) {
+    var panel = document.getElementById('fpanel-' + id);
+    var tog   = document.getElementById('ftog-' + id);
+    var open  = panel.classList.toggle('open');
+    tog.textContent = open ? 'Hide' : 'Flag this answer';
+  }
+
+  function onFeedbackTypeChange(id) {
+    var type = document.getElementById('ftype-' + id).value;
+    var row  = document.getElementById('fexpected-row-' + id);
+    if (type === 'wrong_outcome') {
+      row.classList.add('visible');
+    } else {
+      row.classList.remove('visible');
+    }
+  }
+
+  function submitFeedback(id) {
+    var store = _msgStore[id];
+    if (!store) return;
+    var type     = document.getElementById('ftype-' + id).value;
+    var text     = document.getElementById('ftext-' + id).value.trim();
+    var expected = document.getElementById('fexpected-' + id) ? document.getElementById('fexpected-' + id).value.trim() : '';
+    var btn      = document.getElementById('fbtn-' + id);
+    var conf     = document.getElementById('fconfirm-' + id);
+    btn.disabled = true;
+    conf.textContent = 'Updating the graph...';
+    conf.className   = 'feedback-confirm';
+
+    var xhr = new XMLHttpRequest();
+    xhr.open('POST', '/feedback', true);
+    xhr.setRequestHeader('Content-Type', 'application/json');
+    xhr.onload = function() {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        conf.textContent = 'Thanks — saved for review.';
+        conf.className   = 'feedback-confirm';
+      } else {
+        conf.textContent = 'Could not submit. Please try again.';
+        btn.disabled = false;
+      }
+    };
+    xhr.onerror = function() {
+      conf.textContent = 'Could not submit. Please try again.';
+      btn.disabled = false;
+    };
+    xhr.send(JSON.stringify({
+      question:         store.question,
+      outcome:          store.outcome,
+      feedback_type:    type,
+      expected:         text,
+      expected_outcome: expected,
+      raw_facts:        store.rawFacts || [],
+      jurisdiction:     store.jurisdiction || 'SA',
+    }));
+  }
+
+  function addUserMsg(text) {
+    document.getElementById('welcome')?.remove();
+    const el = document.createElement('div');
+    el.className = 'msg msg-user';
+    el.innerHTML = `<div class="bubble paper-card">${escHtml(text)}</div>`;
+    document.getElementById('chatInner').appendChild(el);
+    scrollBottom();
+  }
+
+  function addTyping() {
+    const el = document.createElement('div');
+    el.className = 'msg msg-system';
+    el.id = 'typing';
+    el.innerHTML = `<div class="typing"><span></span><span></span><span></span></div>`;
+    document.getElementById('chatInner').appendChild(el);
+    scrollBottom();
+  }
+
+  function removeTyping() {
+    document.getElementById('typing')?.remove();
+  }
+
+  function renderExplanation(data) {
+    var p = data.explanation_parts;
+    if (p && p.verdict) {
+      var html = '<div class="expl-verdict">' + renderMd(p.verdict) + '</div>';
+      if (p.why) {
+        html += '<div class="expl-section"><div class="expl-label">Why</div>'
+             + '<div class="expl-body">' + renderMd(p.why) + '</div></div>';
+      }
+      if (p.means) {
+        html += '<div class="expl-section"><div class="expl-label">What this means for you</div>'
+             + '<div class="expl-body">' + renderMd(p.means) + '</div></div>';
+      }
+      if (p.next_step) {
+        html += '<div class="expl-section expl-next-step"><div class="expl-label">Next step</div>'
+             + '<div class="expl-body">' + renderMd(p.next_step) + '</div></div>';
+      }
+      return html;
+    }
+    return '<div class="response-explanation">' + renderMd(data.explanation || '') + '</div>';
+  }
+
+  function addSystemMsg(data, question) {
+    const id = ++msgId;
+    const cls      = outcomeClass(data.outcome);
+    const label    = outcomeLabel(data.outcome);
+    const expl     = data.explanation || '';
+    const isScope  = data.outcome === 'outside_scope';
+
+    // Store context for feedback and share
+    _msgStore[id] = {
+      question:         question || _currentQ,
+      outcome:          data.outcome,
+      rawFacts:         data.raw_facts || [],
+      jurisdiction:     data.jurisdiction || 'SA',
+      explanationParts: data.explanation_parts || null,
+      sources:          data.sources || [],
+      causalPath:       data.causal_path || [],
+      pathVerified:     data.path_verified || false,
+      asOf:             data.as_of || null,
+    };
+
+    var verifiedHtml = '';
+    if (!isScope) {
+      if (data.path_verified) {
+        verifiedHtml = '<div class="path-verified-badge verified">✓ statute-verified path</div>';
+      } else {
+        var uc = data.unverified_count || 0;
+        verifiedHtml = '<div class="path-verified-badge indicative">⚠ indicative · ' + uc + ' unverified edge' + (uc !== 1 ? 's' : '') + '</div>';
+      }
+    }
+
+    var fid = id;
+    var shareHtml = isScope ? '' : '<div class="share-row">'
+      + '<button class="share-btn" id="sbtn-' + fid + '" onclick="shareResponse(' + fid + ')">↗ Share this answer</button>'
+      + '<span class="share-confirm" id="sconfirm-' + fid + '"></span>'
+      + '</div>';
+    var feedbackHtml = shareHtml + '<div class="feedback-row">'
+      + '<button class="feedback-toggle" id="ftog-' + fid + '" onclick="toggleFeedback(' + fid + ')">Flag this answer</button>'
+      + '<div class="feedback-panel" id="fpanel-' + fid + '">'
+      + '<div class="feedback-form paper-card">'
+      + '<div class="audit-section-title">Report an issue</div>'
+      + '<div class="feedback-form-label">What was wrong?</div>'
+      + '<select id="ftype-' + fid + '" class="feedback-select" onchange="onFeedbackTypeChange(' + fid + ')">'
+      + '<option value="wrong_outcome">Wrong outcome</option>'
+      + '<option value="incomplete">Incomplete answer</option>'
+      + '<option value="should_be_answerable">Should be answerable (was out of scope)</option>'
+      + '<option value="law_changed">Law has changed</option>'
+      + '<option value="other">Other</option>'
+      + '</select>'
+      + '<div class="expected-outcome-row" id="fexpected-row-' + fid + '">'
+      + '<div class="feedback-form-label">What should the outcome have been? (e.g. notice_invalid, eligible)</div>'
+      + '<input type="text" id="fexpected-' + fid + '" class="feedback-select" placeholder="e.g. notice_invalid" style="font-style:italic"/>'
+      + '</div>'
+      + '<div class="feedback-form-label">Additional detail (optional)</div>'
+      + '<textarea id="ftext-' + fid + '" class="feedback-textarea" placeholder="What did you expect?"></textarea>'
+      + '<button class="feedback-submit" id="fbtn-' + fid + '" onclick="submitFeedback(' + fid + ')">Submit feedback</button>'
+      + '<div id="fconfirm-' + fid + '" class="feedback-confirm"></div>'
+      + '</div></div></div>';
+
+    let innerHtml = '';
+
+    if (isScope) {
+      // Hard-stop: paper card, no audit
+      innerHtml = `
+        <div class="scope-card paper-card">
+          <div class="scope-label">Outside current scope</div>
+          <div class="scope-body">${renderMd(expl)}</div>
+        </div>
+        ${feedbackHtml}`;
+    } else {
+      // Build audit trail
+      let auditHtml = '';
+      if (data.causal_path?.length || data.raw_facts?.length) {
+        let pathHtml = '';
+        if (data.causal_path?.length) {
+          pathHtml += `<div class="audit-section-title">Causal reasoning</div>`;
+          data.causal_path.forEach(step => {
+            const src = step.source
+              ? `<div class="step-source">${escHtml(step.source)}</div>`
+              : '';
+            pathHtml += `
+              <div class="path-step">
+                <span>${escHtml(step.cause.replace(/_/g,' '))}</span>
+                <span class="step-arrow">→</span>
+                <span>${escHtml(step.effect.replace(/_/g,' '))}</span>
+              </div>${src}`;
+          });
+        }
+        let factsHtml = '';
+        if (data.raw_facts?.length) {
+          factsHtml = `<div class="fact-row">` +
+            data.raw_facts.map(f => `<span class="fact-chip">${escHtml(f)}</span>`).join('') +
+            `</div>`;
+        }
+        const confHtml = data.confidence
+          ? `<div class="confidence-row">Graph confidence: ${Math.round(data.confidence*100)}% · ${data.jurisdiction||'SA'} · ${data.as_of||'today'}</div>`
+          : '';
+
+        auditHtml = `
+          <button class="audit-toggle" id="tog-${id}" onclick="toggleAudit(${id})">
+            <span class="tog-arrow">›</span><span class="tog-label"> Show reasoning</span>
+          </button>
+          <div class="audit-panel" id="audit-${id}">
+            <div class="audit-paper paper-card">
+              ${pathHtml}${factsHtml}${confHtml}
+            </div>
+          </div>`;
+      }
+
+      innerHtml = `
+        <div class="response-wrap">
+          <span class="response-sender">CGLA-Legal.</span>
+          <div class="response-outcome">
+            <span class="outcome-dot ${cls}"></span>
+            ${escHtml(label)}
+          </div>
+          ${verifiedHtml}
+          <div id="expl-${id}">${renderExplanation(data)}</div>
+          ${auditHtml}
+          ${feedbackHtml}
+        </div>`;
+    }
+
+    const el = document.createElement('div');
+    el.className = 'msg msg-system';
+    el.innerHTML = innerHtml;
+    document.getElementById('chatInner').appendChild(el);
+    scrollBottom();
+    return id;
+  }
+
+  var _streamBuf = {};
+  function appendExplanationChunk(id, text) {
+    if (!_streamBuf[id]) _streamBuf[id] = '';
+    _streamBuf[id] += text;
+    var el = document.getElementById('expl-' + id);
+    if (el) {
+      el.innerHTML = renderMd(_streamBuf[id]);
+      scrollBottom();
+    }
+  }
+
+  function toggleAudit(id) {
+    const tog   = document.getElementById(`tog-${id}`);
+    const panel = document.getElementById(`audit-${id}`);
+    const open  = panel.classList.toggle('open');
+    tog.classList.toggle('open', open);
+    // update label text (keep the arrow span)
+    tog.querySelector('.tog-label').textContent = open ? ' Hide reasoning' : ' Show reasoning';
+  }
+
+  function scrollBottom() {
+    requestAnimationFrame(() => {
+      const wrap = document.getElementById('chatWrap');
+      wrap.scrollTop = wrap.scrollHeight;
+    });
+  }
+
+  function fill(text) {
+    const inp = document.getElementById('input');
+    inp.value = text;
+    autoResize(inp);
+    inp.focus();
+  }
+
+  function autoResize(el) {
+    const prev = el.style.height;
+    el.style.height = 'auto';
+    const next = Math.min(el.scrollHeight, 140) + 'px';
+    if (next !== prev) el.style.height = next;
+  }
+
+  async function shareResponse(id) {
+    var store = _msgStore[id];
+    if (!store) return;
+    var btn  = document.getElementById('sbtn-' + id);
+    var conf = document.getElementById('sconfirm-' + id);
+    if (btn) btn.disabled = true;
+    try {
+      var resp = await fetch('/share', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+          question:          store.question,
+          outcome:           store.outcome,
+          explanation_parts: store.explanationParts,
+          sources:           store.sources,
+          causal_path:       store.causalPath,
+          jurisdiction:      store.jurisdiction,
+          path_verified:     store.pathVerified,
+          as_of:             store.asOf,
+        }),
+      });
+      var result = await resp.json();
+      var url = window.location.origin + '/share/' + result.share_id;
+      try {
+        await navigator.clipboard.writeText(url);
+        if (conf) conf.textContent = 'Link copied!';
+      } catch (_) {
+        if (conf) conf.textContent = url;
+      }
+      setTimeout(() => {
+        if (conf) conf.textContent = '';
+        if (btn) btn.disabled = false;
+      }, 4000);
+    } catch (e) {
+      if (conf) conf.textContent = 'Could not create link.';
+      if (btn) btn.disabled = false;
+    }
+  }
+
+  function handleKey(e) {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      send();
+    }
+  }
+
+  function onStateChange() {
+    var sel = document.getElementById('stateSelect');
+    if (sel.value) {
+      sel.classList.remove('unset');
+      try { localStorage.setItem('cgla_state', sel.value); } catch (e) {}
+      document.getElementById('stateLabel').textContent = 'Your state';
+      sel.closest('.state-row').classList.remove('attention');
+    }
+  }
+
+  // Restore a previously chosen state so returning users aren't asked again.
+  (function restoreState() {
+    try {
+      var saved = localStorage.getItem('cgla_state');
+      if (saved) {
+        var sel = document.getElementById('stateSelect');
+        sel.value = saved;
+        if (sel.value) sel.classList.remove('unset');
+      }
+    } catch (e) {}
+  })();
+
+  async function send() {
+    var inp = document.getElementById('input');
+    var q   = inp.value.trim();
+    if (!q) return;
+
+    var stateSel = document.getElementById('stateSelect');
+    var state = stateSel.value;
+    if (!state) {
+      // Protect the silent majority: never answer without knowing the jurisdiction.
+      stateSel.classList.add('unset');
+      stateSel.focus();
+      document.getElementById('stateLabel').textContent = 'Select your state first';
+      stateSel.closest('.state-row').classList.add('attention');
+      return;
+    }
+
+    _currentQ = q;
+    inp.value = '';
+    autoResize(inp);
+    document.getElementById('sendBtn').disabled = true;
+
+    addUserMsg(q);
+    addTyping();
+
+    try {
+      var resp = await fetch('/query', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({question: q, state: state}),
+      });
+      var data = await resp.json();
+      removeTyping();
+      addSystemMsg(data, q);
+    } catch (err) {
+      removeTyping();
+      addSystemMsg({
+        outcome: 'outside_scope',
+        explanation: 'Server error — please try again in a moment.',
+      }, q);
+    } finally {
+      document.getElementById('sendBtn').disabled = false;
+      inp.focus();
+    }
+  }
