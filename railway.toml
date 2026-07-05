@@ -1,0 +1,13 @@
+# Railway service config — version-controlled so the deploy is reproducible
+# and the domain/start command stop drifting between manual dashboard edits.
+
+[build]
+builder = "dockerfile"
+dockerfilePath = "Dockerfile"
+
+[deploy]
+startCommand = "/start.sh"
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3
+healthcheckPath = "/health"
+healthcheckTimeout = 120
