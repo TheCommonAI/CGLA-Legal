@@ -5,7 +5,7 @@
   <meta name="theme-color" content="#282624">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23282624'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' fill='%23EDE9E1' text-anchor='middle'%3E%C2%A7%3C/text%3E%3C/svg%3E">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Shared answer — CGLA-Legal.</title>
+  <title>Shared answer. CGLA-Legal.</title>
   <link rel="preload" href="/static/fonts/WildPinesPark-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/NotemakersMark-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <style>
@@ -51,12 +51,24 @@
       padding: 0 clamp(1.5rem, 5vw, 3.5rem); height: 4.5rem;
       border-bottom: 1px solid rgba(237,233,225,0.08);
     }
+    .nav-brand {
+      display: flex; align-items: center; gap: 0.7rem;
+    }
+    .nav-mark {
+      display: flex; align-items: center; justify-content: center;
+      width: 30px; height: 30px;
+      background: var(--paper-bright); color: var(--ink-charcoal-deep);
+      font-family: Georgia, serif; font-size: 1.05rem;
+      border-radius: 8px; transform: rotate(-3deg);
+      box-shadow: 2px 3px 8px rgba(0,0,0,0.3);
+    }
     .nav-wordmark {
       font-family: var(--font-display);
       font-size: clamp(1.15rem, 2vw, 1.4rem);
       letter-spacing: -0.025em; color: var(--paper-warm);
       text-decoration: none; font-weight: 400;
     }
+    .nav-beta { font-size: 0.75em; color: var(--paper-warm-40); }
     .nav-back {
       font-family: var(--font-body); font-size: 0.78rem;
       letter-spacing: 0.04em; color: var(--paper-warm-40);
@@ -151,7 +163,10 @@
 <body>
 <div class="grain" aria-hidden="true"></div>
 <header class="site-nav">
-  <span class="nav-wordmark">CGLA-Legal.</span>
+  <a href="/" class="nav-brand">
+    <span class="nav-mark" aria-hidden="true">§</span>
+    <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
+  </a>
   <a href="/" class="nav-back">← Ask your own question</a>
 </header>
 <main class="page-wrap">
