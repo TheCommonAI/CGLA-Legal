@@ -68,7 +68,9 @@ Legal chain: {causal_steps}
 Rules:
 - {verdict_instruction}
 - Never start with the outcome node name. Never say "{outcome_label}" as a phrase.
-- Use their actual dollar amounts, dates, and durations.
+- Use ONLY the facts listed above. Do NOT invent dates, durations, ages, amounts, or events that are not in the user's situation or the legal chain.
+- If the user's situation does not mention a specific number, do not make one up or use placeholder text like [insert date].
+- Explain the law based only on the causal chain shown. Do not add legal content beyond that chain.
 - Tell them what they can physically do today.
 - Explain any legal term (SACAT, statute section) in plain words the first time you use it.
 
@@ -269,6 +271,14 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     # ── Tenancy ──────────────────────────────────────────────
     if any(w in tl for w in ("landlord", "tenant", "rent", "bond", "lease", "evict", "vacate", "notice", "periodic", "tenancy", "sacat")):
         area = "residential_tenancy_sa"
+        # Boarder / lodger: landlord lives in the same house and services provided
+        if any(w in tl for w in ("boarder", "lodger", "boarding", "lodging",
+                                   "live with my landlord", "landlord lives in the same house",
+                                   "landlord lives in", "share with landlord", "live in the same house",
+                                   "self-contained unit", "granny flat", "studio attached")) and \
+           any(w in tl for w in ("same house", "same building", "same premises", "lives in",
+                                   "live in", "live with", "share", "boarding")):
+            facts.append("tenant_is_boarder_or_lodger")
         # Written / verbal notice
         if any(w in tl for w in ("verbal", "oral", "phone", "called", "texted", "text message", "not in writing", "word of mouth")):
             facts.append("notice_not_in_writing")
@@ -306,6 +316,9 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         # Entry
         if any(w in tl for w in ("without notice", "no notice", "without giving notice",
                                    "without giving me", "without any notice", "didn't give notice",
+                                   "didnt give notice", "did not give notice", "didn't get it",
+                                   "didnt get it", "did not get it", "never got", "never received",
+                                   "didn't receive", "didnt receive", "did not receive",
                                    "no warning", "any notice", "not giving me notice",
                                    "showing it to buyers", "showing to buyers", "showing the property",
                                    "while i still live", "while i'm still living", "while i live there",
@@ -486,6 +499,8 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "training", "module", "induction", "e-learning", "online course",
                                "mandatory", "compulsory", "required to complete",
                                "haven't been paid", "hasn't been paid", "not been paid",
+                               "hasn't paid me", "hasnt paid me", "not paying me", "didn't pay me",
+                               "didnt pay me", "doesn't pay me", "has not paid me", "have not paid me",
                                "two weeks without pay", "three weeks without pay", "weeks without pay",
                                "four weeks without pay", "unpaid for weeks",
                                "paid in cash", "paying me cash", "cash in hand",
@@ -503,6 +518,8 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
                                    "below minimum wage", "minimum wage", "award rate", "wage theft",
                                    "haven't been paid", "hasn't been paid", "not been paid",
+                                   "hasn't paid me", "hasnt paid me", "not paying me", "didn't pay me",
+                                   "didnt pay me", "doesn't pay me", "has not paid me", "have not paid me",
                                    "two weeks without pay", "three weeks without pay", "weeks without pay",
                                    "paid in cash", "paying me cash", "cash in hand",
                                    "only paid for", "not paid for all",
@@ -1131,6 +1148,20 @@ def explain_outcome(
     causal_path  = result.get("causal_path", [])
     raw_facts    = result.get("raw_facts", [])
     jurisdiction = result.get("jurisdiction", "SA")
+    all_outcomes = result.get("all_outcomes", [])
+
+    # When the graph returns multiple outcomes, prune the path to only the steps
+    # that lead to the selected outcome. Drop steps that lead to other terminal
+    # outcomes so the explanation cannot drift into unrelated legal content.
+    if all_outcomes and outcome:
+        other_terminals = set(o for o in all_outcomes if o != outcome)
+        causal_path = [
+            step for step in causal_path
+            if step.get("effect") == outcome or step.get("effect") not in other_terminals
+        ]
+        # Also filter facts to those that appear as causes in the pruned path.
+        kept_causes = {step.get("cause", "") for step in causal_path}
+        raw_facts = [f for f in raw_facts if f in kept_causes]
 
     # ── Build readable causal steps with per-edge statute refs ────────────────
     step_lines = []
@@ -1170,10 +1201,14 @@ def explain_outcome(
         ]
     computed_block = "\n".join(computed_lines)
 
-    # ── Cache: keyed on outcome + facts + computed so amounts vary ────────────
+    # ── Cache: keyed on outcome + facts + computed + user_input hash ───────────
+    # Include the question so different out-of-scope questions never share the
+    # same cached fallback explanation (prevents cross-pollinated hallucinations).
+    import hashlib
     facts_key  = "|".join(sorted(raw_facts))
     computed_key = json.dumps(computed, sort_keys=True)
-    cache_key  = f"{outcome}||{facts_key}||{best_statute}||{computed_key}"
+    input_hash = hashlib.sha256(user_input.encode()).hexdigest()[:16]
+    cache_key  = f"{outcome}||{facts_key}||{best_statute}||{computed_key}||{input_hash}"
     if cache_key in _explain_cache:
         return _explain_cache[cache_key]
 
@@ -1202,8 +1237,22 @@ def explain_outcome(
 
     raw   = _call_qwen(prompt, model=model, timeout=45, json_mode=True)
     parts = _parse_explanation(raw, outcome, best_statute, result=result)
+    _sanitize_explanation_parts(parts)
     _explain_cache[cache_key] = parts
     return parts
+
+
+def _sanitize_explanation_parts(parts: dict) -> None:
+    """Remove or neutralise LLM placeholder text like [insert date]."""
+    import re as _re
+    placeholder = _re.compile(r"\[\s*insert\s+[^\]]*\]", _re.IGNORECASE)
+    for key in ("verdict", "why", "means", "next_step"):
+        if parts.get(key):
+            text = str(parts[key])
+            # Drop placeholders entirely; clean up any double spaces left behind.
+            cleaned = placeholder.sub("", text)
+            cleaned = _re.sub(r"  +", " ", cleaned).strip()
+            parts[key] = cleaned
 
 
 def _parse_explanation(raw: Optional[str], outcome: str, statute: str, result: Optional[Dict] = None) -> dict:
@@ -1310,6 +1359,52 @@ def stream_explain_outcome(
     return explain_outcome(user_input, result, model=model)
 
 
+def _select_best_outcome(
+    outcomes: List[str],
+    user_input: str,
+    raw_facts: List[str],
+) -> str:
+    """Pick the outcome that best matches the user's actual question.
+
+    When the graph returns multiple outcomes from overlapping facts, prefer the
+    one that aligns with what the user asked about. E.g. a question about unpaid
+    wages should return underpayment, not unfair-dismissal eligibility.
+    """
+    if not outcomes:
+        return ""
+    if len(outcomes) == 1:
+        return outcomes[0]
+
+    tl = user_input.lower()
+    fact_set = set(raw_facts)
+
+    # Score each outcome against the user's wording.
+    def score(o: str) -> int:
+        s = 0
+        # Strong signal: key verbs/topics in the user question.
+        if "underpayment" in o or "wage" in o or "back_pay" in o:
+            if any(w in tl for w in ("paid", "pay", "wage", "salary", "money owed", "owe")):
+                s += 10
+        if "dismissal" in o or "redundan" in o:
+            if any(w in tl for w in ("fired", "dismissed", "sacked", "redundant", "let go", "lost my job")):
+                s += 10
+        if "discrimination" in o or "harassment" in o:
+            if any(w in tl for w in ("pregnant", "pregnancy", "discriminat", "harass", "protected attribute")):
+                s += 10
+        if "notice" in o:
+            if any(w in tl for w in ("notice", "vacate", "leave", "evict")):
+                s += 10
+        if "entry" in o:
+            if any(w in tl for w in ("enter", "entry", "inspection", "came into", "walked in")):
+                s += 10
+        # Small bonus for outcomes whose causes are present.
+        if o.replace("_", " ") in fact_set:
+            s += 2
+        return s
+
+    return max(outcomes, key=score)
+
+
 def query_legal_graph_no_explain(
     user_input: str,
     cg: LegalCausalGraph,
@@ -1349,7 +1444,7 @@ def query_legal_graph_no_explain(
         if kw_result["outcomes"]:
             print(f"[query] Keyword hit: {kw['facts']} → {kw_result['outcomes']}")
             sources = list({step["statute"] for step in kw_result["causal_path"] if step.get("statute")})
-            outcome = kw_result["outcomes"][0]
+            outcome = _select_best_outcome(kw_result["outcomes"], user_input, kw["facts"])
             return {
                 "outcome": outcome,
                 "all_outcomes": kw_result["outcomes"],
@@ -1425,8 +1520,9 @@ def query_legal_graph_no_explain(
             "explanation": OUT_OF_SCOPE_MESSAGE,
         }
 
+    outcome = _select_best_outcome(result["outcomes"], user_input, facts)
     return {
-        "outcome": result["outcomes"][0],
+        "outcome": outcome,
         "all_outcomes": result["outcomes"],
         "causal_path": result["causal_path"],
         "confidence": result["confidence"],

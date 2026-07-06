@@ -148,7 +148,8 @@
     };
 
     var verifiedHtml = '';
-    if (!isScope) {
+    var hasPath = (data.causal_path || []).length > 0;
+    if (!isScope && hasPath) {
       if (data.path_verified) {
         verifiedHtml = '<div class="path-verified-badge verified">✓ statute-verified path</div>';
       } else {

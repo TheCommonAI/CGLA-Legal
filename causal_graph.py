@@ -334,6 +334,7 @@ class LegalCausalGraph:
         "_cannot_deal_with_estate",  # executor_cannot_deal_with_estate
         "_within_6_months",          # tenant_right_to_terminate_within_6_months
         "_demand_unlawful",          # key_money_demand_unlawful
+        "_not_apply",                # rta_does_not_apply (boarder/lodger)
     )
 
     def _is_terminal_outcome(self, node: str) -> bool:

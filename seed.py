@@ -22,6 +22,19 @@ def seed_legal_priors() -> List[Dict]:
         # RESIDENTIAL TENANCIES ACT 1995 (SA)
         # ══════════════════════════════════════════════════════════════════════
 
+        # Boarder / lodger: not a residential tenancy under the RTA if the landlord
+        # also lives in the same premises and services are provided (shared living).
+        {
+            "cause": "tenant_is_boarder_or_lodger",
+            "effect": "rta_does_not_apply",
+            "condition": "standard_rental_tenancy",
+            "confidence": 0.9,
+            "provenance": "prior_knowledge",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) s.3 — definition of residential tenancy agreement excludes boarders/lodgers",
+        },
         {
             "cause": "notice_not_in_writing",
             "effect": "notice_invalid",
