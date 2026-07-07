@@ -13,6 +13,7 @@ results/
 research/
 test_haiku_raw.py
 test_sonnet_realworld.py
+test_rate_limits.py
 real_world_test.py
 run_benchmark.py
 benchmark.json

@@ -27,7 +27,6 @@ Question (+ user's state)
 - **`query.py`** — pipeline: jurisdiction guard, keyword pre-pass, LLM fallback, explanation.
 - **`classifier.py`** — constrained LLM classifier (selects only from graph node vocabulary).
 - **`app.py`** — Flask routes; UI lives in `templates/`, fonts in `static/`.
-- **`research/`** — original RL research stack; not used in production.
 
 ## Coverage
 
@@ -58,13 +57,31 @@ keyword-resolved questions; only the prose explanation degrades.
 Railway builds the `Dockerfile` (slim, no Ollama) and runs `start.sh` (gunicorn,
 `WEB_CONCURRENCY` workers × `GUNICORN_THREADS` threads, preloaded graph). Required env:
 `OPENROUTER_API_KEY`, `ADMIN_PASSWORD`. Optional: `DATA_DIR` (persistent volume for
-feedback + share links), `OPENROUTER_MODEL`.
+feedback + share links), `OPENROUTER_MODEL`, `TRUSTED_PROXY`.
+
+## Bot protection
+
+Simple per-IP token-bucket rate limits are built into `app.py` (no extra dependencies):
+
+| Route | Limit |
+|-------|-------|
+| `POST /query` | 10 / min |
+| `POST /feedback` | 10 / min |
+| `POST /share` | 20 / min |
+| `/admin/*` | 30 / min |
+| everything else | 120 / min |
+
+Set `TRUSTED_PROXY=true` on Railway/reverse-proxy deploys so the real client IP
+is used. `/robots.txt` disallows `/query`, `/feedback`, `/share`, and `/admin`.
+Admin and share pages also carry `X-Robots-Tag: noindex`.
+
+Limits auto-disable in Flask `TESTING` mode so the benchmark suites keep passing.
 
 ## Benchmarks
 
 | Suite | Score |
 |-------|-------|
-| Graph benchmark (81 Qs, 14 domains, incl. safety guards) | **81/81** |
+| Graph benchmark (82 Qs, 14 domains, incl. safety guards) | **82/82** |
 | Real-world colloquial suite (75 Qs) | **75/75** |
 | Claude Sonnet 4.5 raw, no graph (same core 68) | 57/68 |
 | Claude Haiku 4.5 raw, no graph (same core 68) | 45/68 |

@@ -11,8 +11,11 @@ import json
 import os
 import secrets
 import sqlite3
+import time
 from datetime import datetime
-from flask import Flask, Response, abort, render_template, request, jsonify, stream_with_context
+from typing import Optional
+from flask import Flask, Response, abort, current_app, jsonify, render_template, request, stream_with_context
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from causal_graph import LegalCausalGraph
 from seed import seed_legal_priors
@@ -63,6 +66,91 @@ MAX_QUESTION_CHARS = 2000
 # Static assets (fonts) are immutable in practice — let browsers cache hard.
 app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 60 * 60 * 24 * 30  # 30 days
 
+# ── Reverse-proxy handling ────────────────────────────────────────────────────
+# Railway (and most PaaS hosts) put the app behind a reverse proxy. Enable
+# ProxyFix only when we know that's the case so X-Forwarded-For is trusted and
+# rate-limit buckets are keyed by the real client IP, not the proxy's.
+_TRUSTED_PROXY = os.environ.get("TRUSTED_PROXY", "").lower() in ("1", "true", "yes")
+if _TRUSTED_PROXY:
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+
+# ── Simple in-memory rate limiting ───────────────────────────────────────────
+# Token-bucket per IP per route key. Limits are per gunicorn worker; that is
+# enough to stop casual bots and script floods without adding Redis. Upgrade to
+# Flask-Limiter + Redis if we ever scale beyond a single instance.
+_RATE_LIMITS = {
+    "query":    (10, 60),
+    "feedback": (10, 60),
+    "share":    (20, 60),
+    "admin":    (30, 60),
+    "default":  (120, 60),
+}
+_RATE_BUCKETS: dict = {}  # key -> (last_update, tokens)
+
+
+def _client_ip() -> str:
+    """Return the best-guess client IP; ProxyFix must be enabled on Railway."""
+    return request.access_route[0] if request.access_route else (request.remote_addr or "unknown")
+
+
+def _prune_rate_buckets(now: float) -> None:
+    """Drop bucket entries older than one hour to avoid unbounded memory growth."""
+    cutoff = now - 3600
+    stale = [k for k, (last, _) in _RATE_BUCKETS.items() if last < cutoff]
+    for k in stale:
+        del _RATE_BUCKETS[k]
+
+
+def _check_rate_limit(key: str, max_tokens: int, window: float) -> Optional[Response]:
+    """Return a 429 Response if the bucket is empty, otherwise consume one token."""
+    if current_app.config.get("TESTING"):
+        return None
+    now = time.time()
+    bucket_key = f"{_client_ip()}:{key}"
+    last, tokens = _RATE_BUCKETS.get(bucket_key, (now, float(max_tokens)))
+    tokens = min(float(max_tokens), tokens + (now - last) * (max_tokens / window))
+    if tokens < 1.0:
+        retry_after = int((1.0 - tokens) * window / max_tokens) + 1
+        return Response(
+            json.dumps({"error": "Rate limit exceeded. Please slow down."}),
+            status=429,
+            mimetype="application/json",
+            headers={"Retry-After": str(retry_after)},
+        )
+    _RATE_BUCKETS[bucket_key] = (now, tokens - 1.0)
+    if len(_RATE_BUCKETS) > 10000:
+        _prune_rate_buckets(now)
+    return None
+
+
+def rate_limit(max_tokens: int, window: float):
+    """Decorator applying a token-bucket limit to a route."""
+    def decorator(view):
+        @functools.wraps(view)
+        def wrapped(*args, **kwargs):
+            blocked = _check_rate_limit(view.__name__, max_tokens, window)
+            if blocked is not None:
+                return blocked
+            return view(*args, **kwargs)
+        return wrapped
+    return decorator
+
+
+@app.before_request
+def _global_rate_limit() -> Optional[Response]:
+    """Default per-IP cap across the whole site, excluding static assets."""
+    if request.endpoint == "static" or request.path.startswith("/static/"):
+        return None
+    return _check_rate_limit("default", *_RATE_LIMITS["default"])
+
+
+@app.after_request
+def _robots_headers(response):
+    """Tell search engines not to index admin, share, or feedback URLs."""
+    if request.path.startswith(("/admin", "/share", "/feedback")):
+        response.headers.setdefault("X-Robots-Tag", "noindex")
+    return response
+
 
 def require_admin(view):
     """Gate a view behind HTTP Basic Auth (username ignored, password = ADMIN_PASSWORD)."""
@@ -70,6 +158,11 @@ def require_admin(view):
     def wrapped(*args, **kwargs):
         if not ADMIN_PASSWORD:
             abort(404)  # admin disabled — don't reveal the route exists
+        # Admin is enabled, so apply a stricter rate limit before checking auth
+        # to slow down credential-stuffing / brute-force attempts on /admin.
+        blocked = _check_rate_limit("admin", *_RATE_LIMITS["admin"])
+        if blocked is not None:
+            return blocked
         auth = request.authorization
         if not auth or not hmac.compare_digest(auth.password or "", ADMIN_PASSWORD):
             return Response(
@@ -85,6 +178,19 @@ def index():
     return render_template("index.html")
 
 
+@app.route("/robots.txt")
+def robots_txt():
+    return Response(
+        "User-agent: *\n"
+        "Disallow: /query\n"
+        "Disallow: /feedback\n"
+        "Disallow: /share\n"
+        "Disallow: /admin\n"
+        "Allow: /\n",
+        mimetype="text/plain",
+    )
+
+
 # User state code → the phrase the jurisdiction guard recognises. SA is omitted:
 # selecting SA means SA state law legitimately applies, so we add no marker.
 _STATE_MARKER = {
@@ -95,6 +201,7 @@ _STATE_MARKER = {
 
 
 @app.route("/query", methods=["POST"])
+@rate_limit(10, 60)
 def query():
     data = request.get_json(silent=True) or {}
     question = (data.get("question") or "").strip()
@@ -140,6 +247,7 @@ def health():
 
 
 @app.route("/feedback", methods=["POST"])
+@rate_limit(10, 60)
 def feedback():
     data = request.get_json(silent=True) or {}
     question         = (data.get("question") or "").strip()
@@ -167,6 +275,7 @@ def feedback():
 
 
 @app.route("/share", methods=["POST"])
+@rate_limit(20, 60)
 def create_share():
     data = request.get_json(silent=True) or {}
     share_id = secrets.token_hex(5)

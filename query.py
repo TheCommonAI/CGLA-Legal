@@ -72,6 +72,8 @@ Rules:
 - If the user's situation does not mention a specific number, do not make one up or use placeholder text like [insert date].
 - Explain the law based only on the causal chain shown. Do not add legal content beyond that chain.
 - Tell them what they can physically do today.
+- If the outcome is landlord_entry_unlawful because the landlord did not give proper notice for entry or inspection, explicitly say the tenant can refuse entry until the correct notice is given.
+- If the legal chain includes both Residential Tenancies Act 1995 (SA) s.71 and s.72 (or both an entry-without-notice fact and a landlord_entry_insufficient_notice fact), explain BOTH problems: (1) the notice may not be proper written notice, and (2) for a routine inspection the landlord must give at least 7 to 14 days notice. One day or a text message is not enough. The tenant can refuse entry.
 - Explain any legal term (SACAT, statute section) in plain words the first time you use it.
 
 Return ONLY this JSON, nothing else:
@@ -313,16 +315,57 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         notice_days_m = _re.search(r'(\d+)\s*day', tl)
         if notice_days_m:
             _nc["days_notice_given"] = int(notice_days_m.group(1))
-        # Entry
-        if any(w in tl for w in ("without notice", "no notice", "without giving notice",
-                                   "without giving me", "without any notice", "didn't give notice",
-                                   "didnt give notice", "did not give notice", "didn't get it",
-                                   "didnt get it", "did not get it", "never got", "never received",
-                                   "didn't receive", "didnt receive", "did not receive",
-                                   "no warning", "any notice", "not giving me notice",
-                                   "showing it to buyers", "showing to buyers", "showing the property",
-                                   "while i still live", "while i'm still living", "while i live there",
-                                   "bringing people through", "bringing buyers")):
+        # Entry / inspection notice — format AND timing
+        _entry_context = any(w in tl for w in (
+            "entered", "entry", "come in", "came in", "coming in", "walked in",
+            "walk in", "let themselves in", "let himself in", "let herself in",
+            "inspection", "inspect", "inspecting", "showing it to buyers",
+            "showing to buyers", "showing the property", "showing buyers around",
+            "showing the house", "showing the unit", "while i still live",
+            "while i'm still living", "while i live there", "bringing people through",
+            "bringing buyers", "bringing someone", "buyers coming",
+        ))
+        _non_written_notice = any(w in tl for w in (
+            "without notice", "no notice", "without giving notice", "without giving me",
+            "without any notice", "didn't give notice", "didnt give notice",
+            "did not give notice", "didn't get it", "didnt get it", "did not get it",
+            "never got", "never received", "didn't receive", "didnt receive",
+            "did not receive", "no warning", "any notice", "not giving me notice",
+            "text", "texted", "text message", "sms", "phone call", "called me",
+            "verbal", "oral", "told me", "emailed", "email", "facebook", "messenger",
+        ))
+        if _entry_context and _non_written_notice:
+            facts.append("entry_without_24_hours_notice")
+
+        # Routine inspection with less than 7 days notice (s.72)
+        _inspection_context = any(w in tl for w in (
+            "inspection", "inspect", "inspecting", "routine inspection",
+            "property inspection", "rent inspection",
+        ))
+        _short_inspection_notice = (
+            any(w in tl for w in (
+                "tomorrow", "today", "tonight", "this morning", "this afternoon",
+                "same day", "next day", "in 1 day", "in 2 days", "in two days",
+                "in 3 days", "in three days", "short notice", "less than 7 days",
+                "less than seven days", "only 1 day", "only 2 days", "only 3 days",
+                "only one day", "only two days", "only three days",
+            )) or
+            _re.search(r'\b(1|2|3|4|5|6)\s*day', tl)
+        )
+        if _inspection_context and _short_inspection_notice:
+            facts.append("landlord_entry_insufficient_notice")
+
+        # Showing the property to buyers while tenant still lives there implies
+        # entry without proper notice/consent.
+        _buyers_entry = any(w in tl for w in (
+            "showing it to buyers", "showing to buyers", "showing the property",
+            "showing buyers around", "showing the house", "showing the unit",
+            "bringing buyers", "bringing people through", "buyers coming",
+        )) and any(w in tl for w in (
+            "while i still live", "while i'm still living", "while i live there",
+            "without notice", "no notice",
+        ))
+        if _buyers_entry:
             facts.append("entry_without_24_hours_notice")
         # Inspections > 4/year
         if _re.search(r'[5-9]\s*(times|inspection|x)', tl) or \
@@ -1162,15 +1205,33 @@ def explain_outcome(
         # Also filter facts to those that appear as causes in the pruned path.
         kept_causes = {step.get("cause", "") for step in causal_path}
         raw_facts = [f for f in raw_facts if f in kept_causes]
+        # Restore related facts that also lead to the same outcome but were skipped
+        # by BFS because another valid path was found first. This keeps both the
+        # format problem and the timing problem in the explanation.
+        if outcome == "landlord_entry_unlawful":
+            related_prefixes = ("entry_", "landlord_entry_", "notice_", "tenant_is_")
+            for f in result.get("raw_facts", []):
+                if f not in raw_facts and f.startswith(related_prefixes):
+                    raw_facts.append(f)
 
     # ── Build readable causal steps with per-edge statute refs ────────────────
     step_lines = []
+    seen_causes = set()
     for i, step in enumerate(causal_path):
         cause_r  = step.get("cause",  "").replace("_", " ")
         effect_r = step.get("effect", "").replace("_", " ")
         stat     = step.get("statute") or ""
         stat_str = f"  [{stat}]" if stat else ""
         step_lines.append(f"  {i+1}. {cause_r} → {effect_r}{stat_str}")
+        seen_causes.add(step.get("cause", ""))
+    # For entry cases, also surface the short-notice edge (s.72) if the fact was
+    # extracted but the BFS found a different path first. This makes the
+    # explanation cover both format and timing.
+    if outcome == "landlord_entry_unlawful" and "landlord_entry_insufficient_notice" in raw_facts \
+            and "landlord_entry_insufficient_notice" not in seen_causes:
+        step_lines.append(
+            f"  {len(step_lines)+1}. landlord entry insufficient notice → landlord entry unlawful  [Residential Tenancies Act 1995 (SA) s.72]"
+        )
     causal_steps = "\n".join(step_lines) if step_lines else f"  1. {outcome.replace('_', ' ')}"
 
     # ── Best statute: prefer step-level, fall back to sources list ────────────
@@ -1331,6 +1392,20 @@ def _parse_explanation(raw: Optional[str], outcome: str, statute: str, result: O
     else:
         verdict = f"Under {jur_label} law, this situation {verdict_tail}."
 
+    # For entry cases, be explicit that the tenant can refuse entry.
+    if outcome == "landlord_entry_unlawful":
+        means = (
+            "You can refuse entry until the landlord gives the correct notice. "
+            "If they enter anyway, that is an unlawful entry. "
+            "Keep a record of what happened and contact SACAT or Legal Aid SA."
+        )
+    else:
+        means = (
+            "You have a legal position here. "
+            "Contact Legal Aid SA to find out the specific steps you can take — "
+            "many tenancy and employment matters can be resolved without a lawyer."
+        )
+
     return {
         "verdict": verdict,
         "why": (
@@ -1338,11 +1413,7 @@ def _parse_explanation(raw: Optional[str], outcome: str, statute: str, result: O
             f"triggered this legal chain: {chain}{stat_cite}. "
             f"This means the outcome applies directly to you."
         ),
-        "means": (
-            f"You have a legal position here. "
-            f"Contact Legal Aid SA to find out the specific steps you can take — "
-            f"many tenancy and employment matters can be resolved without a lawyer."
-        ),
+        "means": means,
         "next_step": "Contact Legal Aid SA on 1300 366 424 for free advice about your specific situation.",
     }
 
@@ -1395,11 +1466,16 @@ def _select_best_outcome(
             if any(w in tl for w in ("notice", "vacate", "leave", "evict")):
                 s += 10
         if "entry" in o:
-            if any(w in tl for w in ("enter", "entry", "inspection", "came into", "walked in")):
-                s += 10
+            if any(w in tl for w in ("enter", "entry", "inspection", "came into", "walked in",
+                                       "came in", "walk in", "inspect", "tomorrow", "today",
+                                       "text", "texted", "text message", "this morning")):
+                s += 12
         # Small bonus for outcomes whose causes are present.
         if o.replace("_", " ") in fact_set:
             s += 2
+        # Strong tie-breaker: if the entry edge itself fired, prefer it over notice_invalid.
+        if o == "landlord_entry_unlawful" and "landlord_entry_insufficient_notice" in fact_set:
+            s += 8
         return s
 
     return max(outcomes, key=score)

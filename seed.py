@@ -157,6 +157,18 @@ def seed_legal_priors() -> List[Dict]:
             "source": "Residential Tenancies Act 1995 (SA) s.71",
         },
         {
+            # Routine inspections require 7–14 days written notice (s.72).
+            "cause": "landlord_entry_insufficient_notice",
+            "effect": "landlord_entry_unlawful",
+            "condition": "routine_inspection",
+            "confidence": 0.9,
+            "provenance": "prior_knowledge",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) s.72",
+        },
+        {
             "cause": "more_than_4_inspections_per_year",
             "effect": "landlord_in_breach",
             "condition": "routine_inspection",

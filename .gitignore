@@ -8,3 +8,10 @@ legal_graph.db-wal
 
 # Regenerable SQLite graph (seeded on startup; excluded from Docker)
 legal_graph.db
+
+# Internal files not for public release
+CLAUDE.md
+research/
+results/
+test_haiku_raw.py
+test_sonnet_realworld.py

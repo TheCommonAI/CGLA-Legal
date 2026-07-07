@@ -41,6 +41,14 @@
     "notes": "Entry without 24 hours notice is unlawful except emergencies"
   },
   {
+    "id": "T005b",
+    "domain": "residential_tenancy",
+    "question": "My landlord texted me this morning saying they want to inspect the property tomorrow. Can they do that?",
+    "expected_outcome": "landlord_entry_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Routine inspections need 7-14 days written notice (RTA 1995 s.72); text + one day fails on format and timing"
+  },
+  {
     "id": "T006",
     "domain": "residential_tenancy",
     "question": "My hot water has been broken for three weeks and my landlord won't fix it. What are my rights?",
