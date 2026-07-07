@@ -14,7 +14,7 @@ import sqlite3
 import time
 from datetime import datetime
 from typing import Optional
-from flask import Flask, Response, abort, current_app, jsonify, render_template, request, stream_with_context
+from flask import Flask, Response, abort, current_app, jsonify, redirect, render_template, request, stream_with_context
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from causal_graph import LegalCausalGraph
@@ -474,6 +474,12 @@ def export_feedback():
 @app.route("/about")
 def about():
     return render_template("about.html")
+
+
+@app.route("/status")
+def status_redirect():
+    """Redirect to the public uptime/status page."""
+    return redirect("https://common-cgla-uptime.up.railway.app/status/uptime", code=302)
 
 
 if __name__ == "__main__":

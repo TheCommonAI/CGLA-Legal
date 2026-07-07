@@ -117,21 +117,40 @@
       color: var(--paper-warm-40);
     }
 
-    .nav-about-link {
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 0.6rem;
+      margin-left: auto;
+    }
+    .nav-about-link, .nav-status-link {
       font-family: var(--font-body);
       font-size: 0.78rem;
       letter-spacing: 0.04em;
       color: var(--paper-warm-40);
       text-decoration: none;
-      margin-left: auto;
       padding: 0.25rem 0.5rem;
       border: 1px solid rgba(237,233,225,0.18);
       border-radius: 2px;
       transition: color 0.15s, border-color 0.15s;
+      white-space: nowrap;
     }
-    .nav-about-link:hover {
+    .nav-about-link:hover, .nav-status-link:hover {
       color: var(--paper-warm);
       border-color: rgba(237,233,225,0.4);
+    }
+    .nav-status-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .nav-status-link::before {
+      content: "";
+      width: 6px;
+      height: 6px;
+      border-radius: 50%;
+      background: #7ad37a;
+      box-shadow: 0 0 0 1px rgba(122,211,122,0.35);
     }
 
     /* ── Chat area ── */

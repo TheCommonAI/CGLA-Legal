@@ -35,12 +35,23 @@
     }
     .nav-wordmark { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: -0.025em; color: var(--paper); text-decoration: none; }
     .nav-beta { font-size: 0.75em; color: rgba(237,233,225,0.4); }
-    .back-link {
-      margin-left: auto; font-family: var(--font-body); font-size: 0.8rem; color: rgba(237,233,225,0.4);
+    .nav-links {
+      display: flex; align-items: center; gap: 0.6rem; margin-left: auto;
+    }
+    .back-link, .nav-status-link {
+      font-family: var(--font-body); font-size: 0.8rem; color: rgba(237,233,225,0.4);
       text-decoration: none; border: 1px solid rgba(237,233,225,0.15);
       padding: 0.25rem 0.6rem; border-radius: 2px;
+      white-space: nowrap;
     }
-    .back-link:hover { color: var(--paper); border-color: rgba(237,233,225,0.4); }
+    .back-link:hover, .nav-status-link:hover { color: var(--paper); border-color: rgba(237,233,225,0.4); }
+    .nav-status-link {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+    }
+    .nav-status-link::before {
+      content: ""; width: 6px; height: 6px; border-radius: 50%;
+      background: #7ad37a; box-shadow: 0 0 0 1px rgba(122,211,122,0.35);
+    }
     main { max-width: 680px; margin: 0 auto; padding: 3rem 2rem 5rem; }
     h1 { font-family: var(--font-display); font-size: 2rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
     .tagline { font-family: var(--font-body); color: rgba(237,233,225,0.5); font-size: 0.88rem; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2.5rem; }
@@ -69,7 +80,10 @@
 <body>
 <header>
   <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
-  <a href="/" class="back-link">← Back</a>
+  <div class="nav-links">
+    <a href="https://common-cgla-uptime.up.railway.app/status/uptime" class="nav-status-link" target="_blank" rel="noopener">Status</a>
+    <a href="/" class="back-link">← Back</a>
+  </div>
 </header>
 <main>
   <h1>About CGLA-Legal</h1>
