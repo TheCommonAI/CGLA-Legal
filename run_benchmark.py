@@ -184,9 +184,10 @@ def main():
     parser.add_argument("--fail-only", action="store_true", help="Only print failures in detail")
     parser.add_argument("--model",           help="LLM model override (e.g. anthropic/claude-haiku-4.5 for OpenRouter)", default=MODEL)
     parser.add_argument("--classifier-only", action="store_true", help="Skip keyword pre-pass, force constrained classifier path")
+    parser.add_argument("--file", default="benchmark.json", help="Benchmark JSON file to run (default: benchmark.json)")
     args = parser.parse_args()
 
-    benchmark_path = os.path.join(os.path.dirname(__file__), "benchmark.json")
+    benchmark_path = os.path.join(os.path.dirname(__file__), args.file)
     items = load_benchmark(benchmark_path)
 
     # Apply filters

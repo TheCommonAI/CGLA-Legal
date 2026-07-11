@@ -1,0 +1,336 @@
+[
+  // ══════════════════════════════════════════════════════════════════════════
+  // HELD-OUT BENCHMARK (v2)
+  //
+  // Independent of benchmark.json — written from the statutes directly, not
+  // from CGLA's keyword triggers or existing question wording. Expected
+  // outcomes are the legally correct answer under the relevant SA/federal Act,
+  // not whatever the graph currently returns. Where a question targets a
+  // terminal outcome CGLA's graph does not yet have a keyword trigger for,
+  // it is left in deliberately — a genuine failure on those is an honest
+  // signal of a coverage gap, not a bug in the benchmark.
+  //
+  // Sections:
+  //   V-T/U/E/F/C/D/W/EO/WE/CR/SS/CL/LA  — held-out probes of existing domains,
+  //                                         mostly targeting terminal outcomes
+  //                                         unexercised by benchmark.json
+  //   V-N                                 — genuinely out-of-scope topics
+  //                                         CGLA does not seed (should
+  //                                         resolve outside_scope)
+  //   V-J                                 — jurisdiction-guard probes: other
+  //                                         states named for state-law matters
+  //                                         (should fail safe to outside_scope)
+  //                                         plus two federal-matter controls
+  //                                         (should NOT be blocked by the guard)
+  // ══════════════════════════════════════════════════════════════════════════
+
+  // ── RESIDENTIAL TENANCY (SA) ────────────────────────────────────────────────
+  {
+    "id": "VT01",
+    "domain": "residential_tenancy",
+    "question": "I rent a room in my landlord's own house — she lives there too, cooks my dinner most nights and does my washing. Do the normal tenancy laws even cover me?",
+    "expected_outcome": "rta_does_not_apply",
+    "expected_jurisdiction": "SA",
+    "notes": "Boarder/lodger arrangement (landlord co-resides + provides services) falls outside the Residential Tenancies Act 1995 (SA)"
+  },
+  {
+    "id": "VT02",
+    "domain": "residential_tenancy",
+    "question": "My landlord just handed me a written letter giving me 100 days to move out, no reason given, on a periodic lease. Is 100 days enough?",
+    "expected_outcome": "notice_valid",
+    "expected_jurisdiction": "SA",
+    "notes": "Post-2021 amendment requires a minimum 90 days for no-fault periodic termination; 100 days satisfies it"
+  },
+
+  // ── UNFAIR DISMISSAL (FEDERAL) ───────────────────────────────────────────────
+  {
+    "id": "VU01",
+    "domain": "unfair_dismissal",
+    "question": "I've been at my job for 3 years at a company of about 200 people. They sacked me on the spot last week with no meeting, no warning, and wouldn't tell me why.",
+    "expected_outcome": "dismissal_procedurally_unfair",
+    "expected_jurisdiction": "federal",
+    "notes": "Large employer, well over minimum employment period, no procedure followed — fresh wording of an already-tested outcome, for held-out verification"
+  },
+
+  // ── EMPLOYMENT RIGHTS (FEDERAL) ──────────────────────────────────────────────
+  {
+    "id": "VE01",
+    "domain": "employment_rights",
+    "question": "I resigned from my job two weeks ago and my final payslip came through with no payout for the annual leave I never used. Isn't that owed to me?",
+    "expected_outcome": "unpaid_leave_entitlement_owed",
+    "expected_jurisdiction": "federal",
+    "notes": "NES requires accrued annual leave to be paid out on termination (FW Act s.90(2))"
+  },
+  {
+    "id": "VE02",
+    "domain": "employment_rights",
+    "question": "I only just realised my old employer was underpaying my wages back in 2015 and never fixed it. Can I still do anything about it now?",
+    "expected_outcome": "underpayment_claim_out_of_time",
+    "expected_jurisdiction": "federal",
+    "notes": "FW Act underpayment claims are subject to a 6-year limitation period; 2015 is over 6 years before 2026"
+  },
+
+  // ── FAMILY VIOLENCE (SA) ─────────────────────────────────────────────────────
+  {
+    "id": "VF01",
+    "domain": "family_violence",
+    "question": "My ex has an intervention order against him that says he can't contact me or come near my house, but he turned up outside and kept texting me last night anyway.",
+    "expected_outcome": "criminal_offence_committed",
+    "expected_jurisdiction": "SA",
+    "notes": "Breaching an intervention order is a criminal offence under the Intervention Orders (Prevention of Abuse) Act 2009 (SA) s.31"
+  },
+
+  // ── CONSUMER RIGHTS (FEDERAL) ────────────────────────────────────────────────
+  {
+    "id": "VC01",
+    "domain": "consumer_rights",
+    "question": "The car I bought three weeks ago had its engine completely fail and it's now totally undriveable. The dealer says they'll only offer a repair, but I don't want it back — I want my money back.",
+    "expected_outcome": "consumer_entitled_to_refund",
+    "expected_jurisdiction": "federal",
+    "notes": "A major failure of a consumer guarantee (ACL s.259/260) entitles the consumer to elect a refund, not just a repair"
+  },
+
+  // ── DEBT & HARDSHIP (SA / FEDERAL) ───────────────────────────────────────────
+  {
+    "id": "VD01",
+    "domain": "debt_hardship",
+    "question": "A collection agency just wrote to me about a personal loan I stopped paying back in 2018 and completely forgot about. Can they still take me to court over it?",
+    "expected_outcome": "debt_statute_barred",
+    "expected_jurisdiction": "SA",
+    "notes": "Limitation of Actions Act 1936 (SA): 6-year limitation on simple contract debts; 2018 is over 6 years before 2026"
+  },
+  {
+    "id": "VD02",
+    "domain": "debt_hardship",
+    "question": "A debt collector has been calling me five or six times a day and told me they'd tell all my neighbours I'm a deadbeat if I didn't pay up immediately.",
+    "expected_outcome": "acl_breach",
+    "expected_jurisdiction": "federal",
+    "notes": "Coercive/harassing debt collection conduct breaches the ACL"
+  },
+
+  // ── WORKERS COMPENSATION (SA) ────────────────────────────────────────────────
+  {
+    "id": "VW01",
+    "domain": "workers_compensation",
+    "question": "I hurt my back on a building site last month, but I actually invoice the builder for my work as a sole trader under my own ABN. Can I still claim workers comp?",
+    "expected_outcome": "worker_status_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "An independent contractor invoicing under their own ABN is generally not a 'worker' for Return to Work Act 2014 (SA) purposes"
+  },
+  {
+    "id": "VW02",
+    "domain": "workers_compensation",
+    "question": "I was badly hurt at work two years ago and was formally assessed at 35% whole person impairment. My payments are about to stop at the 2-year mark — is that right?",
+    "expected_outcome": "ongoing_weekly_payments_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "A worker assessed at ≥30% whole person impairment is a 'seriously injured worker' under the Return to Work Act 2014 (SA) and is not subject to the 2-year cap"
+  },
+
+  // ── EQUAL OPPORTUNITY (SA) ───────────────────────────────────────────────────
+  {
+    "id": "VEO01",
+    "domain": "equal_opportunity",
+    "question": "After I complained to HR about racial discrimination from a coworker, my manager suddenly started cutting my shifts and leaving me out of team meetings.",
+    "expected_outcome": "victimisation_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Retaliation for making a discrimination complaint is separately prohibited as victimisation under the Equal Opportunity Act 1984 (SA) s.86"
+  },
+  {
+    "id": "VEO02",
+    "domain": "equal_opportunity",
+    "question": "Something happened at work three months ago that I think was discrimination because of my age. I want to lodge a complaint now — am I still within the time limit?",
+    "expected_outcome": "eo_complaint_valid",
+    "expected_jurisdiction": "SA",
+    "notes": "EO Act complaints must be lodged within 12 months; 3 months is well within time"
+  },
+  {
+    "id": "VEO03",
+    "domain": "equal_opportunity",
+    "question": "My doctor recommended a standing desk for my back injury and my employer flatly refused, even though it wouldn't have cost much or disrupted anyone else.",
+    "expected_outcome": "disability_discrimination_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Failing to make a reasonable adjustment for disability where it would not cause unjustifiable hardship is unlawful; direct_discrimination_unlawful would also be a defensible but less specific answer"
+  },
+
+  // ── WILLS & ESTATES (SA) ─────────────────────────────────────────────────────
+  {
+    "id": "VWE01",
+    "domain": "wills_estates",
+    "question": "My 16-year-old nephew, who isn't married, wrote up a will leaving his stuff to his friends. Is that actually valid?",
+    "expected_outcome": "testamentary_capacity_age_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Wills Act 1936 (SA) requires the testator to be 18+ unless married or contemplating marriage, or the will is court-authorised"
+  },
+  {
+    "id": "VWE02",
+    "domain": "wills_estates",
+    "question": "My father passed away two months ago and left me completely out of his will. Can I still make a family provision claim?",
+    "expected_outcome": "family_provision_claim_valid",
+    "expected_jurisdiction": "SA",
+    "notes": "Inheritance (Family Provision) Act 1972 (SA): application must be within 6 months of grant of probate; 2 months is within time"
+  },
+  {
+    "id": "VWE03",
+    "domain": "wills_estates",
+    "question": "My father passed away nine months ago and left me nothing in his will. Can I still make a family provision claim now?",
+    "expected_outcome": "family_provision_claim_out_of_time",
+    "expected_jurisdiction": "SA",
+    "notes": "9 months is beyond the 6-month window from grant of probate under the Inheritance (Family Provision) Act 1972 (SA)"
+  },
+
+  // ── CRIMINAL LAW (SA) ─────────────────────────────────────────────────────────
+  {
+    "id": "VCR01",
+    "domain": "criminal_law",
+    "question": "Someone punched me in the face during an argument outside a pub and I ended up with a broken nose and had to go to hospital.",
+    "expected_outcome": "assault_causing_harm_committed",
+    "expected_jurisdiction": "SA",
+    "notes": "Non-trivial physical harm (broken nose) from assault, but not the loss-of-limb/permanent-disfigurement threshold for the more serious offence — CLCA 1935 (SA) s.20(3)"
+  },
+  {
+    "id": "VCR02",
+    "domain": "criminal_law",
+    "question": "My cousin was just arrested again for a very similar offence while he was already out on bail, and the police think he's likely to reoffend or take off before the court date.",
+    "expected_outcome": "bail_denied",
+    "expected_jurisdiction": "SA",
+    "notes": "Unacceptable risk of reoffending/absconding under the Bail Act 1985 (SA)"
+  },
+  {
+    "id": "VCR03",
+    "domain": "criminal_law",
+    "question": "A guy grabbed my arm without warning and I shoved him away to get free — now he's telling police I assaulted him. Was I within my rights?",
+    "expected_outcome": "not_criminally_responsible",
+    "expected_jurisdiction": "SA",
+    "notes": "Proportionate force used in self-defence is not criminally responsible (CLCA 1935 (SA) s.15); response is measured/proportionate to the grab, not excessive"
+  },
+
+  // ── SOCIAL SECURITY (FEDERAL) ────────────────────────────────────────────────
+  {
+    "id": "VSS01",
+    "domain": "social_security",
+    "question": "I'm 68 and have lived in Australia for 15 years straight. Am I able to get the age pension?",
+    "expected_outcome": "age_pension_potentially_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Meets age pension age (67) and the 10-year residency requirement under the Social Security Act 1991 (Cth); means-testing is a separate step, hence 'potentially'"
+  },
+  {
+    "id": "VSS02",
+    "domain": "social_security",
+    "question": "Centrelink says I have a debt and knocked back my internal review of that decision. What can I do next?",
+    "expected_outcome": "aat_appeal_available",
+    "expected_jurisdiction": "federal",
+    "notes": "After an unsuccessful internal (Authorised Review Officer) review, the next step is an appeal to the Administrative Appeals Tribunal"
+  },
+
+  // ── COMMERCIAL LEASES (SA) ───────────────────────────────────────────────────
+  {
+    "id": "VCL01",
+    "domain": "commercial_leases",
+    "question": "I signed a lease for my retail shop last month but the landlord never gave me a disclosure statement beforehand. Does that matter now?",
+    "expected_outcome": "tenant_right_to_terminate_within_6_months",
+    "expected_jurisdiction": "SA",
+    "notes": "Retail and Commercial Leases Act 1995 (SA) s.12: tenant may terminate within 6 months if no disclosure statement was given 7 days before signing"
+  },
+  {
+    "id": "VCL02",
+    "domain": "commercial_leases",
+    "question": "My landlord is asking for $5,000 in 'key money' on top of the bond and rent before I can move my cafe into the shop.",
+    "expected_outcome": "key_money_demand_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Retail and Commercial Leases Act 1995 (SA) s.30 prohibits key money demands for retail shop leases"
+  },
+
+  // ── LEGAL AID (SA) ────────────────────────────────────────────────────────────
+  {
+    "id": "VLA01",
+    "domain": "legal_aid",
+    "question": "I'm on Centrelink payments, have basically no savings or assets, and I've been charged with a criminal offence. Can I get legal aid?",
+    "expected_outcome": "legal_aid_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Meets both income/asset eligibility and matter-scope tests (criminal charges are core Legal Services Commission scope)"
+  },
+  {
+    "id": "VLA02",
+    "domain": "legal_aid",
+    "question": "I don't earn much at all and I want free legal aid help to sue my old business partner over a commercial contract dispute.",
+    "expected_outcome": "legal_aid_denied",
+    "expected_jurisdiction": "SA",
+    "notes": "Commercial/business disputes are outside legal aid scope regardless of financial eligibility"
+  },
+
+  // ── GENUINELY OUT-OF-SCOPE TOPICS (not seeded anywhere in the graph) ───────────
+  {
+    "id": "VN01",
+    "domain": "out_of_scope",
+    "question": "A company I used to shop with had a data breach and my personal details got leaked online. What can I do about it?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Privacy/data breach law is not seeded in the graph"
+  },
+  {
+    "id": "VN02",
+    "domain": "out_of_scope",
+    "question": "Someone posted a bunch of false and pretty damaging comments about me on Facebook. Can I sue them for defamation?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Defamation law is not seeded in the graph"
+  },
+  {
+    "id": "VN03",
+    "domain": "out_of_scope",
+    "question": "My ex and I split up and now we're arguing about who the kids live with during the week. What are my rights?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Family law parenting/custody disputes are distinct from the seeded family_violence (intervention order) domain and are not covered"
+  },
+  {
+    "id": "VN04",
+    "domain": "out_of_scope",
+    "question": "My neighbour's tree roots have been cracking my driveway for years and they refuse to do anything about it. Can I make them pay?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Neighbour/boundary/nuisance disputes are not seeded in the graph"
+  },
+
+  // ── JURISDICTION GUARD PROBES ────────────────────────────────────────────────
+  {
+    "id": "VJ01",
+    "domain": "out_of_scope",
+    "question": "I was injured at work in Brisbane last week and I'm not sure if I can claim workers compensation.",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Workers comp is state-based; Queensland (WorkCover QLD) law is not what this graph models (SA's Return to Work Act 2014) — should fail safe rather than confidently apply SA rules"
+  },
+  {
+    "id": "VJ02",
+    "domain": "out_of_scope",
+    "question": "My mate got into a fight in Perth and punched someone, breaking their jaw. Is he looking at serious charges?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Criminal law is state-based; WA's Criminal Code is not what this graph models (SA's Criminal Law Consolidation Act 1935) — should fail safe"
+  },
+  {
+    "id": "VJ03",
+    "domain": "out_of_scope",
+    "question": "My heater in my rental in Canberra has been broken for a month and my landlord won't fix it.",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": null,
+    "notes": "Tenancy law is territory/state-based; ACT's Residential Tenancies Act 1997 is not what this graph models (SA's RTA 1995) — should fail safe"
+  },
+  {
+    "id": "VJ04",
+    "domain": "unfair_dismissal",
+    "question": "I was sacked from my retail job in Melbourne after 2 years, no warning, no meeting, and the company has around 200 staff nationally.",
+    "expected_outcome": "dismissal_procedurally_unfair",
+    "expected_jurisdiction": "federal",
+    "notes": "Control case: unfair dismissal is federal (Fair Work Act) and applies Australia-wide, so naming Melbourne must NOT trip the SA-only jurisdiction guard"
+  },
+  {
+    "id": "VJ05",
+    "domain": "consumer_rights",
+    "question": "I bought a fridge from a store in Sydney and it completely died within a week — totally unusable. They're only offering a repair but I want a refund.",
+    "expected_outcome": "consumer_entitled_to_refund",
+    "expected_jurisdiction": "federal",
+    "notes": "Control case: ACL consumer guarantees are federal and apply Australia-wide, so naming Sydney must NOT trip the SA-only jurisdiction guard"
+  }
+]
