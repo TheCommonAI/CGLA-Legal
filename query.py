@@ -1481,36 +1481,35 @@ def _select_best_outcome(
     return max(outcomes, key=score)
 
 
-def query_legal_graph_no_explain(
+def _run_extraction_pipeline(
     user_input: str,
     cg: LegalCausalGraph,
     model: str = DEFAULT_MODEL,
     as_of: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Same as query_legal_graph but WITHOUT the explanation LLM call.
+    """Extraction-only phase, shared by the single-shot and confirm-loop paths.
 
-    Returns the graph result immediately. Caller streams explanation separately.
+    Preserves the exact existing decision tree (keyword pre-pass → provisional
+    traverse to see if it resolves → fall through to the constrained classifier
+    if not → SA-only guard on both paths) without touching the causal graph's
+    final-outcome/result-building logic.
+
+    Returns one of:
+      {"status": "sa_only"}
+      {"status": "outside_scope"}
+      {"status": "facts", "facts": [...], "jurisdiction": ..., "as_of": ...,
+       "numeric_context": {...}, "computed": {...}, "source": "keyword"|"classifier"}
     """
     query_date = as_of or date.today().isoformat()
-    _other_state = _mentions_other_state(user_input)
-
-    def _sa_only_result() -> Dict[str, Any]:
-        return {
-            "outcome": "outside_scope",
-            "causal_path": [],
-            "confidence": 0.0,
-            "sources": [],
-            "raw_facts": [],
-            "explanation": SA_ONLY_MESSAGE,
-        }
+    other_state = _mentions_other_state(user_input)
 
     print("\n[query] Keyword pre-pass...")
     kw = _keyword_facts(user_input)
     if kw and kw.get("facts"):
         # Jurisdiction guard: don't apply SA state law to a user clearly in another state.
-        if _other_state and kw["jurisdiction"] == "SA":
+        if other_state and kw["jurisdiction"] == "SA":
             print("[query] Other-state mention + SA matter → failing safe (outside_scope)")
-            return _sa_only_result()
+            return {"status": "sa_only"}
         kw_result = cg.traverse_causal_chain(
             facts=kw["facts"],
             jurisdiction=kw["jurisdiction"],
@@ -1519,21 +1518,17 @@ def query_legal_graph_no_explain(
         )
         if kw_result["outcomes"]:
             print(f"[query] Keyword hit: {kw['facts']} → {kw_result['outcomes']}")
-            sources = list({step["statute"] for step in kw_result["causal_path"] if step.get("statute")})
-            outcome = _select_best_outcome(kw_result["outcomes"], user_input, kw["facts"])
             return {
-                "outcome": outcome,
-                "all_outcomes": kw_result["outcomes"],
-                "causal_path": kw_result["causal_path"],
-                "confidence": kw_result["confidence"],
-                "sources": sources,
-                "raw_facts": kw["facts"],
+                "status": "facts",
+                "facts": kw["facts"],
                 "jurisdiction": kw["jurisdiction"],
                 "as_of": query_date,
-                "path_verified": kw_result.get("path_verified", False),
-                "unverified_count": kw_result.get("unverified_count", 0),
+                "numeric_context": kw.get("numeric_context", {}),
                 "computed": kw.get("computed", {}),
+                "source": "keyword",
             }
+        # Keyword facts that don't resolve to an outcome are discarded in favor
+        # of the classifier — load-bearing for benchmark.json's pass rate.
 
     # ── Pass 2: constrained LLM classifier ───────────────────────────────────
     # Replaces free-text extraction + fuzzy matching.
@@ -1555,32 +1550,45 @@ def query_legal_graph_no_explain(
     )
 
     if not structured or not structured.get("facts"):
-        return {
-            "outcome": "outside_scope",
-            "causal_path": [],
-            "confidence": 0.0,
-            "sources": [],
-            "raw_facts": [],
-            "explanation": OUT_OF_SCOPE_MESSAGE,
-        }
+        return {"status": "outside_scope"}
 
     facts      = structured["facts"]
     jurisdiction = structured["jurisdiction"]
 
     # Jurisdiction guard (classifier path): same fail-safe as the keyword path.
-    if _other_state and jurisdiction == "SA":
+    if other_state and jurisdiction == "SA":
         print("[query] Other-state mention + SA matter (classifier) → outside_scope")
-        return _sa_only_result()
+        return {"status": "sa_only"}
 
     print(f"[query] Facts identified: {facts}")
     nc = structured.get("numeric_context") or {}
-    computed = _compute_legal_arithmetic(facts, nc)
+    return {
+        "status": "facts",
+        "facts": facts,
+        "jurisdiction": jurisdiction,
+        "as_of": query_date,
+        "numeric_context": nc,
+        "computed": {},
+        "source": "classifier",
+    }
 
+
+def _finalize_from_facts(
+    user_input: str,
+    cg: LegalCausalGraph,
+    facts: List[str],
+    jurisdiction: str,
+    as_of: str,
+    computed: Optional[Dict] = None,
+    min_confidence: float = 0.2,
+) -> Dict[str, Any]:
+    """Traverse the graph from an already-decided fact set and build the same
+    result-dict shape query_legal_graph_no_explain has always returned."""
     result = cg.traverse_causal_chain(
         facts=facts,
         jurisdiction=jurisdiction,
-        as_of=query_date,
-        min_confidence=0.2,
+        as_of=as_of,
+        min_confidence=min_confidence,
     )
     sources = list({step["statute"] for step in result["causal_path"] if step.get("statute")})
 
@@ -1592,8 +1600,9 @@ def query_legal_graph_no_explain(
             "sources": sources,
             "raw_facts": facts,
             "jurisdiction": jurisdiction,
-            "as_of": query_date,
+            "as_of": as_of,
             "explanation": OUT_OF_SCOPE_MESSAGE,
+            "frontier": result.get("frontier", []),
         }
 
     outcome = _select_best_outcome(result["outcomes"], user_input, facts)
@@ -1605,11 +1614,245 @@ def query_legal_graph_no_explain(
         "sources": sources,
         "raw_facts": facts,
         "jurisdiction": jurisdiction,
-        "as_of": query_date,
+        "as_of": as_of,
         "path_verified": result.get("path_verified", False),
         "unverified_count": result.get("unverified_count", 0),
-        "computed": computed,
+        "computed": computed if computed is not None else {},
     }
+
+
+def query_legal_graph_no_explain(
+    user_input: str,
+    cg: LegalCausalGraph,
+    model: str = DEFAULT_MODEL,
+    as_of: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Same as query_legal_graph but WITHOUT the explanation LLM call.
+
+    Returns the graph result immediately. Caller streams explanation separately.
+    Single-shot: auto-finalizes with no user confirmation step. Used directly by
+    benchmark/test harnesses; the interactive confirm-before-answer flow used by
+    app.py is propose_facts() + finalize_confirmed_facts() below.
+    """
+    extraction = _run_extraction_pipeline(user_input, cg, model=model, as_of=as_of)
+
+    if extraction["status"] == "sa_only":
+        return {
+            "outcome": "outside_scope",
+            "causal_path": [],
+            "confidence": 0.0,
+            "sources": [],
+            "raw_facts": [],
+            "explanation": SA_ONLY_MESSAGE,
+        }
+    if extraction["status"] == "outside_scope":
+        return {
+            "outcome": "outside_scope",
+            "causal_path": [],
+            "confidence": 0.0,
+            "sources": [],
+            "raw_facts": [],
+            "explanation": OUT_OF_SCOPE_MESSAGE,
+        }
+
+    facts        = extraction["facts"]
+    jurisdiction = extraction["jurisdiction"]
+    query_date   = extraction["as_of"]
+
+    if extraction["source"] == "keyword":
+        computed = extraction.get("computed", {})
+    else:
+        nc = extraction.get("numeric_context", {})
+        computed = _compute_legal_arithmetic(facts, nc)
+
+    result = _finalize_from_facts(
+        user_input, cg, facts, jurisdiction, query_date,
+        computed=computed, min_confidence=0.2,
+    )
+    result.pop("frontier", None)
+    return result
+
+
+def propose_facts(
+    user_input: str,
+    cg: LegalCausalGraph,
+    model: str = DEFAULT_MODEL,
+    as_of: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Phase A of the confirm-before-answer flow: extract candidate facts and
+    prepare them for user confirmation. Does not touch graph traversal — that
+    only happens once the user has confirmed (or corrected) the fact set.
+    """
+    extraction = _run_extraction_pipeline(user_input, cg, model=model, as_of=as_of)
+
+    if extraction["status"] == "sa_only":
+        return {
+            "needs_confirmation": False,
+            "outcome": "outside_scope",
+            "causal_path": [],
+            "confidence": 0.0,
+            "sources": [],
+            "raw_facts": [],
+            "explanation": SA_ONLY_MESSAGE,
+        }
+    if extraction["status"] == "outside_scope":
+        return {
+            "needs_confirmation": False,
+            "outcome": "outside_scope",
+            "causal_path": [],
+            "confidence": 0.0,
+            "sources": [],
+            "raw_facts": [],
+            "explanation": OUT_OF_SCOPE_MESSAGE,
+        }
+
+    facts = extraction["facts"]
+    return {
+        "needs_confirmation": True,
+        "facts": facts,
+        "restated_facts": facts_to_plain_english(facts),
+        "jurisdiction": extraction["jurisdiction"],
+        "as_of": extraction["as_of"],
+        "numeric_context": extraction.get("numeric_context", {}),
+        "source": extraction["source"],
+    }
+
+
+def facts_to_plain_english(facts: List[str]) -> List[str]:
+    """Deterministic, no-LLM restatement of fact node names for user confirmation.
+
+    Not a legal-reasoning step — just underscore-stripped and sentence-cased,
+    the same crude transform explain_outcome() already uses inline. Deliberately
+    not an LLM call: it would add another multi-second round trip and a new
+    mistranslation failure surface for no accuracy benefit over a literal restate.
+    """
+    restated = []
+    for f in facts:
+        s = f.replace("_", " ").strip()
+        if s:
+            s = s[0].upper() + s[1:]
+            if not s.endswith("."):
+                s += "."
+        restated.append(s)
+    return restated
+
+
+def finalize_confirmed_facts(
+    user_input: str,
+    cg: LegalCausalGraph,
+    facts: List[str],
+    jurisdiction: str,
+    numeric_context: Optional[Dict] = None,
+    model: str = DEFAULT_MODEL,
+    as_of: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Phase B of the confirm-before-answer flow: run the user-confirmed fact
+    set through the graph. If it doesn't reach an outcome, mechanically suggest
+    what additional fact(s) would help, using only graph structure (no LLM).
+    """
+    query_date = as_of or date.today().isoformat()
+    nc = numeric_context or {}
+    computed = _compute_legal_arithmetic(facts, nc)
+
+    result = _finalize_from_facts(
+        user_input, cg, facts, jurisdiction, query_date,
+        computed=computed, min_confidence=0.2,
+    )
+
+    if result.get("outcome") == "outside_scope":
+        frontier = result.pop("frontier", [])
+        suggestions = cg.suggest_missing_facts(
+            facts=facts, frontier=frontier, jurisdiction=jurisdiction, as_of=query_date,
+        )
+        if suggestions:
+            result["missing_fact_suggestions"] = [
+                {
+                    "missing_facts_plain": facts_to_plain_english(s["missing_facts"]),
+                    "would_help_reach": facts_to_plain_english([s["would_lead_to"]])[0],
+                    "mechanism": s["mechanism"],
+                }
+                for s in suggestions
+            ]
+    else:
+        result.pop("frontier", None)
+
+    return result
+
+
+MERGE_CORRECTION_PROMPT = """\
+You are updating a list of legal facts for South Australian and Australian federal law
+based on a user's correction to a previous summary.
+
+The system previously understood the situation to include these facts:
+{current_facts_plain}
+
+Original question: {question}
+
+The user's correction: {correction_text}
+
+Select ALL facts that now apply from this EXACT list, incorporating the correction —
+keep any of the previous facts that are still correct, drop any the user said were
+wrong, and add any new facts implied by the correction. You MUST only return names
+from the list — no others, no variations.
+
+Available facts:
+{fact_list}
+
+Return JSON only:
+{{"facts": ["exact_name_from_list", ...]}}"""
+
+
+def merge_correction_into_facts(
+    user_input: str,
+    current_facts: List[str],
+    correction_text: str,
+    cg: LegalCausalGraph,
+    jurisdiction: str,
+    model: str = DEFAULT_MODEL,
+) -> Dict[str, Any]:
+    """Phase C of the confirm-before-answer flow: re-run classification with the
+    user's free-text correction folded in, constrained to the graph's own fact
+    vocabulary so no hallucinated node names can slip through.
+    """
+    from classifier import detect_domain, get_domain_vocab
+
+    combined_text = f"{user_input} {correction_text}"
+    domain = detect_domain(combined_text) or detect_domain(user_input)
+    vocab = set(get_domain_vocab(domain, cg)) if domain else set()
+
+    if not vocab:
+        # The initial domain guess missed something the correction named —
+        # fall back to the graph's full fact vocabulary rather than giving up.
+        vocab = cg.all_cause_nodes()
+
+    vocab.update(current_facts)
+
+    prompt = MERGE_CORRECTION_PROMPT.format(
+        current_facts_plain="\n".join(f"  - {s}" for s in facts_to_plain_english(current_facts)) or "  (none)",
+        question=user_input,
+        correction_text=correction_text,
+        fact_list="\n".join(f"  - {n}" for n in sorted(vocab)),
+    )
+
+    raw = _call_llm(prompt, model=model, json_mode=True)
+    if not raw:
+        return {"facts": current_facts, "merge_failed": True}
+
+    start = raw.find("{")
+    end = raw.rfind("}") + 1
+    if start < 0 or end <= start:
+        return {"facts": current_facts, "merge_failed": True}
+
+    try:
+        parsed = json.loads(raw[start:end])
+    except json.JSONDecodeError:
+        return {"facts": current_facts, "merge_failed": True}
+
+    merged = [f for f in (parsed.get("facts") or []) if f in vocab]
+    if not merged:
+        return {"facts": current_facts, "merge_failed": True}
+
+    return {"facts": merged, "merge_failed": False}
 
 
 def format_causal_path(causal_path: List[Dict]) -> str:

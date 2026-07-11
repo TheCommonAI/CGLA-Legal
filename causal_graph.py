@@ -277,6 +277,14 @@ class LegalCausalGraph:
             return self.graph.edges[cause, effect, key].get("confidence", 0.0)
         return 0.0
 
+    def all_cause_nodes(self) -> Set[str]:
+        """Every node that appears as a cause of a regular edge or a conjunction
+        gate prerequisite — the full valid "fact vocabulary" for the graph."""
+        nodes: Set[str] = {u for u, _v in self.graph.edges()}
+        for gate in self._conjunction_gates:
+            nodes.update(gate["requires_all"])
+        return nodes
+
     def get_all_edges(self) -> List[Dict[str, Any]]:
         edges = []
         for u, v, key, data in self.graph.edges(keys=True, data=True):
@@ -430,13 +438,110 @@ class LegalCausalGraph:
         unverified_count = sum(1 for step in causal_path if not step.get("verified", False))
         path_verified = bool(causal_path) and unverified_count == 0
 
+        frontier = list(visited - set(facts) - set(outcomes))
+
         return {
             "outcomes": list(dict.fromkeys(outcomes)),
             "causal_path": causal_path,
             "confidence": overall_confidence,
             "path_verified": path_verified,
             "unverified_count": unverified_count,
+            "frontier": frontier,
         }
+
+    def _sibling_condition_nodes(self, facts: List[str], jurisdiction: str, as_of: str) -> Set[str]:
+        """Return cause-nodes that share a 'condition' tag with an edge already
+        reachable from `facts` — i.e. other facts from the same legal scenario
+        that haven't been mentioned yet (e.g. other legal_aid_application facts
+        when one has already been given)."""
+        conditions: Set[str] = set()
+        for fact in facts:
+            for edge in self.get_edges_for_fact(fact, jurisdiction, as_of):
+                key = edge.get("key")
+                if key and key != "none":
+                    conditions.add(key)
+
+        siblings: Set[str] = set()
+        if not conditions:
+            return siblings
+        for u, _, key, data in self.graph.edges(keys=True, data=True):
+            if key in conditions and not self._edge_valid_on(data, as_of):
+                continue
+            if key in conditions:
+                edge_jur = data.get("jurisdiction")
+                if edge_jur and edge_jur != jurisdiction:
+                    continue
+                siblings.add(u)
+        return siblings
+
+    def suggest_missing_facts(
+        self,
+        facts: List[str],
+        frontier: List[str],
+        jurisdiction: str = "SA",
+        as_of: Optional[str] = None,
+        min_confidence: float = 0.3,
+        max_suggestions: int = 3,
+    ) -> List[Dict[str, Any]]:
+        """Mechanically suggest fact(s) that, if also true, would move the
+        traversal closer to (or all the way to) a terminal outcome.
+
+        Two purely structural mechanisms, no LLM involved:
+          1. Conjunction gates that are partially satisfied — name the missing
+             prerequisite(s).
+          2. Sibling facts from the same legal scenario (same edge 'condition'
+             tag) whose own edges lead to a not-yet-reached terminal outcome.
+        """
+        if as_of is None:
+            as_of = date.today().isoformat()
+
+        visited = set(facts) | set(frontier)
+        suggestions: List[Dict[str, Any]] = []
+
+        # 1. Partially satisfied conjunction gates.
+        for gate in self._conjunction_gates:
+            if len(suggestions) >= max_suggestions:
+                return suggestions
+            effect = gate["effect"]
+            if effect in visited:
+                continue
+            if gate["confidence"] < min_confidence:
+                continue
+            gate_jur = gate.get("jurisdiction")
+            if gate_jur and gate_jur != jurisdiction:
+                continue
+            if not self._edge_valid_on(gate, as_of):
+                continue
+            requires_all = gate["requires_all"]
+            missing = [r for r in requires_all if r not in visited]
+            if 0 < len(missing) < len(requires_all):
+                suggestions.append({
+                    "missing_facts": missing,
+                    "would_lead_to": effect,
+                    "mechanism": "conjunction_gate",
+                    "statute": gate.get("statute") or gate.get("source"),
+                })
+
+        # 2. One-hop lookahead via sibling facts from the same scenario.
+        siblings = self._sibling_condition_nodes(facts, jurisdiction, as_of) - visited
+        for sibling in siblings:
+            if len(suggestions) >= max_suggestions:
+                break
+            for edge in self.get_edges_for_fact(sibling, jurisdiction, as_of):
+                if edge["confidence"] < min_confidence:
+                    continue
+                effect = edge["effect"]
+                if effect in visited:
+                    continue
+                suggestions.append({
+                    "missing_facts": [sibling],
+                    "would_lead_to": effect,
+                    "mechanism": "direct_edge",
+                    "statute": edge.get("statute"),
+                })
+                break
+
+        return suggestions[:max_suggestions]
 
     def seed(self, edges: List[Dict[str, Any]]) -> None:
         """Seed regular edges. Conjunction gates (requires_all field) are handled separately."""

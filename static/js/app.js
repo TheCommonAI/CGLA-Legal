@@ -134,6 +134,21 @@
     const expl     = data.explanation || '';
     const isScope  = data.outcome === 'outside_scope';
 
+    var cappedHtml = data.answered_with_available_facts
+      ? '<div class="confirm-capped-banner">Answering with what we have — we weren\'t able to fully confirm every detail.</div>'
+      : '';
+
+    var missingHtml = '';
+    if (isScope && (data.missing_fact_suggestions || []).length) {
+      missingHtml = '<div class="missing-facts-section">'
+        + '<div class="audit-section-title">This would help us answer</div>'
+        + '<ul class="confirm-facts-list">'
+        + data.missing_fact_suggestions.map(function(s) {
+            return '<li>' + escHtml((s.missing_facts_plain || []).join(', ')) + '</li>';
+          }).join('')
+        + '</ul></div>';
+    }
+
     // Store context for feedback and share
     _msgStore[id] = {
       question:         question || _currentQ,
@@ -191,9 +206,11 @@
     if (isScope) {
       // Hard-stop: paper card, no audit
       innerHtml = `
+        ${cappedHtml}
         <div class="scope-card paper-card">
           <div class="scope-label">Outside current scope</div>
           <div class="scope-body">${renderMd(expl)}</div>
+          ${missingHtml}
         </div>
         ${feedbackHtml}`;
     } else {
@@ -238,6 +255,7 @@
 
       innerHtml = `
         <div class="response-wrap">
+          ${cappedHtml}
           <span class="response-sender">CGLA-Legal.</span>
           <div class="response-outcome">
             <span class="outcome-dot ${cls}"></span>
@@ -256,6 +274,128 @@
     document.getElementById('chatInner').appendChild(el);
     scrollBottom();
     return id;
+  }
+
+  // ── Confirm-before-answer loop ─────────────────────────────────────────────
+  // Restate extracted facts, let the user confirm or correct them, loop until
+  // confirmed (or the round cap is hit), then hand off to the normal
+  // addSystemMsg() render path for the final answer.
+
+  function confirmCardHtml(id, data, leadText) {
+    const roundHint = data.round > 1
+      ? `<div class="confirm-round-hint">Round ${data.round} of ${data.max_rounds}</div>`
+      : '';
+    const factsHtml = (data.restated_facts || [])
+      .map(f => `<li>${escHtml(f)}</li>`).join('');
+    return `
+      ${roundHint}
+      <div class="confirm-lead">${escHtml(leadText)}</div>
+      <ul class="confirm-facts-list">${factsHtml}</ul>
+      <div class="confirm-actions">
+        <button class="confirm-yes-btn" id="cyes-${id}" onclick="confirmFacts(${id})">Yes, that's right</button>
+        <button class="confirm-no-btn" id="cno-${id}" onclick="toggleCorrection(${id})">Something's not right</button>
+      </div>
+      <div class="confirm-correction-box" id="cbox-${id}">
+        <textarea id="ctext-${id}" class="confirm-correction-input" placeholder="What's wrong or missing?"></textarea>
+        <button class="confirm-submit-btn" id="csubmit-${id}" onclick="correctFacts(${id})">Submit correction</button>
+      </div>`;
+  }
+
+  function addConfirmMsg(data, question) {
+    const id = ++msgId;
+    _msgStore[id] = { question: question || _currentQ, confirmToken: data.confirm_token };
+
+    const el = document.createElement('div');
+    el.className = 'msg msg-system';
+    el.id = 'msgwrap-' + id;
+    el.innerHTML = `<div class="confirm-card paper-card" id="confirm-${id}">`
+      + confirmCardHtml(id, data, "Here's what I understood — is this right?")
+      + `</div>`;
+    document.getElementById('chatInner').appendChild(el);
+    scrollBottom();
+    return id;
+  }
+
+  function toggleCorrection(id) {
+    var box = document.getElementById('cbox-' + id);
+    box.classList.toggle('open');
+    if (box.classList.contains('open')) {
+      document.getElementById('ctext-' + id).focus();
+    }
+  }
+
+  function setConfirmBusy(id, busy) {
+    var wrap = document.getElementById('confirm-' + id);
+    if (wrap) wrap.classList.toggle('busy', busy);
+    ['cyes-' + id, 'cno-' + id, 'csubmit-' + id].forEach(function (btnId) {
+      var b = document.getElementById(btnId);
+      if (b) b.disabled = busy;
+    });
+  }
+
+  async function confirmFacts(id) {
+    var store = _msgStore[id];
+    if (!store || !store.confirmToken) return;
+    setConfirmBusy(id, true);
+    try {
+      var resp = await fetch('/query/confirm', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({confirm_token: store.confirmToken, action: 'confirm'}),
+      });
+      handleConfirmResponse(id, await resp.json());
+    } catch (err) {
+      handleConfirmResponse(id, {outcome: 'outside_scope', explanation: 'Server error — please try again in a moment.'});
+    }
+  }
+
+  async function correctFacts(id) {
+    var store = _msgStore[id];
+    if (!store || !store.confirmToken) return;
+    var text = document.getElementById('ctext-' + id).value.trim();
+    if (!text) return;
+    setConfirmBusy(id, true);
+    try {
+      var resp = await fetch('/query/confirm', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({confirm_token: store.confirmToken, action: 'correct', correction_text: text}),
+      });
+      handleConfirmResponse(id, await resp.json());
+    } catch (err) {
+      handleConfirmResponse(id, {outcome: 'outside_scope', explanation: 'Server error — please try again in a moment.'});
+    }
+  }
+
+  function handleConfirmResponse(id, data) {
+    var store  = _msgStore[id] || {};
+    var wrapEl = document.getElementById('msgwrap-' + id);
+
+    if (data.status === 'pending_confirmation') {
+      // Loop continues — re-render the same bubble in place rather than
+      // stacking a near-duplicate "is this right?" bubble every round.
+      store.confirmToken = data.confirm_token;
+      var confirmEl = document.getElementById('confirm-' + id);
+      if (confirmEl) {
+        confirmEl.innerHTML = confirmCardHtml(id, data, "Thanks — here's the updated understanding. Is this right?");
+        confirmEl.classList.remove('busy');
+      }
+      scrollBottom();
+      return;
+    }
+
+    if (data.status === 'expired') {
+      if (wrapEl) {
+        wrapEl.innerHTML = '<div class="confirm-expired paper-card">'
+          + escHtml(data.explanation || 'This confirmation expired — please ask your question again.')
+          + '</div>';
+      }
+      return;
+    }
+
+    // Finalized — remove the confirm bubble and render the normal answer.
+    if (wrapEl) wrapEl.remove();
+    addSystemMsg(data, store.question);
   }
 
   var _streamBuf = {};
@@ -399,7 +539,11 @@
       });
       var data = await resp.json();
       removeTyping();
-      addSystemMsg(data, q);
+      if (data.status === 'pending_confirmation') {
+        addConfirmMsg(data, q);
+      } else {
+        addSystemMsg(data, q);
+      }
     } catch (err) {
       removeTyping();
       addSystemMsg({

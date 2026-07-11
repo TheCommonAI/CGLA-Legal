@@ -12,14 +12,17 @@ import os
 import secrets
 import sqlite3
 import time
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Optional
 from flask import Flask, Response, abort, current_app, jsonify, redirect, render_template, request, stream_with_context
 from werkzeug.middleware.proxy_fix import ProxyFix
 
 from causal_graph import LegalCausalGraph
 from seed import seed_legal_priors
-from query import query_legal_graph, query_legal_graph_no_explain, stream_explain_outcome, OUT_OF_SCOPE_MESSAGE
+from query import (
+    query_legal_graph, query_legal_graph_no_explain, stream_explain_outcome, OUT_OF_SCOPE_MESSAGE,
+    propose_facts, finalize_confirmed_facts, merge_correction_into_facts, facts_to_plain_english,
+)
 from user_feedback import FeedbackStore
 
 app = Flask(__name__)
@@ -52,6 +55,34 @@ def _init_shares(db_path: str) -> None:
 
 _init_shares(DB_PATH)
 
+def _init_pending_confirmations(db_path: str) -> None:
+    con = sqlite3.connect(db_path)
+    con.execute("""
+        CREATE TABLE IF NOT EXISTS pending_confirmations (
+            id               TEXT PRIMARY KEY,
+            created_at       TEXT NOT NULL,
+            question         TEXT NOT NULL,
+            state            TEXT NOT NULL DEFAULT '',
+            jurisdiction     TEXT NOT NULL,
+            as_of            TEXT NOT NULL,
+            facts            TEXT NOT NULL,
+            numeric_context  TEXT NOT NULL DEFAULT '{}',
+            source           TEXT NOT NULL DEFAULT '',
+            round            INTEGER NOT NULL DEFAULT 1
+        )
+    """)
+    con.commit()
+    con.close()
+
+_init_pending_confirmations(DB_PATH)
+
+# Confirm-before-answer loop: propose extracted facts, let the user confirm or
+# correct them, before ever touching the causal graph's final outcome. State is
+# DB-backed (not in-memory) because the app runs multi-worker gunicorn — a round
+# trip can land on a different worker than the one that proposed the facts.
+MAX_CONFIRM_ROUNDS = 4
+CONFIRM_TTL_HOURS = 2
+
 # ── Admin authentication ──────────────────────────────────────────────────────
 # Admin routes mutate the causal graph and expose user-submitted feedback, so
 # they must never be publicly reachable. Auth is HTTP Basic against ADMIN_PASSWORD.
@@ -79,7 +110,8 @@ if _TRUSTED_PROXY:
 # enough to stop casual bots and script floods without adding Redis. Upgrade to
 # Flask-Limiter + Redis if we ever scale beyond a single instance.
 _RATE_LIMITS = {
-    "query":    (10, 60),
+    "query":   (10, 60),
+    "confirm": (10, 60),
     "feedback": (10, 60),
     "share":    (20, 60),
     "admin":    (30, 60),
@@ -91,6 +123,17 @@ _RATE_BUCKETS: dict = {}  # key -> (last_update, tokens)
 def _client_ip() -> str:
     """Return the best-guess client IP; ProxyFix must be enabled on Railway."""
     return request.access_route[0] if request.access_route else (request.remote_addr or "unknown")
+
+
+def _prune_pending_confirmations() -> None:
+    """Drop pending-confirmation rows older than CONFIRM_TTL_HOURS — an
+    abandoned confirm loop shouldn't linger forever. Called opportunistically
+    rather than on a background timer, matching this app's no-cron-job design."""
+    cutoff = (datetime.utcnow() - timedelta(hours=CONFIRM_TTL_HOURS)).isoformat()
+    con = sqlite3.connect(DB_PATH)
+    con.execute("DELETE FROM pending_confirmations WHERE created_at < ?", (cutoff,))
+    con.commit()
+    con.close()
 
 
 def _prune_rate_buckets(now: float) -> None:
@@ -183,6 +226,7 @@ def robots_txt():
     return Response(
         "User-agent: *\n"
         "Disallow: /query\n"
+        "Disallow: /query/confirm\n"
         "Disallow: /feedback\n"
         "Disallow: /share\n"
         "Disallow: /admin\n"
@@ -198,6 +242,26 @@ _STATE_MARKER = {
     "WA": "Western Australia", "TAS": "Tasmania", "NT": "Northern Territory",
     "ACT": "Australian Capital Territory",
 }
+
+
+def _build_explanation(question: str, result: dict) -> dict:
+    """Attach the plain-English explanation to a finalized graph result.
+    Lifted verbatim from the pre-confirm-loop /query route so both the
+    no-confirmation-needed path and /query/confirm produce identical shapes."""
+    if result.get("outcome") != "outside_scope":
+        try:
+            parts = stream_explain_outcome(question, result, model=MODEL)
+        except Exception:
+            # LLM narration failed — keep the deterministic graph outcome, degrade the prose.
+            app.logger.exception("explanation step failed")
+            parts = {}
+        result["explanation_parts"] = parts
+        # plain-text fallback for any callers that still read .explanation
+        result["explanation"] = " ".join(parts.get(k, "") for k in ("verdict", "why", "means", "next_step")).strip() \
+            or "This outcome was determined from the legal graph; a plain-English explanation is temporarily unavailable."
+    else:
+        result.setdefault("explanation", OUT_OF_SCOPE_MESSAGE)
+    return result
 
 
 @app.route("/query", methods=["POST"])
@@ -216,24 +280,123 @@ def query():
     guarded_question = f"(I am in {marker}.) {question}" if marker else question
 
     try:
-        result = query_legal_graph_no_explain(guarded_question, _cg, model=MODEL)
+        proposal = propose_facts(guarded_question, _cg, model=MODEL)
     except Exception:
         app.logger.exception("query pipeline failed")
         return jsonify({"outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE}), 200
-    if result.get("outcome") != "outside_scope":
+
+    if not proposal.get("needs_confirmation"):
+        proposal.pop("needs_confirmation", None)
+        proposal.setdefault("explanation", OUT_OF_SCOPE_MESSAGE)
+        return jsonify(proposal)
+
+    _prune_pending_confirmations()
+    token = secrets.token_hex(5)
+    con = sqlite3.connect(DB_PATH)
+    con.execute(
+        "INSERT INTO pending_confirmations "
+        "(id, created_at, question, state, jurisdiction, as_of, facts, numeric_context, source, round) "
+        "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        (
+            token, datetime.utcnow().isoformat(), question, state,
+            proposal["jurisdiction"], proposal["as_of"], json.dumps(proposal["facts"]),
+            json.dumps(proposal.get("numeric_context") or {}), proposal.get("source", ""), 1,
+        ),
+    )
+    con.commit()
+    con.close()
+
+    return jsonify({
+        "status": "pending_confirmation",
+        "confirm_token": token,
+        "round": 1,
+        "max_rounds": MAX_CONFIRM_ROUNDS,
+        "restated_facts": proposal["restated_facts"],
+        "raw_facts": proposal["facts"],
+        "jurisdiction": proposal["jurisdiction"],
+    })
+
+
+@app.route("/query/confirm", methods=["POST"])
+@rate_limit(10, 60)
+def query_confirm():
+    data = request.get_json(silent=True) or {}
+    token = (data.get("confirm_token") or "").strip()
+    action = (data.get("action") or "").strip()
+    correction_text = (data.get("correction_text") or "").strip()[:MAX_QUESTION_CHARS]
+
+    _prune_pending_confirmations()
+    con = sqlite3.connect(DB_PATH)
+    row = con.execute(
+        "SELECT question, state, jurisdiction, as_of, facts, numeric_context, source, round "
+        "FROM pending_confirmations WHERE id = ?",
+        (token,),
+    ).fetchone()
+
+    if not row:
+        con.close()
+        return jsonify({
+            "status": "expired",
+            "outcome": "outside_scope",
+            "explanation": "This confirmation has expired or was already answered — please ask your question again.",
+        })
+
+    question, state, jurisdiction, as_of, facts_json, nc_json, source, round_num = row
+    facts = json.loads(facts_json)
+    numeric_context = json.loads(nc_json)
+
+    def _finalize_and_close(final_facts, answered_with_available_facts=False):
+        con.execute("DELETE FROM pending_confirmations WHERE id = ?", (token,))
+        con.commit()
+        con.close()
         try:
-            parts = stream_explain_outcome(question, result, model=MODEL)
+            result = finalize_confirmed_facts(
+                question, _cg, final_facts, jurisdiction,
+                numeric_context=numeric_context, model=MODEL, as_of=as_of,
+            )
         except Exception:
-            # LLM narration failed — keep the deterministic graph outcome, degrade the prose.
-            app.logger.exception("explanation step failed")
-            parts = {}
-        result["explanation_parts"] = parts
-        # plain-text fallback for any callers that still read .explanation
-        result["explanation"] = " ".join(parts.get(k, "") for k in ("verdict", "why", "means", "next_step")).strip() \
-            or "This outcome was determined from the legal graph; a plain-English explanation is temporarily unavailable."
-    else:
-        result.setdefault("explanation", OUT_OF_SCOPE_MESSAGE)
-    return jsonify(result)
+            app.logger.exception("finalize_confirmed_facts failed")
+            return jsonify({"outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE}), 200
+        if answered_with_available_facts:
+            result["answered_with_available_facts"] = True
+        return jsonify(_build_explanation(question, result))
+
+    if action == "correct" and correction_text and round_num < MAX_CONFIRM_ROUNDS:
+        try:
+            merged = merge_correction_into_facts(
+                question, facts, correction_text, _cg, jurisdiction, model=MODEL,
+            )
+        except Exception:
+            app.logger.exception("merge_correction_into_facts failed")
+            merged = {"facts": facts, "merge_failed": True}
+
+        new_facts = merged.get("facts") or []
+        if not new_facts:
+            con.execute("DELETE FROM pending_confirmations WHERE id = ?", (token,))
+            con.commit()
+            con.close()
+            return jsonify({"status": "expired", "outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE})
+
+        new_round = round_num + 1
+        con.execute(
+            "UPDATE pending_confirmations SET facts = ?, round = ? WHERE id = ?",
+            (json.dumps(new_facts), new_round, token),
+        )
+        con.commit()
+        con.close()
+
+        return jsonify({
+            "status": "pending_confirmation",
+            "confirm_token": token,
+            "round": new_round,
+            "max_rounds": MAX_CONFIRM_ROUNDS,
+            "restated_facts": facts_to_plain_english(new_facts),
+            "raw_facts": new_facts,
+            "jurisdiction": jurisdiction,
+        })
+
+    # action == "confirm", or the round cap was hit, or an empty correction was sent.
+    return _finalize_and_close(facts, answered_with_available_facts=(round_num >= MAX_CONFIRM_ROUNDS and action == "correct"))
 
 
 @app.route("/health")
