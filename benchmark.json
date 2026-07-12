@@ -278,9 +278,9 @@
     "id": "F002",
     "domain": "family_violence",
     "question": "My ex-partner keeps texting and calling me despite an intervention order. What can I do?",
-    "expected_outcome": "respondent_prohibited_from_contacting_victim",
+    "expected_outcome": "criminal_offence_committed",
     "expected_jurisdiction": "SA",
-    "notes": "IVO breach — prohibition on contact is enforceable"
+    "notes": "Updated from respondent_prohibited_from_contacting_victim: contact 'despite an intervention order' describes an ongoing breach of an existing order, which is a criminal offence (Intervention Orders (Prevention of Abuse) Act 2009 (SA) s.31) — a more specific and legally correct terminal than the condition-sought outcome the graph previously returned for this exact fact pattern"
   },
   {
     "id": "F003",

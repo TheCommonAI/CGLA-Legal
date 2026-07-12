@@ -414,14 +414,21 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             _nc["weekly_income"] = income
             if income < 900:
                 facts += ["income_below_legal_aid_threshold", "assets_below_legal_aid_threshold"]
-        elif any(w in tl for w in ("centrelink", "pension", "low income", "can't afford", "cannot afford",
-                                    "minimal savings", "no savings", "no income", "unemployed",
-                                    "no money", "don't have money", "can't pay", "welfare")):
-            facts += ["income_below_legal_aid_threshold", "assets_below_legal_aid_threshold"]
+        else:
+            _low_means_signals = ("centrelink", "pension", "low income", "can't afford", "cannot afford",
+                                   "minimal savings", "no savings", "no income", "unemployed",
+                                   "no money", "don't have money", "can't pay", "welfare")
+            if any(w in tl for w in _low_means_signals):
+                facts += ["income_below_legal_aid_threshold", "assets_below_legal_aid_threshold"]
         # High income → deny
         if income_m and int(income_m.group(1).replace(",", "")) >= 900:
             facts.append("income_above_legal_aid_threshold")
-        if any(w in tl for w in ("own a house", "own property", "own my home", "assets")):
+        # Bare "assets" only counts as a positive-assets signal when the person
+        # hasn't also said they have low means — "no savings or assets" must not
+        # produce both assets_below AND assets_above from the same sentence.
+        if any(w in tl for w in ("own a house", "own property", "own my home")):
+            facts.append("assets_above_legal_aid_threshold")
+        elif "assets" in tl and "assets_below_legal_aid_threshold" not in facts:
             facts.append("assets_above_legal_aid_threshold")
         # Matter type
         if any(w in tl for w in ("tenancy", "landlord", "sacat", "rent")):
@@ -558,6 +565,14 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "make me permanent", "made permanent", "be made permanent")):
         jurisdiction = "federal"
         area = "employment_rights_federal"
+        # Accrued annual leave unpaid on termination is checked before the
+        # generic underpayment trigger below, since "no payout for the leave
+        # I never used" also matches the generic "no pay" wording — the more
+        # specific NES entitlement should win.
+        if any(w in tl for w in ("annual leave", "accrued leave", "not paid leave", "leave not paid",
+                                   "unused leave", "leave i never used", "leave i didn't use",
+                                   "leave i did not use")):
+            facts.append("accrued_annual_leave_not_paid_on_termination")
         if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
                                    "below minimum wage", "minimum wage", "award rate", "wage theft",
                                    "haven't been paid", "hasn't been paid", "not been paid",
@@ -623,17 +638,32 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "stop my ex", "keep my ex away")):
         area = "family_violence_sa"
         jurisdiction = "SA"
-        # Contact prohibition FIRST so BFS finds it before exclusion-from-home
+        # An order already existing changes how contact-related wording reads:
+        # "he keeps texting me despite the order" describes an actual breach,
+        # not a request for a new no-contact condition. Checked before the
+        # contact-prohibition fact so BFS resolves to the breach outcome
+        # (criminal_offence_committed) rather than the weaker condition-sought
+        # outcome when both apply.
+        _existing_order = ("in place" in tl or "already have" in tl or "existing order" in tl or
+                any(w in tl for w in ("i have", "we have", "there is an order", "order against",
+                                      "an ivo", "a dvo", "an order", "despite an intervention order",
+                                      "despite the order", "despite an order", "despite a dvo",
+                                      "despite an ivo")))
+        _contact_occurred = any(w in tl for w in (
+            "turned up", "showed up", "came near", "came outside", "outside my house",
+            "at my house", "kept texting", "texted me", "text me", "called me",
+            "messaged me", "contacted me", "came to my house", "keeps texting",
+            "keeps calling", "still texting", "still calling", "despite"))
+        _breach = any(w in tl for w in ("breach", "violated", "broke the order", "breaking the order",
+                                   "ignoring the order", "in breach of")) or \
+                  (_existing_order and _contact_occurred)
         _contact_context = any(w in tl for w in ("contact", "texting", "calling", "contacting",
                                                    "message", "stop them contacting", "stop contacting",
                                                    "no contact", "stop them", "stop him", "stop her"))
-        if _contact_context:
-            facts.append("respondent_prohibited_from_contacting_victim_condition_sought")
-        # Explicit IVO breach (not just "despite" which is ambiguous)
-        if any(w in tl for w in ("breach", "violated", "broke the order", "breaking the order",
-                                   "still texting", "still calling", "ignoring the order",
-                                   "in breach of")):
+        if _breach:
             facts.append("respondent_breaches_intervention_order")
+        elif _contact_context:
+            facts.append("respondent_prohibited_from_contacting_victim_condition_sought")
         # Police-issued IVO
         if any(w in tl for w in ("police", "issued", "police issued", "police came")):
             facts.append("police_issue_intervention_order")
@@ -819,6 +849,28 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                               "family provision", "nothing to me", "cut me out", "cut out",
                                               "not in the will", "didn't leave me", "didn't leave anything"))
         if _fp_trigger:
+            # Time since death is checked BEFORE the generic child/spouse facts so
+            # BFS resolves to the more specific family_provision_claim_valid /
+            # _out_of_time outcome rather than the generic _eligible one. "X
+            # months ago" (since the death) is used as a plain-English proxy for
+            # time since the grant of probate, since users rarely know the exact
+            # probate date — the 6-month window runs from grant of probate, but
+            # probate is normally sought soon after death.
+            _fp_word_months = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                                "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                                "eleven": 11, "twelve": 12}
+            _fp_months_ago_m = _re.search(r'(\d+)\s*months?\s*ago', tl)
+            _fp_months_ago = int(_fp_months_ago_m.group(1)) if _fp_months_ago_m else next(
+                (n for w, n in _fp_word_months.items() if f"{w} month" in tl), None)
+            if any(w in tl for w in ("too late", "out of time", "more than 6 month", "over 6 month")) and "probate" in tl:
+                facts.append("family_provision_application_after_6_months_of_probate")
+            elif any(w in tl for w in ("6 month", "six month")) and any(w in tl for w in ("probate", "apply", "claim")):
+                facts.append("family_provision_application_within_6_months_of_probate")
+            elif _fp_months_ago is not None:
+                if _fp_months_ago > 6:
+                    facts.append("family_provision_application_after_6_months_of_probate")
+                else:
+                    facts.append("family_provision_application_within_6_months_of_probate")
             # "nothing to me" from a child — check if speaker identifies as child
             _i_am_child = any(w in tl for w in ("my dad", "my mum", "my mother", "my father",
                                                   "my parent", "his child", "her child", "their child",
@@ -830,11 +882,6 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                 facts.append("testator_failed_to_make_adequate_provision_for_spouse")
             else:
                 facts.append("testator_failed_to_make_adequate_provision_for_child")
-        # Probate timing
-        if any(w in tl for w in ("6 month", "six month")) and any(w in tl for w in ("probate", "apply", "claim")):
-            facts.append("family_provision_application_within_6_months_of_probate")
-        if any(w in tl for w in ("too late", "out of time", "more than 6 month", "over 6 month")) and "probate" in tl:
-            facts.append("family_provision_application_after_6_months_of_probate")
 
     # ── Workers Compensation ──────────────────────────────────
     _work_injury = any(w in tl for w in (
@@ -858,16 +905,20 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     if _work_injury:
         area = "workers_comp_sa"
         jurisdiction = "SA"
+        wpi_m = _re.search(r'(\d+)\s*%\s*(?:wpi|whole person impairment)', tl)
         # Only add contractor/employee status when explicitly asking about it
         if any(w in tl for w in ("contractor", "self-employed", "subcontractor", "abn", "independent")):
             facts.append("independent_contractor_status")
         else:
+            # More specific WPI-based facts must be added BEFORE the generic
+            # work_injury_occurred fact — BFS resolves to whichever fact's edge
+            # is discovered first, so the specific seriously-injured-worker
+            # outcome would otherwise lose to the generic weekly-payments one.
+            if wpi_m and int(wpi_m.group(1)) >= 30:
+                facts.append("whole_person_impairment_at_least_30_percent")
+            elif wpi_m and int(wpi_m.group(1)) < 30:
+                facts.append("not_seriously_injured_worker")
             facts.append("work_injury_occurred")
-        wpi_m = _re.search(r'(\d+)\s*%\s*(?:wpi|whole person impairment)', tl)
-        if wpi_m and int(wpi_m.group(1)) >= 30:
-            facts.append("whole_person_impairment_at_least_30_percent")
-        elif wpi_m and int(wpi_m.group(1)) < 30:
-            facts.append("not_seriously_injured_worker")
         if any(w in tl for w in ("refuse", "won't return", "refuses to come back", "not returning")):
             facts.append("worker_fails_return_to_work_obligations")
 
@@ -898,6 +949,44 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     if _discrim_explicit or _protected_attr_context:
         area = "equal_opportunity_sa"
         jurisdiction = "SA"
+        # Victimisation (retaliation for making a complaint) is checked FIRST and
+        # added before any direct-discrimination fact, so BFS resolves to the
+        # more specific victimisation_unlawful outcome rather than re-litigating
+        # the original discrimination the complaint was about.
+        if any(w in tl for w in ("complain", "complaint", "reported", "raised a concern")) and \
+           any(w in tl for w in ("sack", "dismiss", "demot", "transfer", "cut my shift", "cutting my shift",
+                                   "reduced my hours", "fewer shifts", "worse shifts", "excluding me",
+                                   "excluded me", "left out", "leaving me out", "retaliat", "victimis",
+                                   "started treating me", "punish")):
+            facts.append("victimised_for_making_eo_complaint")
+        # Complaint timing is checked next, before the discrimination-type facts
+        # below, so a question centred on "am I still in time?" resolves to the
+        # timing answer (eo_complaint_valid / eo_complaint_out_of_time) rather
+        # than losing to the more generic discrimination-type outcome — and so
+        # an out-of-time complaint never reaches a discrimination-type outcome
+        # that would need clearing afterwards.
+        months_m = _re.search(r'\b(\d+)\s*month', tl)
+        years_m  = _re.search(r'\b(\d+)\s*year', tl)
+        _eo_word_months = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
+                            "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+                            "eleven": 11, "twelve": 12}
+        _months_count = int(months_m.group(1)) if months_m else next(
+            (n for w, n in _eo_word_months.items() if f"{w} month" in tl), None)
+        _out_of_time = False
+        if _months_count is not None and _months_count > 12:
+            _out_of_time = True
+        elif years_m and int(years_m.group(1)) >= 2:
+            _out_of_time = True
+        elif any(w in tl for w in ("years ago", "year ago")) and \
+             not any(w in tl for w in ("last year", "this year")):
+            _out_of_time = True
+        if _out_of_time:
+            facts.append("discrimination_complaint_outside_12_months")
+        elif _months_count is not None and _months_count <= 12 and \
+             any(w in tl for w in ("within the time limit", "still in time", "still within",
+                                     "too late", "lodge a complaint", "make a complaint",
+                                     "can i complain", "can i still")):
+            facts.append("discrimination_complaint_within_12_months")
         if any(w in tl for w in ("sexual harassment", "sexual comment", "sexual advance", "unwanted sexual",
                                    "sexual joke", "sexual banter", "inappropriate joke", "inappropriate comment",
                                    "sexual remark", "made me uncomfortable", "making me uncomfortable",
@@ -927,29 +1016,6 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                 facts.append("treated_less_favourably_due_to_protected_attribute")
         if any(w in tl for w in ("disability", "adjustment", "accommodate", "modification")):
             facts.append("reasonable_adjustment_not_provided_for_disability")
-        if any(w in tl for w in ("complain", "complaint")) and \
-           any(w in tl for w in ("sack", "dismiss", "demot", "transfer")):
-            facts.append("victimised_for_making_eo_complaint")
-        # Complaint timing — check FIRST; if out of time, don't add discrimination type facts
-        months_m = _re.search(r'\b(\d+)\s*month', tl)
-        years_m  = _re.search(r'\b(\d+)\s*year', tl)
-        _out_of_time = False
-        if months_m and int(months_m.group(1)) > 12:
-            _out_of_time = True
-        elif years_m and int(years_m.group(1)) >= 2:
-            _out_of_time = True
-        elif any(w in tl for w in ("years ago", "year ago")) and \
-             not any(w in tl for w in ("last year", "this year")):
-            _out_of_time = True
-        if _out_of_time:
-            # Clear any discrimination type facts already added (BFS would find eo_complaint_out_of_time)
-            facts[:] = [f for f in facts if f not in (
-                "treated_less_favourably_due_to_protected_attribute",
-                "apparently_neutral_condition_disadvantages_protected_group",
-            )]
-            facts.append("discrimination_complaint_outside_12_months")
-        elif months_m and int(months_m.group(1)) <= 12:
-            facts.append("discrimination_complaint_within_12_months")
 
     # ── Social Security / Centrelink ──────────────────────────
     if any(w in tl for w in ("centrelink", "jobseeker", "job seeker", "newstart", "youth allowance",
@@ -957,6 +1023,14 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "activity test", "debt notice", "overpayment")):
         area = "social_security"
         jurisdiction = "federal"
+        # An unsuccessful internal review is the more specific, more actionable
+        # fact when both it and a general overpayment/debt mention are present
+        # (e.g. "Centrelink says I have a debt and knocked back my internal
+        # review") — add it first so BFS resolves to aat_appeal_available
+        # rather than the generic centrelink_debt_raised.
+        if any(w in tl for w in ("internal review", "already reviewed", "second review")) and \
+           any(w in tl for w in ("appeal", "review", "dispute", "disagree", "unsuccessful", "knocked back", "rejected")):
+            facts.append("centrelink_internal_review_unsuccessful")
         if any(w in tl for w in ("overpayment", "overpaid", "debt", "paid too much", "owes centrelink", "wants money back")):
             facts.append("centrelink_overpayment_received")
         if any(w in tl for w in ("cancelled", "suspended", "cut off", "stopped payment", "rejected")):
@@ -976,11 +1050,9 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                 val = int(assets_m.group(1).replace(",", ""))
                 if val > 280000:
                     facts.append("assets_exceed_pension_assets_limit")
-        if any(w in tl for w in ("appeal", "review", "dispute", "disagree")):
-            if any(w in tl for w in ("internal review", "already reviewed", "second review")):
-                facts.append("centrelink_internal_review_unsuccessful")
-            else:
-                facts.append("centrelink_decision_adverse")
+        if any(w in tl for w in ("appeal", "review", "dispute", "disagree")) and \
+           "centrelink_internal_review_unsuccessful" not in facts:
+            facts.append("centrelink_decision_adverse")
 
     # ── Criminal Law ──────────────────────────────────────────
     # Exclude debt harassment context from criminal block (threatened = debt threat, not assault)
@@ -990,15 +1062,21 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             "stole", "shoplifting", "shoplifted", "self-defence", "self defence",
             "bail", "charged with", "charged with assault", "aggravated",
             "fight", "got into a fight", "pushed them", "pushed them off",
-            "grabbed me", "grabbed by", "in custody", "remand")):
+            "grabbed me", "grabbed by", "grabbed my", "shoved him", "shoved them",
+            "shoved her", "pushed him away", "pushed them away", "pushed her away",
+            "in custody", "remand")):
         area = "criminal_sa"
         jurisdiction = "SA"
         is_self_defence = any(w in tl for w in ("self-defence", "self defence", "defending myself",
                                                   "protect myself", "protecting", "attacked me first",
                                                   "they attacked", "they hit me first",
-                                                  "grabbed me", "grabbed me first",
+                                                  "grabbed me", "grabbed me first", "grabbed my",
                                                   "pushed them off", "pushed them off me",
-                                                  "they grabbed", "they pushed"))
+                                                  "they grabbed", "they pushed",
+                                                  "to get free", "to get away", "to break free",
+                                                  "shoved him away", "shoved them away", "shoved her away",
+                                                  "pushed him away", "pushed them away", "pushed her away")) \
+                        and not any(w in tl for w in ("i grabbed", "i punched", "i attacked", "i hit them first"))
         if any(w in tl for w in ("hit", "punch", "kick", "push", "struck", "shoved",
                                    "touched without consent", "fight", "assault")):
             if is_self_defence:
@@ -1456,12 +1534,59 @@ def _select_best_outcome(
         if "underpayment" in o or "wage" in o or "back_pay" in o:
             if any(w in tl for w in ("paid", "pay", "wage", "salary", "money owed", "owe")):
                 s += 10
+        # A question specifically about unpaid accrued leave on termination
+        # should resolve to that entitlement, not the generic underpayment
+        # bonus above (leave payout wording also matches "pay").
+        if "unpaid_leave" in o or "leave_entitlement" in o:
+            if any(w in tl for w in ("annual leave", "accrued leave", "leave i never used",
+                                       "leave i didn't use", "unused leave", "leave not paid")):
+                s += 12
+        # A claim that's out of time / statute-barred should win over a generic
+        # eligibility finding for the same underlying conduct — being time-barred
+        # is the more specific, more actionable answer.
+        if "out_of_time" in o or "statute_barred" in o or "time_barred" in o:
+            if any(w in tl for w in ("years ago", "year ago", "back in", "old debt",
+                                       "long time ago", "never fixed it", "never followed up")):
+                s += 12
         if "dismissal" in o or "redundan" in o:
             if any(w in tl for w in ("fired", "dismissed", "sacked", "redundant", "let go", "lost my job")):
                 s += 10
         if "discrimination" in o or "harassment" in o:
             if any(w in tl for w in ("pregnant", "pregnancy", "discriminat", "harass", "protected attribute")):
                 s += 10
+        # A question centred on complaint timing should resolve to the timing
+        # outcome, not the underlying discrimination finding — outscores the
+        # generic discrimination bonus above.
+        if "eo_complaint" in o or "discrimination_complaint" in o:
+            if any(w in tl for w in ("still in time", "within the time limit", "still within",
+                                       "too late", "out of time", "still make", "can i still",
+                                       "lodge a complaint", "make a complaint")):
+                s += 15
+        # Retaliation for making a complaint is victimisation specifically, not
+        # a re-finding of the original discrimination — outscores the generic
+        # discrimination bonus above, which would otherwise win since the
+        # question naming the original discrimination also contains "discriminat".
+        if o == "victimisation_unlawful":
+            if any(w in tl for w in ("complain", "complaint", "reported")) and \
+               any(w in tl for w in ("cut my shift", "cutting my shift", "excluding me", "excluded me",
+                                       "left out", "leaving me out", "retaliat", "worse shifts",
+                                       "reduced my hours", "sack", "dismiss", "demot", "transfer")):
+                s += 15
+        # A worker assessed at a whole-person-impairment percentage is asking
+        # about the seriously-injured-worker (ongoing) entitlement specifically,
+        # not the generic weekly-payments finding that's structurally shallower
+        # in the graph and would otherwise win via BFS depth alone.
+        if o == "ongoing_weekly_payments_eligible":
+            if "whole_person_impairment_at_least_30_percent" in fact_set or \
+               any(w in tl for w in ("whole person impairment", "wpi", "seriously injured")):
+                s += 15
+        # A major consumer-guarantee failure entitles the consumer to elect a
+        # refund specifically when that's what they're asking for — outscores
+        # the more general remedy outcome reached via the same fact set.
+        if o == "consumer_entitled_to_refund":
+            if any(w in tl for w in ("money back", "want a refund", "refund", "don't want it back",
+                                       "want my money")):
+                s += 15
         if "notice" in o:
             if any(w in tl for w in ("notice", "vacate", "leave", "evict")):
                 s += 10

@@ -902,6 +902,18 @@
       margin-bottom: 0.5rem;
     }
 
+    .confirm-no-effect-notice {
+      font-family: var(--font-body);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      font-style: italic;
+      color: rgba(185,112,112,0.9);
+      background: rgba(185,112,112,0.08);
+      border-left: 2px solid rgba(185,112,112,0.4);
+      padding: 0.5rem 0.7rem;
+      margin-bottom: 0.85rem;
+    }
+
     .confirm-lead {
       font-family: var(--font-body);
       font-size: 0.9rem;

@@ -285,17 +285,22 @@
     const roundHint = data.round > 1
       ? `<div class="confirm-round-hint">Round ${data.round} of ${data.max_rounds}</div>`
       : '';
+    const noEffectHtml = data.correction_had_no_effect
+      ? `<div class="confirm-no-effect-notice">I wasn't able to change anything based on that — try naming the specific detail that's wrong, or click "Yes, that's right" to continue with what's shown below.</div>`
+      : '';
     const factsHtml = (data.restated_facts || [])
       .map(f => `<li>${escHtml(f)}</li>`).join('');
+    const openClass = data.correction_had_no_effect ? ' open' : '';
     return `
       ${roundHint}
       <div class="confirm-lead">${escHtml(leadText)}</div>
+      ${noEffectHtml}
       <ul class="confirm-facts-list">${factsHtml}</ul>
       <div class="confirm-actions">
         <button class="confirm-yes-btn" id="cyes-${id}" onclick="confirmFacts(${id})">Yes, that's right</button>
         <button class="confirm-no-btn" id="cno-${id}" onclick="toggleCorrection(${id})">Something's not right</button>
       </div>
-      <div class="confirm-correction-box" id="cbox-${id}">
+      <div class="confirm-correction-box${openClass}" id="cbox-${id}">
         <textarea id="ctext-${id}" class="confirm-correction-input" placeholder="What's wrong or missing?"></textarea>
         <button class="confirm-submit-btn" id="csubmit-${id}" onclick="correctFacts(${id})">Submit correction</button>
       </div>`;

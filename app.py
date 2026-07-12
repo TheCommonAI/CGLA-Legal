@@ -377,6 +377,12 @@ def query_confirm():
             con.close()
             return jsonify({"status": "expired", "outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE})
 
+        # Tell the user explicitly when their correction didn't change anything —
+        # either the merge failed outright, or the model re-selected the same
+        # facts. Without this, re-showing an identical fact list looks like the
+        # correction button silently did nothing.
+        correction_had_no_effect = bool(merged.get("merge_failed")) or set(new_facts) == set(facts)
+
         new_round = round_num + 1
         con.execute(
             "UPDATE pending_confirmations SET facts = ?, round = ? WHERE id = ?",
@@ -393,6 +399,7 @@ def query_confirm():
             "restated_facts": facts_to_plain_english(new_facts),
             "raw_facts": new_facts,
             "jurisdiction": jurisdiction,
+            "correction_had_no_effect": correction_had_no_effect,
         })
 
     # action == "confirm", or the round cap was hit, or an empty correction was sent.
