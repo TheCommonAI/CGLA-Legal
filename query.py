@@ -289,14 +289,17 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         # Periodic tenancy
         if any(w in tl for w in ("periodic", "month to month", "week to week", "no fixed")):
             facts.append("tenancy_is_periodic")
-        # Notice periods
-        m60  = _re.search(r'60.day', tl)
-        m90  = _re.search(r'90.day', tl)
-        m120 = _re.search(r'1[2-9]\d.day|12\d.day', tl)
-        if m90 or m120:
-            facts.append("notice_period_at_least_90_days")
-        elif m60:
-            facts.append("notice_period_less_than_90_days")
+        # Notice periods — parse the actual day count rather than matching only
+        # the literal numbers 60/90/120, which left anything else (75 days,
+        # 100 days, etc.) unrecognised and forced the classifier LLM to guess
+        # the threshold arithmetically instead of just comparing two numbers.
+        if "notice" in tl:
+            notice_period_days_m = _re.search(r'(\d+)\s*days?\b', tl)
+            if notice_period_days_m:
+                if int(notice_period_days_m.group(1)) >= 90:
+                    facts.append("notice_period_at_least_90_days")
+                else:
+                    facts.append("notice_period_less_than_90_days")
         # Rent increase timing
         if _re.search(r'(rent|increas).{0,40}(again|twice|second|6 month|six month)', tl) or \
            _re.search(r'(again|twice|second).{0,40}(rent|increas)', tl):
@@ -311,6 +314,23 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if rent_m and bond_m:
             if _nc["bond_asked"] > 4 * _nc["weekly_rent"]:
                 facts.append("bond_exceeds_4_weeks_rent")
+            else:
+                facts.append("bond_within_4_weeks_rent")
+        else:
+            # Bond expressed as a ratio of weekly rent rather than a dollar
+            # figure — "bond equal to 4 weeks' rent", "a bond of 5 weeks rent".
+            # Handled directly with arithmetic, not left for the LLM classifier
+            # to guess at (the graph previously had no "bond is lawful" node to
+            # select, so a forced guess here always landed on bond_exceeds).
+            bond_weeks_m = _re.search(r'bond.{0,30}?(\d+)\s*week', tl) or \
+                           _re.search(r'(\d+)\s*week.{0,30}?bond', tl)
+            if bond_weeks_m:
+                bond_weeks = int(bond_weeks_m.group(1))
+                _nc["bond_weeks_of_rent"] = bond_weeks
+                if bond_weeks > 4:
+                    facts.append("bond_exceeds_4_weeks_rent")
+                else:
+                    facts.append("bond_within_4_weeks_rent")
         # Notice period days
         notice_days_m = _re.search(r'(\d+)\s*day', tl)
         if notice_days_m:

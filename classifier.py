@@ -153,13 +153,26 @@ def detect_domain(text: str) -> Optional[str]:
     return None
 
 
-def get_domain_vocab(domain: str, cg) -> List[str]:
-    """Return sorted list of valid input (cause) nodes for a domain from the live graph."""
+def get_domain_vocab(domain: str, cg, as_of: Optional[str] = None) -> List[str]:
+    """Return sorted list of valid input (cause) nodes for a domain from the live
+    graph, as of the given date (default: today).
+
+    Excludes nodes whose only edges have been temporally superseded — e.g. the
+    pre-2021 "at least 60 days" notice threshold — since the classifier LLM has
+    no other way to know a fact name is legally dead and would otherwise happily
+    select it from a flat list of names.
+    """
+    if as_of is None:
+        from datetime import date
+        as_of = date.today().isoformat()
     conditions = set(_DOMAIN_TO_CONDITIONS.get(domain, []))
     nodes: set = set()
     for u, _v, data in cg.graph.edges(data=True):
-        if data.get("condition") in conditions:
-            nodes.add(u)
+        if data.get("condition") not in conditions:
+            continue
+        if not cg._edge_valid_on(data, as_of):
+            continue
+        nodes.add(u)
     return sorted(nodes)
 
 

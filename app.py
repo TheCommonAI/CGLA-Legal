@@ -90,6 +90,13 @@ CONFIRM_TTL_HOURS = 2
 # existence not revealed).
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "")
 
+# ── Public API authentication ─────────────────────────────────────────────────
+# /api/query is a single-shot machine-readable endpoint (no confirm loop). If
+# API_KEY is set, callers must send it via X-Api-Key — mirrors ADMIN_PASSWORD's
+# pattern but open (not fail-closed) when unset, since this isn't sensitive data,
+# just a cost lever: set API_KEY in production to require a key.
+API_KEY = os.environ.get("API_KEY", "")
+
 # Cap request body size to blunt abuse of the LLM fallback (cost/DoS).
 app.config["MAX_CONTENT_LENGTH"] = 64 * 1024  # 64 KB
 MAX_QUESTION_CHARS = 2000
@@ -115,6 +122,7 @@ _RATE_LIMITS = {
     "feedback": (10, 60),
     "share":    (20, 60),
     "admin":    (30, 60),
+    "api":      (20, 60),
     "default":  (120, 60),
 }
 _RATE_BUCKETS: dict = {}  # key -> (last_update, tokens)
@@ -216,6 +224,16 @@ def require_admin(view):
     return wrapped
 
 
+def require_api_key(view):
+    """If API_KEY is configured, require a matching X-Api-Key header."""
+    @functools.wraps(view)
+    def wrapped(*args, **kwargs):
+        if API_KEY and not hmac.compare_digest(request.headers.get("X-Api-Key", ""), API_KEY):
+            return jsonify({"error": "Invalid or missing X-Api-Key header."}), 401
+        return view(*args, **kwargs)
+    return wrapped
+
+
 @app.route("/")
 def index():
     return render_template("index.html")
@@ -227,6 +245,7 @@ def robots_txt():
         "User-agent: *\n"
         "Disallow: /query\n"
         "Disallow: /query/confirm\n"
+        "Disallow: /api\n"
         "Disallow: /feedback\n"
         "Disallow: /share\n"
         "Disallow: /admin\n"
@@ -404,6 +423,35 @@ def query_confirm():
 
     # action == "confirm", or the round cap was hit, or an empty correction was sent.
     return _finalize_and_close(facts, answered_with_available_facts=(round_num >= MAX_CONFIRM_ROUNDS and action == "correct"))
+
+
+@app.route("/api/query", methods=["POST"])
+@rate_limit(*_RATE_LIMITS["api"])
+@require_api_key
+def api_query():
+    """Single-shot machine-readable query: one call in, one answer out.
+
+    No confirm-before-answer loop — this trades the accuracy gains of that
+    loop (see /query) for a plain request/response cycle suited to scripts
+    and other services. Optionally gated by API_KEY (X-Api-Key header).
+    """
+    data = request.get_json(silent=True) or {}
+    question = (data.get("question") or "").strip()
+    if not question:
+        return jsonify({"error": "question is required"}), 400
+    question = question[:MAX_QUESTION_CHARS]
+
+    state = (data.get("state") or "").strip().upper()
+    marker = _STATE_MARKER.get(state)
+    guarded_question = f"(I am in {marker}.) {question}" if marker else question
+
+    try:
+        result = query_legal_graph_no_explain(guarded_question, _cg, model=MODEL)
+    except Exception:
+        app.logger.exception("api_query pipeline failed")
+        return jsonify({"outcome": "outside_scope", "explanation": OUT_OF_SCOPE_MESSAGE}), 200
+
+    return jsonify(_build_explanation(question, result))
 
 
 @app.route("/health")

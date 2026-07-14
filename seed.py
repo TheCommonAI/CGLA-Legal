@@ -135,6 +135,17 @@ def seed_legal_priors() -> List[Dict]:
             "source": "Residential Tenancies Act 1995 (SA) s.61",
         },
         {
+            "cause": "bond_within_4_weeks_rent",
+            "effect": "bond_amount_valid",
+            "condition": "standard_rental_tenancy",
+            "confidence": 0.9,
+            "provenance": "prior_knowledge",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) s.61",
+        },
+        {
             "cause": "bond_not_lodged_with_cbs",
             "effect": "landlord_in_breach",
             "condition": "bond_lodgement",
