@@ -511,8 +511,23 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         _WORD_MONTHS = {"one": 1, "two": 2, "three": 3, "four": 4, "five": 5,
                         "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
                         "eleven": 11, "twelve": 12}
-        # Parse time since dismissal first — "X months after being fired"
+        # Parse time since dismissal first — "X months after being fired".
+        # Broadened 2026-07 after blind testing found a real bug: "it's been
+        # like two and a half months, is it too late to lodge a claim?" has
+        # no "after fired" bigram, so this never fired and the vague-timeframe
+        # question fell through to the base eligibility fallback below,
+        # wrongly answering "eligible" for a case that's actually out of time.
         since_m = _re.search(r'(\d+)\s*month(?:s)?\s*after\s*(?:being\s*)?(?:fired|dismissed|sacked|termination)', tl)
+        if not since_m:
+            since_m = _re.search(r"(?:it'?s\s*been|been)\s*(?:like\s*|about\s*|around\s*)?(\d+)\s*(?:and a half\s*)?months?", tl)
+        if not since_m:
+            for _word, _num in {"one":1,"two":2,"three":3,"four":4,"five":5,"six":6,
+                                  "seven":7,"eight":8,"nine":9,"ten":10,"eleven":11,"twelve":12}.items():
+                if _re.search(rf"\b{_word}\b(?:\s+and\s+a\s+half)?\s*months?", tl) and \
+                   any(w in tl for w in ("been", "ago", "too late", "still time", "can i still")):
+                    since_m = True
+                    _word_since_months = _num
+                    break
         # Parse months of employment — avoid matching "4 months after" (time since firing)
         months_m = _re.search(r'(?:after|for|worked|only)\s+(\d+)\s*month', tl)
         # Try word form if no numeric match
@@ -529,7 +544,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if _year_m and not months_m and not _word_months_found:
             _word_months_found = int(_year_m.group(1)) * 12
         if since_m:
-            weeks_since = int(since_m.group(1)) * 4
+            weeks_since = (int(since_m.group(1)) if since_m is not True else _word_since_months) * 4
             if weeks_since > 3:   # FW Act 21-day lodgement window
                 facts.append("application_filed_after_21_days")
         else:
@@ -699,11 +714,29 @@ def _keyword_facts(text: str) -> Optional[Dict]:
            any(w in tl for w in ("takes away", "take away", "taking away", "reduce", "reducing",
                                    "less", "worse", "strip", "remove", "waive", "give up", "lose")):
             facts.append("employer_requires_contract_reducing_entitlements_below_nes")
-        # Casual conversion — long-term regular casual seeking permanency
-        if "casual" in tl and any(w in tl for w in ("year", "years", "12 month", "permanent",
-                                                       "same shift", "same shifts", "regular",
-                                                       "conversion", "convert", "made permanent")):
-            facts.append("casual_employed_12_months_with_regular_pattern")
+        # Casual conversion — long-term regular casual seeking permanency.
+        # Threshold fixed 2026-07: the "employee choice" pathway (Fair Work
+        # Act s.66AAB, from 26 Aug 2024) lowered this to 6 months (12 for a
+        # small business) — the old s.66B-66F offer/request scheme it
+        # replaced used a flat 12-month threshold. A real gap found via blind
+        # testing: "casual for 8 months" was falling through to the old
+        # 12-month-only fact (or nothing), since the keyword check only
+        # matched a literal "12 month" substring, not an arbitrary month count.
+        if "casual" in tl and any(w in tl for w in ("permanent", "same shift", "same shifts", "regular",
+                                                       "conversion", "convert", "made permanent",
+                                                       "go permanent")):
+            _casual_months_m = _re.search(r'(\d+)\s*months?', tl)
+            _casual_years_m = _re.search(r'(\d+)\s*years?', tl)
+            _casual_months = None
+            if _casual_months_m:
+                _casual_months = int(_casual_months_m.group(1))
+            elif _casual_years_m:
+                _casual_months = int(_casual_years_m.group(1)) * 12
+            if _casual_months is not None and _casual_months >= 6:
+                facts.append("casual_employed_6_months_with_regular_pattern")
+            elif _casual_months is None:
+                # No explicit duration but clearly long-term/regular language present.
+                facts.append("casual_employed_12_months_with_regular_pattern")
 
     # ── Family violence / IVO ─────────────────────────────────
     if any(w in tl for w in ("intervention order", "ivo", "restraining order", "family violence",
@@ -724,6 +757,11 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         # "we have" — far too generic ("I want a restraining order against my ex"
         # was misread as an order already existing). Tightened 2026-07 to require
         # an explicit already-exists qualifier.
+        # "has an order" (not "want"/"get") is a reliable existing-order signal
+        # regardless of who holds it — added 2026-07 after blind testing found
+        # third-person phrasing ("my ex has an intervention order against him")
+        # was missed, since the tightened list above only covered first-person
+        # "i have"/"we have" forms.
         _existing_order = any(w in tl for w in (
             "already have an order", "already has an order", "already have an ivo",
             "already has an ivo", "already have a dvo", "already has a dvo",
@@ -733,6 +771,8 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             "i have an order", "i have a dvo", "i have an ivo", "i have a protection order",
             "i have a family violence order", "i have an intervention order",
             "we have an order", "we have a dvo", "we have an ivo",
+            "has an order", "has an intervention order", "has a dvo", "has an ivo",
+            "has a protection order", "has a family violence order", "has a domestic violence order",
             "despite an intervention order", "despite the order", "despite an order",
             "despite a dvo", "despite an ivo"))
         _contact_occurred = any(w in tl for w in (
@@ -769,6 +809,12 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         # Tenant IVO exit: covered above in tenancy block too
         if any(w in tl for w in ("lease", "tenancy", "rent", "leave the property")):
             facts.append("intervention_order_held_by_tenant")
+        # Duration/expiry question — added 2026-07, real gap found via blind
+        # testing (no fact existed for "does my order just expire?").
+        if any(w in tl for w in ("expire", "expires", "expiry", "run out", "runs out",
+                                    "does it just", "how long does it last", "keep it going",
+                                    "renew")):
+            facts.append("victim_asks_whether_final_io_expires")
 
     # ── Consumer protection ───────────────────────────────────
     # Require a product/purchase context — avoid false matches on "broke my nose" etc.
@@ -788,7 +834,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     # Note: "faulty"/"defect" only (NOT bare "fault", which matches "at fault" in accidents).
     _consumer_product_fault = _consumer_product and not _accident_injury_context and any(w in tl for w in (
         "broke", "broken", "not working", "stopped working", "doesn't work", "wont work",
-        "failed", "faulty", "defect", "defective",
+        "failed", "faulty", "defect", "defective", "stain", "stained", "damaged", "scratched",
     ))
     # Also trigger on exclusion-of-rights clauses even without product mention
     _consumer_exclusion = any(w in tl for w in ("no refund", "no refund policy", "no refund rights",
@@ -801,7 +847,19 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                                 "badly", "defective", "won't fix", "refuses to fix",
                                                 "refuse to fix", "refuses to come back", "not fixed",
                                                 "damaged", "left it", "wrong"))
-    if _consumer_fault or _consumer_product_fault or _consumer_exclusion or _consumer_service:
+    # A false claim used to induce a sale (s.18/s.29) is misleading conduct
+    # even with no product DEFECT at all — added 2026-07, real gap found via
+    # blind testing. Previously this could only fire as a sub-check inside
+    # the defect-driven gate below, so a pure misrepresentation complaint
+    # ("told me it was the newest model, it's actually last year's") never
+    # opened the outer gate in the first place.
+    _consumer_misleading_claim = any(w in tl for w in (
+        "newest one", "just released", "latest model", "brand new model", "told me it was new",
+        "described as new", "advertised as")) and \
+        any(w in tl for w in ("last year's model", "older model", "not actually new", "turns out",
+                                "actually last year", "same as last year", "way cheaper",
+                                "found the exact same", "exact same"))
+    if _consumer_fault or _consumer_product_fault or _consumer_exclusion or _consumer_service or _consumer_misleading_claim:
         area = "consumer_protection_federal"
         jurisdiction = "federal"
         facts.append("purchase_for_personal_use")
@@ -825,9 +883,25 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                    "wont work", "defect", "faulty", "failed", "fault",
                                    "acceptable quality", "not of acceptable")):
             facts.append("goods_not_of_acceptable_quality")
-        if any(w in tl for w in ("misleading", "false advertising", "misrepresent", "described as new",
-                                   "advertised as")):
+        if _consumer_misleading_claim or any(w in tl for w in (
+                "misleading", "false advertising", "misrepresent", "described as new", "advertised as")):
             facts.append("trader_engages_in_misleading_conduct")
+        # Private/non-business sale — ACL guarantees only apply to goods sold
+        # in trade or commerce, not a casual sale between individuals. Added
+        # 2026-07, a real gap found via blind testing where a Facebook
+        # Marketplace purchase was wrongly given a full consumer-guarantee
+        # remedy. Clears any consumer-guarantee facts just added above and
+        # replaces them with the exclusion fact, so BFS can't reach a remedy
+        # outcome via a different path.
+        if any(w in tl for w in ("facebook marketplace", "gumtree", "private sale", "from a private seller",
+                                   "off a guy", "off a random", "off someone", "from a person selling",
+                                   "second-hand from a person", "casual sale")):
+            facts[:] = [f for f in facts if f not in (
+                "purchase_for_personal_use", "goods_not_of_acceptable_quality",
+                "consumer_guarantee_major_failure", "trader_attempts_to_exclude_consumer_guarantee",
+                "trader_engages_in_misleading_conduct", "service_not_rendered_with_due_care_and_skill",
+            )]
+            facts.append("private_sale_no_business_seller")
 
     # ── Debt & hardship ───────────────────────────────────────
     if any(w in tl for w in ("debt", "lender", "mortgage", "loan", "credit", "repayment", "hardship",
@@ -1000,10 +1074,25 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             # work_injury_occurred fact — BFS resolves to whichever fact's edge
             # is discovered first, so the specific seriously-injured-worker
             # outcome would otherwise lose to the generic weekly-payments one.
-            if wpi_m and int(wpi_m.group(1)) >= 30:
-                facts.append("whole_person_impairment_at_least_30_percent")
-            elif wpi_m and int(wpi_m.group(1)) < 30:
+            # Threshold updated 2026-07: 35% is the current physical-injury
+            # threshold (raised from 30% on 1 Jan 2023).
+            if wpi_m and int(wpi_m.group(1)) >= 35:
+                facts.append("whole_person_impairment_at_least_35_percent")
+            elif wpi_m and int(wpi_m.group(1)) < 35:
                 facts.append("not_seriously_injured_worker")
+            # General "will my payments stop / is that true" questions with no
+            # WPI figure stated — added 2026-07, a real gap found via blind
+            # testing (the generic work_injury_occurred fact below answered
+            # "you're eligible" without addressing the actual question asked).
+            elif any(w in tl for w in ("stop after", "cut off", "cease", "run out", "just stop",
+                                          "stops after some point", "unless it's really serious",
+                                          "unless really serious", "is that true", "how long can i",
+                                          "how long will i", "how long do i get")):
+                facts.append("worker_asks_about_payment_duration_cutoff")
+            if any(w in tl for w in ("deadline", "time limit", "how long do i have", "too late to claim",
+                                        "too late to file", "deadline to tell", "deadline to report",
+                                        "deadline to file", "when do i need to")):
+                facts.append("worker_asks_about_claim_deadline")
             facts.append("work_injury_occurred")
         if any(w in tl for w in ("refuse", "won't return", "refuses to come back", "not returning")):
             facts.append("worker_fails_return_to_work_obligations")
@@ -1125,6 +1214,24 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("activity_test_not_met")
         if any(w in tl for w in ("quit", "resigned", "left job", "left work", "walked out")):
             facts.append("voluntarily_left_employment_without_good_reason")
+        # Liquid Assets Waiting Period — added 2026-07, real gap found via
+        # blind testing (savings-vs-JobSeeker questions had no matching fact).
+        _lawp_context = any(w in tl for w in ("saved up", "in savings", "have saved", "got saved",
+                                                 "savings", "in the bank"))
+        _lawp_amount_m = _re.search(r'\$?(\d[\d,]*)\s*(?:saved|savings|in the bank)', tl) or \
+                          _re.search(r"i'?ve got about \$?(\d[\d,]*)", tl) or \
+                          _re.search(r'\$(\d[\d,]*)', tl)
+        if _lawp_context and _lawp_amount_m:
+            amount = int(_lawp_amount_m.group(1).replace(",", ""))
+            if amount > 5000:
+                facts.append("liquid_assets_exceed_reserve_threshold")
+        # Partner's income affecting JobSeeker — distinct from the claimant's
+        # own income (jobseeker_income_exceeds_income_free_area above); added
+        # 2026-07, this previously fell through with no fact at all.
+        if any(w in tl for w in ("partner", "spouse", "husband", "wife", "my partner's")) and \
+           any(w in tl for w in ("income", "earning", "earns", "picked up more shifts",
+                                    "picked up shifts", "works", "job", "wage", "salary")):
+            facts.append("partner_income_exceeds_free_area")
         # Started new job / income from work reduces JobSeeker
         if any(w in tl for w in ("started a new job", "got a job", "found work", "started work",
                                    "back to work", "working again", "new job")):
@@ -1208,17 +1315,32 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                    "ambos", "fire fighter", "emergency")):
             facts.append("offence_committed_against_police_officer_or_emergency_worker")
         if any(w in tl for w in ("bail", "remand", "custody", "released", "kept in custody")):
-            if any(w in tl for w in ("risk", "danger", "reoffend", "absconding", "flee")):
+            # More specific reversed-presumption case checked first — added
+            # 2026-07, a real gap found via blind testing where a DV-related
+            # IO-breach bail question wasn't addressing bail at all.
+            _dv_io_breach_bail = any(w in tl for w in ("intervention order", "ivo", "dvo",
+                                                          "domestic violence order", "protection order")) and \
+                                  any(w in tl for w in ("breach", "breaching", "breached", "violat")) and \
+                                  any(w in tl for w in ("shov", "hit", "punch", "kick", "grab", "assault",
+                                                          "violence", "violent", "hurt her", "hurt him"))
+            if _dv_io_breach_bail:
+                facts.append("arrested_for_dv_intervention_order_breach_involving_violence")
+            elif any(w in tl for w in ("risk", "danger", "reoffend", "absconding", "flee")):
                 facts.append("unacceptable_risk_of_reoffending_absconding_or_endangering_safety")
             else:
                 facts.append("no_unacceptable_risk_established")
 
     # ── Commercial Leases ─────────────────────────────────────
+    # "lease" as a bare substring matches "released" — real bug found via
+    # blind testing (a TV "just released" question got its jurisdiction
+    # silently corrupted to SA by this commercial-leases block). Word
+    # boundary required now, same category of substring trap CLAUDE.md
+    # already warns about for "age"/"mortgage".
     _commercial_trigger = any(w in tl for w in ("commercial lease", "retail lease", "shop lease",
                                                    "business lease", "key money", "shop premises",
                                                    "lease a shop", "lease premises", "office lease",
                                                    "disclosure statement")) or \
-                          (any(w in tl for w in ("landlord", "lease")) and
+                          (("landlord" in tl or _re.search(r'\blease\b', tl)) and
                            any(w in tl for w in ("business", "shop", "commercial", "retail",
                                                   "cafe", "office", "premises", "store")))
     if _commercial_trigger and "residential" not in tl and "house" not in tl and "apartment" not in tl:
@@ -1240,6 +1362,20 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("landlord_unreasonably_withholds_consent_to_assignment")
         if any(w in tl for w in ("outgoing", "water", "rates", "electricity", "common area")):
             facts.append("outgoings_not_specified_in_lease")
+        # Added 2026-07 — real gaps found via blind testing: basic
+        # applicability-threshold and minimum-term questions had no matching
+        # facts at all despite being squarely in this domain.
+        _annual_rent_m = _re.search(r'\$(\d[\d,]*)\s*(?:a|per|/)\s*year', tl)
+        if _annual_rent_m and any(w in tl for w in ("protect", "threshold", "covered", "apply to me",
+                                                        "does the act", "am i covered", "in scope")):
+            annual_rent = int(_annual_rent_m.group(1).replace(",", ""))
+            if annual_rent <= 420000:
+                facts.append("commercial_lease_rent_within_prescribed_threshold")
+        _term_years_m = _re.search(r'(\d+)\s*year\s*lease', tl)
+        if _term_years_m and any(w in tl for w in ("minimum term", "entitled to", "allowed to do that",
+                                                       "have to give me", "only wants to give")):
+            if int(_term_years_m.group(1)) < 5 and "certificate" not in tl and "waiver" not in tl:
+                facts.append("commercial_lease_term_less_than_5_years_no_waiver_certificate")
 
     if not facts:
         return None
@@ -1685,6 +1821,7 @@ def _select_best_outcome(
         # in the graph and would otherwise win via BFS depth alone.
         if o == "ongoing_weekly_payments_eligible":
             if "whole_person_impairment_at_least_30_percent" in fact_set or \
+               "whole_person_impairment_at_least_35_percent" in fact_set or \
                any(w in tl for w in ("whole person impairment", "wpi", "seriously injured")):
                 s += 15
         # A major consumer-guarantee failure entitles the consumer to elect a

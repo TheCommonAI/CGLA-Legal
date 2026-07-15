@@ -102,7 +102,7 @@ _DOMAIN_TO_CONDITIONS: Dict[str, List[str]] = {
         "equal_opportunity_sa",
     ],
     "wills": [
-        "wills_sa",
+        "wills_sa", "wills_sa_2025",
     ],
     "legal_aid": [
         "legal_aid_application", "legal_aid_sa",

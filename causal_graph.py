@@ -345,6 +345,9 @@ class LegalCausalGraph:
         "_not_apply",                # rta_does_not_apply (boarder/lodger)
         "_despite_sale",             # tenancy_continues_despite_sale
         "_without_written_agreement", # tenancy_valid_without_written_agreement
+        "_rule_explained",           # general "what's the rule" answers (payment cutoffs, deadlines)
+        "_excluded_from_acl",        # private/non-business sales fall outside consumer guarantees
+        "_special_circumstances_required", # reversed bail presumption (DV intervention order breach)
     )
 
     def _is_terminal_outcome(self, node: str) -> bool:

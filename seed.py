@@ -648,6 +648,26 @@ def seed_legal_priors() -> List[Dict]:
             "jurisdiction": "SA",
             "source": "Intervention Orders (Prevention of Abuse) Act 2009 (SA) s.18(1)(b)",
         },
+        # Added 2026-07 — real gap found via blind testing (a common question:
+        # "does my IO just expire?"). Substance verified against secondary
+        # sources (a final IO continues indefinitely until varied/revoked by
+        # a court; the order specifies the earliest date, 12+ months out,
+        # that the respondent may apply to vary/revoke it) but I could not
+        # independently pin down the exact section number from a primary
+        # source — flagged for legal review rather than cited with false
+        # confidence.
+        {
+            "cause": "victim_asks_whether_final_io_expires",
+            "effect": "final_io_duration_rule_explained",
+            "condition": "family_violence",
+            "confidence": 0.75,
+            "provenance": "prior_knowledge",
+            "verified": False,
+            "valid_from": None,
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Intervention Orders (Prevention of Abuse) Act 2009 (SA) — a final intervention order continues indefinitely until varied or revoked by a court; exact section not independently pinned down, flagged for legal review",
+        },
 
         # ══════════════════════════════════════════════════════════════════════
         # AUSTRALIAN CONSUMER LAW (Schedule 2, CCA 2010 Cth) — CONSUMER GUARANTEES
@@ -664,6 +684,21 @@ def seed_legal_priors() -> List[Dict]:
             "valid_until": None,
             "jurisdiction": "federal",
             "source": "Australian Consumer Law s.54 — acceptable quality guarantee",
+        },
+        # Added 2026-07, real gap found via blind testing — a private
+        # Facebook Marketplace sale was wrongly given a full consumer
+        # guarantee remedy. ACL guarantees only attach to goods supplied in
+        # trade or commerce.
+        {
+            "cause": "private_sale_no_business_seller",
+            "effect": "consumer_guarantee_excluded_from_acl",
+            "condition": "consumer_purchase",
+            "confidence": 0.92,
+            "provenance": "statute_parsed",
+            "valid_from": None,
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Competition and Consumer Act 2010 (Cth) s.2, s.131 — the Australian Consumer Law only applies to conduct in trade or commerce; a casual private sale between individuals is not covered",
         },
         # Goods not fit for disclosed purpose
         {
@@ -848,12 +883,26 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "employee_has_contract_of_service", "effect": "worker_status_valid", "condition": "workers_comp_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.7", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
         {"cause": "independent_contractor_status", "effect": "worker_status_invalid", "condition": "workers_comp_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.7", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
         {"cause": "work_injury_occurred", "effect": "weekly_payments_eligible", "condition": "workers_comp_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.18, s.32", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
-        {"cause": "whole_person_impairment_at_least_30_percent", "effect": "seriously_injured_worker_status", "condition": "workers_comp_sa", "confidence": 0.97, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.58", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
+        # CORRECTED 2026-07: the physical-injury WPI threshold for "seriously
+        # injured worker" status rose from 30% to 35% from 1 Jan 2023 (the
+        # psychiatric-injury threshold stayed at 30%, but the graph has no
+        # injury-type fact to hang that distinction on, so this models the
+        # more common physical-injury case). Verified against Return to Work
+        # Act reform coverage (Turner Freeman / RTWSA) — the 30% edge below is
+        # kept only as the pre-2023 historical rule.
+        {"cause": "whole_person_impairment_at_least_30_percent", "effect": "seriously_injured_worker_status", "condition": "workers_comp_sa", "confidence": 0.97, "provenance": "statute_parsed", "source": "Return to Work Act 2014 (SA) s.58 — pre-2023 physical-injury WPI threshold, superseded", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": "2022-12-31"},
+        {"cause": "whole_person_impairment_at_least_35_percent", "effect": "seriously_injured_worker_status", "condition": "workers_comp_sa", "confidence": 0.97, "provenance": "statute_parsed", "source": "Return to Work Act 2014 (SA) s.58 — physical-injury WPI threshold raised to 35% from 1 January 2023", "jurisdiction": "SA", "valid_from": "2023-01-01", "valid_until": None},
         {"cause": "seriously_injured_worker_status", "effect": "ongoing_weekly_payments_eligible", "condition": "workers_comp_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.58", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
         {"cause": "not_seriously_injured_worker", "effect": "weekly_payments_cease_after_2_years_valid", "condition": "workers_comp_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.33", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
         {"cause": "not_seriously_injured_worker", "effect": "medical_expenses_capped_valid", "condition": "workers_comp_sa", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.56", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
         {"cause": "worker_fails_return_to_work_obligations", "effect": "compensation_breach", "condition": "workers_comp_sa", "confidence": 0.88, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.65", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
         {"cause": "employer_fails_to_notify_within_5_business_days", "effect": "employer_notification_breach", "condition": "workers_comp_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Return to Work Act 2014 (SA) s.54", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
+        # Added 2026-07 — general "what's the rule" questions (no specific WPI
+        # or timeframe asserted), found missing via blind testing. These are
+        # informational-rule edges, distinct from asserting the worker's own
+        # specific status.
+        {"cause": "worker_asks_about_payment_duration_cutoff", "effect": "weekly_payments_104_week_cutoff_rule_explained", "condition": "workers_comp_sa", "confidence": 0.9, "provenance": "statute_parsed", "source": "Return to Work Act 2014 (SA) s.33 (104-week cutoff) and s.58 (seriously injured worker exception — 35% WPI physical / 30% WPI psychiatric, from 1 Jan 2023)", "jurisdiction": "SA", "valid_from": "2023-01-01", "valid_until": None},
+        {"cause": "worker_asks_about_claim_deadline", "effect": "workers_comp_claim_deadline_rule_explained", "condition": "workers_comp_sa", "confidence": 0.9, "provenance": "statute_parsed", "source": "Return to Work Act 2014 (SA) s.30 — claim must generally be made within 6 months of the entitlement arising; notify employer as soon as practicable", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
 
         # ══════════════════════════════════════════════════════════════════════
         # DISCRIMINATION — Equal Opportunity Act 1984 (SA)
@@ -890,7 +939,14 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "testator_failed_to_make_adequate_provision_for_child", "effect": "family_provision_claim_eligible", "condition": "wills_sa", "confidence": 0.93, "provenance": "statute_parsed", "source": "Succession Act 2023 (SA) s.116(1) — inadequate provision for proper maintenance", "jurisdiction": "SA", "valid_from": "2025-01-01", "valid_until": None},
         {"cause": "family_provision_application_within_6_months_of_probate", "effect": "family_provision_claim_valid", "condition": "wills_sa", "confidence": 0.93, "provenance": "statute_parsed", "source": "Succession Act 2023 (SA) s.118(1) — 6 month time limit from grant of probate/letters of administration", "jurisdiction": "SA", "valid_from": "2025-01-01", "valid_until": None},
         {"cause": "family_provision_application_after_6_months_of_probate", "effect": "family_provision_claim_out_of_time", "condition": "wills_sa", "confidence": 0.93, "provenance": "statute_parsed", "source": "Succession Act 2023 (SA) s.118(1)-(2) — out of time unless court extends (only for undistributed assets)", "jurisdiction": "SA", "valid_from": "2025-01-01", "valid_until": None},
-        {"cause": "person_dies_without_valid_will", "effect": "estate_distributed_by_intestacy", "condition": "wills_sa", "confidence": 0.98, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.72", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        # CORRECTED 2026-07: same issue as the family provision citation fixed
+        # earlier this session — intestacy distribution moved from the
+        # Administration and Probate Act 1919 (SA) to the Succession Act 2023
+        # (SA) from 1 Jan 2025 (surviving spouse/partner gets the first
+        # $120,000 plus household chattels, remainder split with children
+        # under the statutory formula — up from $100,000 under the old Act).
+        {"cause": "person_dies_without_valid_will", "effect": "estate_distributed_by_intestacy", "condition": "wills_sa", "confidence": 0.98, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.72 — repealed by Succession Act 2023 (SA) from 1 Jan 2025", "jurisdiction": "SA", "valid_from": None, "valid_until": "2024-12-31"},
+        {"cause": "person_dies_without_valid_will", "effect": "estate_distributed_by_intestacy", "condition": "wills_sa_2025", "confidence": 0.98, "provenance": "statute_parsed", "source": "Succession Act 2023 (SA) ss.105-108 — surviving spouse/partner receives the first $120,000 plus household chattels, remainder shared with children under the statutory formula", "jurisdiction": "SA", "valid_from": "2025-01-01", "valid_until": None},
         {"cause": "no_grant_of_probate_obtained", "effect": "executor_cannot_deal_with_estate", "condition": "wills_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.8", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
 
         # ══════════════════════════════════════════════════════════════════════
@@ -902,18 +958,38 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "landlord_unreasonably_withholds_consent_to_assignment", "effect": "tenant_may_assign_without_consent", "condition": "commercial_leases_sa", "confidence": 0.91, "provenance": "prior_knowledge", "source": "Retail and Commercial Leases Act 1995 (SA) s.31", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "commercial_lease_dispute_not_referred_to_small_business_commissioner", "effect": "court_proceedings_premature", "condition": "commercial_leases_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Retail and Commercial Leases Act 1995 (SA) s.49", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "key_money_demanded_by_landlord", "effect": "key_money_demand_unlawful", "condition": "commercial_leases_sa", "confidence": 0.96, "provenance": "prior_knowledge", "source": "Retail and Commercial Leases Act 1995 (SA) s.74", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        # Added 2026-07, real gaps found via blind testing — the Act's basic
+        # applicability threshold and minimum-term protection had no edges at
+        # all despite being squarely in scope. Verified against Mellor Olsson
+        # Lawyers / Mondaq coverage of the 1 July 2025 threshold increase and
+        # austlii for ss.20B/20K.
+        {"cause": "commercial_lease_rent_within_prescribed_threshold", "effect": "commercial_lease_act_protection_available", "condition": "commercial_leases_sa", "confidence": 0.92, "provenance": "statute_parsed", "source": "Retail and Commercial Leases Act 1995 (SA) s.4(2)(a), threshold prescribed at $420,000 p.a. (excl. GST) by Retail and Commercial Leases Regulations 2010 (SA) reg 3A, from 1 July 2025", "jurisdiction": "SA", "valid_from": "2025-07-01", "valid_until": None},
+        {"cause": "commercial_lease_term_less_than_5_years_no_waiver_certificate", "effect": "lease_term_below_minimum_invalid", "condition": "commercial_leases_sa", "confidence": 0.9, "provenance": "statute_parsed", "source": "Retail and Commercial Leases Act 1995 (SA) s.20B — minimum 5-year term guarantee; s.20K — only overridden by a certified exclusionary clause (independent legal advice required)", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
 
         # ══════════════════════════════════════════════════════════════════════
         # SOCIAL SECURITY — Social Security Act 1991 (Cth)
         # ══════════════════════════════════════════════════════════════════════
         {"cause": "jobseeker_income_exceeds_income_free_area", "effect": "jobseeker_payment_reduced", "condition": "social_security", "confidence": 0.94, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.1067", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
         {"cause": "activity_test_not_met", "effect": "jobseeker_payment_suspended", "condition": "social_security", "confidence": 0.94, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.593", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
-        {"cause": "voluntarily_left_employment_without_good_reason", "effect": "jobseeker_waiting_period_applies", "condition": "social_security", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.593(1)(d)", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
+        # Same "_applies" vs "_applied" terminal-suffix bug as the LAWP edge
+        # above — this pre-existing node was silently non-terminal, found
+        # while re-testing the LAWP fix (this fact co-occurs with it).
+        {"cause": "voluntarily_left_employment_without_good_reason", "effect": "jobseeker_waiting_period_applied", "condition": "social_security", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.593(1)(d)", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
         {"cause": "age_pension_age_reached_and_10_years_residency", "effect": "age_pension_potentially_eligible", "condition": "social_security", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.23(1)", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
         {"cause": "assets_exceed_pension_assets_limit", "effect": "age_pension_ineligible", "condition": "social_security", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.1064", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
         {"cause": "centrelink_overpayment_received", "effect": "centrelink_debt_raised", "condition": "social_security", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.66A", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
         {"cause": "centrelink_decision_adverse", "effect": "internal_review_available", "condition": "social_security", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.80", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
         {"cause": "centrelink_internal_review_unsuccessful", "effect": "aat_appeal_available", "condition": "social_security", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.80", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
+        # Added 2026-07, verified against Services Australia + s.598 directly.
+        # NOTE: effect ends in "_applied" not "_applies" — TERMINAL_SUFFIXES
+        # only matches the past-tense form; "_applies" silently made this
+        # node non-terminal (found via direct re-testing after adding it).
+        {"cause": "liquid_assets_exceed_reserve_threshold", "effect": "liquid_assets_waiting_period_applied", "condition": "social_security", "confidence": 0.92, "provenance": "statute_parsed", "source": "Social Security Act 1991 (Cth) s.598 — Liquid Assets Waiting Period: $5,000 single / $10,000 partnered reserve, ~1 week per $500 (single) or $1,000 (partnered) above it, capped at 13 weeks", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
+        # Distinct from activity_test_not_met -> jobseeker_payment_suspended
+        # (a punitive compliance action) — a partner-income-test reduction is
+        # a normal means-test outcome, not a suspension. Bug found via blind
+        # testing: this was previously misrouting into the suspended outcome.
+        {"cause": "partner_income_exceeds_free_area", "effect": "jobseeker_payment_reduced", "condition": "social_security", "confidence": 0.9, "provenance": "statute_parsed", "source": "Social Security Act 1991 (Cth) Pt 3.10 — partner income test; payment reduces 60c per dollar of partner income above the free area, can cut out entirely", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
 
         # ══════════════════════════════════════════════════════════════════════
         # CRIMINAL LAW BASICS — Criminal Law Consolidation Act 1935 (SA)
@@ -927,8 +1003,24 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "offence_committed_against_police_officer_or_emergency_worker", "effect": "aggravated_offence_committed", "condition": "criminal_sa", "confidence": 0.94, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.170A", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "acted_in_reasonable_self_defence", "effect": "not_criminally_responsible", "condition": "criminal_sa", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.267", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "self_defence_response_not_reasonable", "effect": "self_defence_fails", "condition": "criminal_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.267", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "unacceptable_risk_of_reoffending_absconding_or_endangering_safety", "effect": "bail_denied", "condition": "criminal_sa", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.336", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "no_unacceptable_risk_established", "effect": "bail_granted", "condition": "criminal_sa", "confidence": 0.88, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.336", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        # CORRECTED 2026-07: these two edges cited "Criminal Law Consolidation
+        # Act 1935 (SA) s.336" — verified this section doesn't govern bail at
+        # all. SA bail is governed by the Bail Act 1985 (SA) s.10 (presumption
+        # in favour of bail unless there's "good reason" to refuse — risk of
+        # reoffending/absconding/interfering with witnesses/breaching an IO,
+        # or the applicant's own need for protection). Note SA law uses "good
+        # reason", not "unacceptable risk" — that phrasing is actually NSW
+        # terminology (Bail Act 2013 (NSW)) that had been imported here
+        # incorrectly; kept the existing fact names since the underlying
+        # substance (these are valid reasons to refuse bail) is still right,
+        # only the citation was wrong.
+        {"cause": "unacceptable_risk_of_reoffending_absconding_or_endangering_safety", "effect": "bail_denied", "condition": "criminal_sa", "confidence": 0.9, "provenance": "statute_parsed", "source": "Bail Act 1985 (SA) s.10 — presumption in favour of bail displaced by good reason to refuse (risk of reoffending, absconding, interfering with witnesses, or need for the applicant's own protection)", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "no_unacceptable_risk_established", "effect": "bail_granted", "condition": "criminal_sa", "confidence": 0.88, "provenance": "statute_parsed", "source": "Bail Act 1985 (SA) s.10 — presumption in favour of bail applies where no good reason to refuse is established", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        # Added 2026-07, real gap found via blind testing: a bail question
+        # about a DV-related intervention-order breach was answering
+        # "criminal_offence_committed" instead of addressing bail at all, and
+        # the graph had no edge reflecting the reversed presumption reform.
+        {"cause": "arrested_for_dv_intervention_order_breach_involving_violence", "effect": "bail_special_circumstances_required", "condition": "criminal_sa", "confidence": 0.92, "provenance": "statute_parsed", "source": "Bail Act 1985 (SA) s.10A; Intervention Orders (Prevention of Abuse) Act 2009 (SA) s.31(2aa)(b) — reversed presumption against bail for breach of a domestic violence intervention order involving actual or threatened physical violence, applicant must show special circumstances; if bail is granted, home detention and electronic monitoring conditions are mandatory. Applies to offending on/after 1 Oct 2024.", "jurisdiction": "SA", "valid_from": "2024-10-01", "valid_until": None},
         # Added 2026-07 — verified against austlii/SA Law Handbook. Image-based
         # abuse ("threatening to post private photos") was previously outside_scope
         # despite this being squarely SA criminal law.
@@ -988,7 +1080,13 @@ def seed_legal_priors() -> List[Dict]:
 
         # Casual conversion: a casual employed 12 months who has worked a regular
         # pattern for the last 6 is entitled to be offered / may request conversion.
-        {"cause": "casual_employed_12_months_with_regular_pattern", "effect": "casual_conversion_entitlement_eligible", "condition": "employment_rights_federal", "confidence": 0.85, "provenance": "prior_knowledge", "source": "Fair Work Act 2009 (Cth) s.66B–66F — casual conversion", "jurisdiction": "federal", "valid_from": "2021-03-27", "valid_until": None},
+        # CORRECTED 2026-07: the s.66B-66F "offer/request" scheme this cited was
+        # replaced by the "employee choice" pathway (s.66AAB) from 26 Aug 2024,
+        # which lowered the threshold to 6 months (12 for a small business) —
+        # added as a new edge below rather than overwritten, since some users
+        # may still be asking about pre-Aug-2024 conduct.
+        {"cause": "casual_employed_12_months_with_regular_pattern", "effect": "casual_conversion_entitlement_eligible", "condition": "employment_rights_federal", "confidence": 0.85, "provenance": "prior_knowledge", "source": "Fair Work Act 2009 (Cth) s.66B-66F — casual conversion (superseded 26 Aug 2024 by the employee choice pathway, s.66AAB)", "jurisdiction": "federal", "valid_from": "2021-03-27", "valid_until": "2024-08-25"},
+        {"cause": "casual_employed_6_months_with_regular_pattern", "effect": "casual_conversion_entitlement_eligible", "condition": "employment_rights_federal", "confidence": 0.9, "provenance": "statute_parsed", "source": "Fair Work Act 2009 (Cth) s.66AAB — 'employee choice' pathway: a casual employed 6+ months (12+ for a small business) who believes they no longer meet the definition of casual employee may give written notice to convert", "jurisdiction": "federal", "valid_from": "2024-08-26", "valid_until": None},
 
         # Consumer guarantee for services: services must be rendered with due care and
         # skill (ACL s.60). Shoddy work breaches the guarantee → consumer remedy.
