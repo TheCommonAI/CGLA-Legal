@@ -331,6 +331,34 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                     facts.append("bond_exceeds_4_weeks_rent")
                 else:
                     facts.append("bond_within_4_weeks_rent")
+        # Bond not returned / refund disputed (added 2026-07 — RTA s.63)
+        if any(w in tl for w in ("bond back", "return my bond", "returned my bond", "returned the bond",
+                                   "return the bond", "give my bond back", "give me my bond back",
+                                   "bond hasn't been returned", "bond has not been returned",
+                                   "bond not returned", "withholding my bond", "keeping my bond",
+                                   "won't give my bond", "wont give my bond", "refuses to return",
+                                   "haven't got my bond", "hasn't returned the bond")):
+            facts.append("bond_return_disputed_by_landlord")
+        # Sale of a tenanted property (added 2026-07 — RTA s.71A)
+        if any(w in tl for w in ("selling the house", "selling the property", "selling my rental",
+                                   "is selling", "put the property on the market", "property is for sale",
+                                   "house is for sale", "selling the place", "sell the property",
+                                   "landlord is selling", "landlord's selling")):
+            facts.append("landlord_selling_property")
+        # No written tenancy agreement (added 2026-07 — RTA s.49)
+        if any(w in tl for w in ("without a lease", "no lease", "never signed a lease",
+                                   "don't have a lease", "dont have a lease", "no written agreement",
+                                   "never had a written agreement", "never signed anything",
+                                   "no tenancy agreement", "just a verbal agreement",
+                                   "renting without a lease")):
+            facts.append("no_written_tenancy_agreement")
+        # One of several co-tenants vacates, leaving rent liability (added 2026-07 —
+        # RTA joint & several liability; see seed.py note on citation confidence)
+        if any(w in tl for w in ("housemate moved out", "roommate moved out", "flatmate moved out",
+                                   "co-tenant moved out", "other tenant moved out", "housemate left",
+                                   "flatmate left", "roommate left")) and \
+           any(w in tl for w in ("rent", "bond", "landlord")):
+            facts.append("one_of_joint_tenants_vacates")
         # Notice period days
         notice_days_m = _re.search(r'(\d+)\s*day', tl)
         if notice_days_m:
@@ -467,13 +495,16 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "unfair dismiss", "let go", "let me go", "lost my job",
                                "got fired", "been fired", "got sacked", "got dismissed",
                                "fired by text", "fired via text", "fired over text",
-                               "fired me", "sacked me", "dismissed me",
+                               "fired me", "sacked me", "dismissed me", "legal firing",
                                "job terminated", "employment terminated",
                                "probation", "on probation", "during probation",
                                "threaten to fire", "threatening to fire", "threatened to fire",
                                "threatens to fire", "threaten to sack", "threatening to sack",
                                "forced to resign", "forced to quit", "had to resign", "made to resign",
-                               "resigned because", "quit because", "constructive dismissal")):
+                               "resigned because", "quit because", "constructive dismissal",
+                               "don't bother coming in", "dont bother coming in",
+                               "not to come in", "not to come back", "no longer needed",
+                               "not needed anymore", "no longer required")):
         area = "unfair_dismissal_federal"
         jurisdiction = "federal"
         # Word-form month lookup (handles "three months", "four months" etc.)
@@ -559,6 +590,31 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if any(w in tl for w in ("probation", "on probation", "during probation", "probationary",
                                    "just started", "only started", "first few weeks", "first week")):
             facts.append("dismissed_during_probation_or_minimum_period")
+        # Base case fallback (added 2026-07): a dismissal was mentioned but none
+        # of the more specific facts above matched (no redundancy, no procedure
+        # detail, no adverse action, no probation/tenure issue) — e.g. "told not
+        # to bother coming in anymore" with no further detail. Still the core
+        # unfair dismissal test (FWA s.385). Appended last so any more specific
+        # fact already added is discovered first in BFS and produces the more
+        # specific terminal.
+        # Gated on actual dismissal wording, NOT the full outer trigger list —
+        # that list also includes softer phrases like "lost my job" (fired D003/
+        # D005 mortgage-hardship regressions: "lost my job" is background context
+        # in a debt question, not a dismissal complaint, and shouldn't alone imply
+        # an unfair dismissal claim).
+        _plain_dismissal_language = any(w in tl for w in (
+            "fired", "dismissed", "sacked", "let go", "let me go",
+            "job terminated", "employment terminated", "dismissal", "dismiss",
+            "don't bother coming in", "dont bother coming in",
+            "not to come in", "not to come back", "no longer needed",
+            "not needed anymore", "no longer required", "legal firing"))
+        if _plain_dismissal_language and not any(f in facts for f in (
+                "dismissal_is_genuine_redundancy", "employer_fails_to_follow_dismissal_procedure",
+                "employer_takes_adverse_action_for_exercising_workplace_right",
+                "employee_forced_to_resign_by_employer_conduct",
+                "dismissed_during_probation_or_minimum_period",
+                "employed_less_than_6_months", "employed_less_than_12_months")):
+            facts.append("employer_dismisses_employee_without_valid_reason")
 
     # ── Employment rights (wages, overtime, contracts) ─────────
     if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
@@ -664,11 +720,21 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         # contact-prohibition fact so BFS resolves to the breach outcome
         # (criminal_offence_committed) rather than the weaker condition-sought
         # outcome when both apply.
-        _existing_order = ("in place" in tl or "already have" in tl or "existing order" in tl or
-                any(w in tl for w in ("i have", "we have", "there is an order", "order against",
-                                      "an ivo", "a dvo", "an order", "despite an intervention order",
-                                      "despite the order", "despite an order", "despite a dvo",
-                                      "despite an ivo")))
+        # NOTE: this used to also match bare "order against", "an order", "i have",
+        # "we have" — far too generic ("I want a restraining order against my ex"
+        # was misread as an order already existing). Tightened 2026-07 to require
+        # an explicit already-exists qualifier.
+        _existing_order = any(w in tl for w in (
+            "already have an order", "already has an order", "already have an ivo",
+            "already has an ivo", "already have a dvo", "already has a dvo",
+            "existing order", "existing ivo", "existing dvo",
+            "order is in place", "order in place", "ivo in place", "dvo in place",
+            "there is an order", "there's an order", "currently have an order",
+            "i have an order", "i have a dvo", "i have an ivo", "i have a protection order",
+            "i have a family violence order", "i have an intervention order",
+            "we have an order", "we have a dvo", "we have an ivo",
+            "despite an intervention order", "despite the order", "despite an order",
+            "despite a dvo", "despite an ivo"))
         _contact_occurred = any(w in tl for w in (
             "turned up", "showed up", "came near", "came outside", "outside my house",
             "at my house", "kept texting", "texted me", "text me", "called me",
@@ -693,9 +759,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("victim_applies_to_court_for_intervention_order")
             facts.append("interim_intervention_order_in_place")
         # Existing IVO already in place (for exclusion-from-home questions only)
-        if ("in place" in tl or "already have" in tl or "existing order" in tl or
-                any(w in tl for w in ("i have", "we have", "there is an order", "order against",
-                                      "an ivo", "a dvo", "an order"))):
+        if _existing_order:
             facts.append("interim_intervention_order_in_place")
         # "Remove my partner / get them out" → police IVO + exclusion path
         if any(w in tl for w in ("remove", "removed", "kick out", "get out", "get them out",
@@ -800,7 +864,9 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             jurisdiction = "SA"
             area = "debt_hardship_sa"
         if any(w in tl for w in ("harass", "threaten", "midnight", "abuse", "coerce", "intimidat",
-                                   "tell my employer", "contact my employer", "embarrass")):
+                                   "tell my employer", "contact my employer", "embarrass",
+                                   "called my workplace", "called my work", "told my coworkers",
+                                   "told my colleagues", "told my co-workers")):
             facts.append("debt_collector_uses_harassment_or_coercion")
             # Remove any assault facts that may have fired on "threatened" above
             facts[:] = [f for f in facts if f != "victim_caused_to_apprehend_immediate_unlawful_force"]
@@ -1074,9 +1140,30 @@ def _keyword_facts(text: str) -> Optional[Dict]:
            "centrelink_internal_review_unsuccessful" not in facts:
             facts.append("centrelink_decision_adverse")
 
+    # ── Image-based abuse (added 2026-07 — Summary Offences Act 1953 (SA) s.26DA) ─
+    if any(w in tl for w in ("post my private photos", "post private photos", "share my private photos",
+                               "post my photos", "post my intimate", "post my nude",
+                               "post the photos", "post my images", "share my nudes",
+                               "distribute my private photos", "leak my photos")) and \
+       any(w in tl for w in ("threat", "unless", "if i don't", "if i dont", "or i'll", "or he'll", "or she'll")):
+        area = "criminal_sa"
+        jurisdiction = "SA"
+        facts.append("person_threatens_to_distribute_invasive_image")
+
     # ── Criminal Law ──────────────────────────────────────────
     # Exclude debt harassment context from criminal block (threatened = debt threat, not assault)
     _is_debt_harassment = any(w in tl for w in ("debt collector", "collector called", "debt collection"))
+    # Bug fixed 2026-07: "he hasn't technically hit me" was matched as a bare "hit"
+    # substring with no negation check, fabricating an assault that the user
+    # explicitly said didn't happen. Catches a negation word up to 3 words before
+    # a force verb (handles "hasn't technically hit me", "never punched", etc).
+    _force_negated = bool(_re.search(
+        r"\b(?:hasn'?t|haven'?t|didn'?t|did\s+not|never|doesn'?t|does\s+not)\b"
+        r"(?:\s+\w+){0,3}\s+"
+        r"(?:hit|hitting|punch(?:ed|ing)?|kick(?:ed|ing)?|push(?:ed|ing)?|struck|"
+        r"shove(?:d|ing)?|assault(?:ed|ing)?)\b",
+        tl,
+    ))
     if not _is_debt_harassment and any(w in tl for w in (
             "assault", "hit", "punched", "kicked", "threatened", "steal", "theft",
             "stole", "shoplifting", "shoplifted", "self-defence", "self defence",
@@ -1097,7 +1184,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                                   "shoved him away", "shoved them away", "shoved her away",
                                                   "pushed him away", "pushed them away", "pushed her away")) \
                         and not any(w in tl for w in ("i grabbed", "i punched", "i attacked", "i hit them first"))
-        if any(w in tl for w in ("hit", "punch", "kick", "push", "struck", "shoved",
+        if not _force_negated and any(w in tl for w in ("hit", "punch", "kick", "push", "struck", "shoved",
                                    "touched without consent", "fight", "assault")):
             if is_self_defence:
                 # Self-defence: add self-defence FIRST so BFS resolves to not_committed

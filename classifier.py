@@ -40,8 +40,16 @@ _DOMAIN_TRIGGERS: List[tuple] = [
                            "standing desk", "accommodat", "disability discrimination"]),
     ("criminal",          ["assault", "shoplifting", "theft", "bail", "arrested", "charged with",
                            "self-defence", "self defence", "police custody", "criminal charge",
-                           "stole", "stolen", "in custody", "remand"]),
-    ("wills",             ["will ", " will.", "estate", "executor", "inheritance", "intestacy",
+                           "stole", "stolen", "in custody", "remand",
+                           "threatening to post", "threatened to post", "post my private photos",
+                           "post private photos", "private photos online", "intimate images",
+                           "invasive image", "nude photos", "blackmail", "extort"]),
+    # NOTE: bare "estate" was removed as a trigger 2026-07 — it matched "real estate
+    # agent" and mis-routed tenancy bond questions into the wills domain (a
+    # substring trap of the same kind flagged in CLAUDE.md for "age"/"mortgage").
+    # "inherit" (not just "inheritance") added to catch "I inherited ..." phrasing.
+    ("wills",             ["will ", " will.", "deceased estate", "the estate of", "estate of the",
+                           "administer the estate", "executor", "inherit", "intestacy",
                            "probate", "testamentary", "beneficiary", "died without a will",
                            "family provision", "left out of"]),
     ("consumer",          ["refund", "warranty", "consumer guarantee", "bought a ", "purchased a ",
@@ -58,7 +66,9 @@ _DOMAIN_TRIGGERS: List[tuple] = [
                            "adverse action", "parental leave", "induction module",
                            "my employer", "my boss", "workplace right",
                            "casual worker", "casual employee", "let me go", "let go",
-                           "contractor", "work modules", "worked there for"]),
+                           "contractor", "work modules", "worked there for",
+                           "workplace bullying", "bullying complaint", "bullied at work",
+                           "demoted"]),
     ("tenancy",           ["landlord", "tenant", "rent", "rental", "bond", "evict",
                            "notice to vacate", "periodic tenancy", "fixed term lease",
                            "inspect my", "inspections"]),

@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="theme-color" content="#282624">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23282624'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' fill='%23EDE9E1' text-anchor='middle'%3E%C2%A7%3C/text%3E%3C/svg%3E">
+  <title>CGLA-Legal &middot; Graph</title>
+  <script src="https://unpkg.com/vis-network@9.1.9/standalone/umd/vis-network.min.js"></script>
+  <style>
+    @font-face {
+      font-family: 'Wild Pines Park';
+      src: url('/static/fonts/WildPinesPark-Regular.woff2') format('woff2'),
+           url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
+      font-weight: 400; font-style: normal;
+    }
+    @font-face {
+      font-family: 'Notemakers Mark';
+      src: url('/static/fonts/NotemakersMark-Regular.woff2') format('woff2'),
+           url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
+      font-weight: 400; font-style: normal;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body { font-family: 'Notemakers Mark', Georgia, serif; background: #1F1D1B;
+           color: #EDE9E1; font-size: 15px; overflow: hidden; }
+    h1 { font-family: 'Wild Pines Park', Georgia, serif; font-size: 1.3rem;
+         font-weight: 400; }
+    .sub { font-size: 0.72rem; color: rgba(237,233,225,0.4); }
+    .layout { display: grid; grid-template-columns: 1fr 340px; height: 100vh; }
+    .main { position: relative; display: flex; flex-direction: column; min-width: 0; }
+    #graph { flex: 1; min-height: 0; background: #171615; }
+    .topbar { display: flex; align-items: baseline; justify-content: space-between;
+              padding: 0.9rem 1.2rem; border-bottom: 1px solid rgba(237,233,225,0.1); }
+    .sidebar { border-left: 1px solid rgba(237,233,225,0.1); padding: 1rem 1.1rem;
+               overflow-y: auto; display: flex; flex-direction: column; gap: 1.1rem; }
+    .panel { border: 1px solid rgba(237,233,225,0.12); padding: 0.85rem; }
+    .panel h2 { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase;
+                color: rgba(237,233,225,0.5); margin-bottom: 0.6rem; font-family: inherit; font-weight: 400; }
+    input[type=text] { width: 100%; background: #171615; border: 1px solid rgba(237,233,225,0.2);
+           color: #EDE9E1; padding: 0.5rem 0.6rem; font-family: inherit; font-size: 0.82rem; }
+    input[type=text]:focus { outline: none; border-color: rgba(146,180,200,0.6); }
+    .btn { background: none; border: 1px solid rgba(237,233,225,0.3); color: #EDE9E1;
+           padding: 5px 11px; font-size: 0.72rem; cursor: pointer; font-family: inherit; margin-top: 0.5rem; }
+    .btn:hover { background: rgba(237,233,225,0.08); }
+    .btn.primary { border-color: rgba(146,180,200,0.6); color: #92B4C8; }
+    .legend { display: flex; flex-direction: column; gap: 0.4rem; font-size: 0.75rem; }
+    .legend .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 0.5rem; }
+    .stat { font-size: 0.72rem; color: rgba(237,233,225,0.5); }
+    .stat b { color: #EDE9E1; font-size: 0.95rem; }
+    .empty { font-size: 0.75rem; color: rgba(237,233,225,0.35); font-style: italic; }
+    .edge-detail { font-size: 0.78rem; line-height: 1.5; }
+    .edge-detail .row { margin-bottom: 0.45rem; }
+    .edge-detail .k { color: rgba(237,233,225,0.45); font-size: 0.65rem; letter-spacing: 0.05em; text-transform: uppercase; }
+    .path-step { font-size: 0.76rem; padding: 0.4rem 0; border-bottom: 1px solid rgba(237,233,225,0.07); }
+    .path-step:last-child { border-bottom: none; }
+    .trust-badge { display: inline-block; font-size: 0.6rem; letter-spacing: 0.05em; text-transform: uppercase;
+                   padding: 1px 6px; border: 1px solid currentColor; margin-left: 0.3rem; }
+    select { background: #171615; color: #EDE9E1; border: 1px solid rgba(237,233,225,0.2);
+             font-family: inherit; font-size: 0.78rem; padding: 0.4rem; width: 100%; }
+    textarea { width: 100%; background: #171615; border: 1px solid rgba(237,233,225,0.2);
+               color: #EDE9E1; padding: 0.5rem 0.6rem; font-family: inherit; font-size: 0.78rem;
+               resize: vertical; min-height: 3.2rem; }
+    a { color: #92B4C8; }
+  </style>
+</head>
+<body>
+<div class="layout">
+  <div class="main">
+    <div class="topbar">
+      <div>
+        <h1>CGLA-Legal &middot; Causal Graph</h1>
+        <div class="sub" id="graphStats">loading&hellip;</div>
+      </div>
+      <div class="legend">
+        <span><span class="dot" style="background:#6DAE8A"></span>verified against primary source</span>
+        <span><span class="dot" style="background:#c9a56b"></span>prior knowledge (not independently checked)</span>
+        <span><span class="dot" style="background:#92B4C8"></span>trial-verified (user feedback)</span>
+        <span><span class="dot" style="background:#b97070"></span>flagged for legal review</span>
+      </div>
+    </div>
+    <div id="graph"></div>
+  </div>
+  <div class="sidebar">
+    <div class="panel">
+      <h2>Test a question</h2>
+      <input type="text" id="qInput" placeholder="e.g. My landlord is selling the house, do I have to move out?">
+      <button class="btn primary" id="qRun">Run &amp; highlight path</button>
+      <div id="qResult" style="margin-top:0.8rem"></div>
+    </div>
+    <div class="panel" id="detailPanel">
+      <h2>Edge detail</h2>
+      <div class="empty">Click a node or edge in the graph to inspect it.</div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TRUST_COLOR = {
+  verified: "#6DAE8A",
+  prior_knowledge: "#c9a56b",
+  trial_verified: "#92B4C8",
+  flagged: "#b97070",
+};
+
+let graphData = null;
+let network = null;
+let nodesDS, edgesDS;
+
+function esc(s) { return (s ?? "").toString().replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+
+async function loadGraph() {
+  const res = await fetch("/admin/graph/data.json");
+  graphData = await res.json();
+  document.getElementById("graphStats").textContent =
+    `${graphData.node_count} facts/outcomes · ${graphData.edge_count} edges · ${graphData.gates.length} conjunction gate(s)`;
+
+  const visNodes = graphData.nodes.map(n => ({
+    id: n.id,
+    label: n.label,
+    shape: n.terminal ? "box" : "ellipse",
+    color: n.terminal
+      ? { background: "#2b2622", border: "#c9a56b" }
+      : { background: "#23211f", border: "rgba(237,233,225,0.35)" },
+    font: { color: "#EDE9E1", size: 11, face: "monospace" },
+    margin: 8,
+  }));
+
+  const visEdges = graphData.edges.map((e, i) => ({
+    id: i,
+    from: e.from,
+    to: e.to,
+    arrows: "to",
+    color: { color: TRUST_COLOR[e.trust] || "#888", opacity: 0.55 },
+    dashes: e.trust === "flagged",
+    width: 1.2,
+    data: e,
+  }));
+
+  nodesDS = new vis.DataSet(visNodes);
+  edgesDS = new vis.DataSet(visEdges);
+
+  network = new vis.Network(document.getElementById("graph"), { nodes: nodesDS, edges: edgesDS }, {
+    layout: { improvedLayout: false },
+    physics: { solver: "forceAtlas2Based", stabilization: { iterations: 150 },
+               forceAtlas2Based: { gravitationalConstant: -60, springLength: 90 } },
+    interaction: { hover: true, tooltipDelay: 150 },
+    edges: { smooth: { type: "continuous" } },
+  });
+
+  network.on("click", (params) => {
+    if (params.edges.length) {
+      showEdgeDetail(edgesDS.get(params.edges[0]).data);
+    } else if (params.nodes.length) {
+      showNodeDetail(params.nodes[0]);
+    }
+  });
+}
+
+function trustBadge(e) {
+  const color = TRUST_COLOR[e.trust] || "#888";
+  const label = e.trust.replace("_", " ");
+  return `<span class="trust-badge" style="color:${color}">${esc(label)}</span>`;
+}
+
+function showEdgeDetail(e) {
+  const panel = document.getElementById("detailPanel");
+  panel.innerHTML = `
+    <h2>Edge detail</h2>
+    <div class="edge-detail">
+      <div class="row"><span class="k">Cause</span><br>${esc(e.from)}</div>
+      <div class="row"><span class="k">Effect</span><br>${esc(e.to)} ${trustBadge(e)}</div>
+      <div class="row"><span class="k">Source / citation</span><br>${esc(e.source) || "<em>none</em>"}</div>
+      <div class="row"><span class="k">Jurisdiction</span> ${esc(e.jurisdiction)}
+        &middot; <span class="k">Confidence</span> ${e.confidence}</div>
+      <div class="row"><span class="k">Valid</span> ${esc(e.valid_from) || "always"} &rarr; ${esc(e.valid_until) || "current"}</div>
+      <div class="row"><span class="k">Provenance</span> ${esc(e.provenance)} &middot; verified=${e.verified}</div>
+      ${e.trust !== "verified" ? `
+      <form id="verifyForm" style="margin-top:0.7rem">
+        <div class="k" style="margin-bottom:0.3rem">Mark verified with citation</div>
+        <textarea id="citationInput" placeholder="e.g. Residential Tenancies Act 1995 (SA) s.63"></textarea>
+        <button type="submit" class="btn primary">Save &amp; verify</button>
+      </form>` : ""}
+    </div>
+  `;
+  const form = document.getElementById("verifyForm");
+  if (form) {
+    form.addEventListener("submit", async (ev) => {
+      ev.preventDefault();
+      const citation = document.getElementById("citationInput").value.trim();
+      if (!citation) return;
+      const body = new URLSearchParams({
+        cause: e.from, effect: e.to, condition: e.condition || "", citation,
+      });
+      await fetch("/admin/graph/verify", { method: "POST", body,
+        headers: { "Content-Type": "application/x-www-form-urlencoded" } });
+      await loadGraph();
+      showEdgeDetail({ ...e, source: citation, provenance: "statute_parsed", verified: true, trust: "verified" });
+    });
+  }
+}
+
+function showNodeDetail(nodeId) {
+  const panel = document.getElementById("detailPanel");
+  const incoming = graphData.edges.filter(e => e.to === nodeId);
+  const outgoing = graphData.edges.filter(e => e.from === nodeId);
+  panel.innerHTML = `
+    <h2>Node: ${esc(nodeId)}</h2>
+    <div class="edge-detail">
+      <div class="row"><span class="k">Incoming edges</span> ${incoming.length}</div>
+      <div class="row"><span class="k">Outgoing edges</span> ${outgoing.length}</div>
+      ${outgoing.map(e => `<div class="path-step">&rarr; ${esc(e.to)} ${trustBadge(e)}</div>`).join("")}
+    </div>
+  `;
+}
+
+document.getElementById("qRun").addEventListener("click", async () => {
+  const question = document.getElementById("qInput").value.trim();
+  const resultEl = document.getElementById("qResult");
+  if (!question) return;
+  resultEl.innerHTML = `<div class="empty">Running&hellip;</div>`;
+  const res = await fetch("/admin/graph/traverse", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ question }),
+  });
+  const data = await res.json();
+
+  // Reset edge highlighting
+  const updates = graphData.edges.map((e, i) => ({
+    id: i, width: 1.2, color: { color: TRUST_COLOR[e.trust] || "#888", opacity: 0.35 },
+  }));
+  const pathKeys = new Set((data.causal_path || []).map(s => `${s.cause}->${s.effect}`));
+  updates.forEach((u, i) => {
+    const e = graphData.edges[i];
+    if (pathKeys.has(`${e.from}->${e.to}`)) {
+      u.width = 4;
+      u.color = { color: "#EDE9E1", opacity: 1 };
+    }
+  });
+  edgesDS.update(updates);
+
+  if (!data.causal_path || !data.causal_path.length) {
+    resultEl.innerHTML = `
+      <div class="stat">Outcome: <b>${esc(data.outcome || "outside_scope")}</b></div>
+      <div class="empty" style="margin-top:0.5rem">No path found — facts extracted: ${esc((data.raw_facts||[]).join(", ")) || "none"}</div>
+    `;
+    return;
+  }
+  resultEl.innerHTML = `
+    <div class="stat">Outcome(s): <b>${esc((data.outcomes||[]).join(", "))}</b></div>
+    <div style="margin-top:0.6rem">
+      ${data.causal_path.map(s => `
+        <div class="path-step">
+          ${esc(s.cause)} &rarr; ${esc(s.effect)}<br>
+          <span class="k">${esc(s.statute) || "no citation"}</span>
+          ${s.verified === false ? '<span class="trust-badge" style="color:#b97070">unverified</span>' : ""}
+        </div>
+      `).join("")}
+    </div>
+  `;
+  // Focus the camera on the path
+  const pathNodeIds = new Set();
+  data.causal_path.forEach(s => { pathNodeIds.add(s.cause); pathNodeIds.add(s.effect); });
+  network.fit({ nodes: Array.from(pathNodeIds), animation: true });
+});
+
+document.getElementById("qInput").addEventListener("keydown", (ev) => {
+  if (ev.key === "Enter") document.getElementById("qRun").click();
+});
+
+loadGraph();
+</script>
+</body>
+</html>

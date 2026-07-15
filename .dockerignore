@@ -17,5 +17,7 @@ test_rate_limits.py
 real_world_test.py
 run_benchmark.py
 benchmark.json
+graph_lint.py
+tests/
 CLAUDE.md
 README.md

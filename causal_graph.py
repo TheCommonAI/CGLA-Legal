@@ -343,6 +343,8 @@ class LegalCausalGraph:
         "_within_6_months",          # tenant_right_to_terminate_within_6_months
         "_demand_unlawful",          # key_money_demand_unlawful
         "_not_apply",                # rta_does_not_apply (boarder/lodger)
+        "_despite_sale",             # tenancy_continues_despite_sale
+        "_without_written_agreement", # tenancy_valid_without_written_agreement
     )
 
     def _is_terminal_outcome(self, node: str) -> bool:
@@ -568,6 +570,7 @@ class LegalCausalGraph:
                 valid_until=edge.get("valid_until"),
                 jurisdiction=edge.get("jurisdiction", "SA"),
                 statute=edge.get("statute") or edge.get("source"),
+                verified=edge.get("verified"),
             )
             key = edge.get("condition") or "none"
             if self.graph.has_edge(edge["cause"], edge["effect"], key=key):

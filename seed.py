@@ -212,6 +212,55 @@ def seed_legal_priors() -> List[Dict]:
             "jurisdiction": "SA",
             "source": "Residential Tenancies Act 1995 (SA) s.82",
         },
+        # Added 2026-07 — verified against legislation.sa.gov.au / SA Law Handbook
+        # (Legal Services Commission of SA) after real-world testing found these
+        # scenarios (bond disputes, sale of a tenanted property, verbal
+        # agreements) fell to outside_scope despite RTA coverage existing.
+        {
+            "cause": "bond_return_disputed_by_landlord",
+            "effect": "bond_dispute_apply_to_tribunal",
+            "condition": "bond_lodgement",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) s.63 — bond repayment on Commissioner's notice; unresolved disputes go to conciliation/SACAT",
+        },
+        {
+            "cause": "landlord_selling_property",
+            "effect": "tenancy_continues_despite_sale",
+            "condition": "standard_rental_tenancy",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) s.71A — sale does not end the tenancy; landlord must give 14 days' written notice of intent to sell and again of the purchaser before settlement",
+        },
+        {
+            "cause": "no_written_tenancy_agreement",
+            "effect": "tenancy_valid_without_written_agreement",
+            "condition": "standard_rental_tenancy",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) s.49 — a tenancy agreement may be written, verbal, or implied; absence of a written agreement does not affect its validity or RTA protections",
+        },
+        {
+            "cause": "one_of_joint_tenants_vacates",
+            "effect": "remaining_tenants_jointly_severally_liable",
+            "condition": "standard_rental_tenancy",
+            "confidence": 0.75,
+            "provenance": "prior_knowledge",
+            "verified": False,
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) — co-tenants are jointly and severally liable for rent and other tenancy obligations (per Legal Services Commission of SA Law Handbook, 'Shared tenancies'); exact section not independently pinned down — flagged for legal review before treating as a fully verified citation",
+        },
 
         # ══════════════════════════════════════════════════════════════════════
         # LEGAL AID SA (Legal Services Commission Act 1977 SA)
@@ -352,6 +401,23 @@ def seed_legal_priors() -> List[Dict]:
             "valid_until": None,
             "jurisdiction": "federal",
             "source": "Fair Work Act 2009 (Cth) s.382(b)(ii)",
+        },
+        # Added 2026-07 — verified against the Fair Work Act. Base positive case was
+        # previously missing: the graph had ineligibility/defeater edges (probation,
+        # genuine redundancy, out of time) but no edge asserting the core unfair
+        # dismissal test itself, so a plain "I was dismissed without a valid reason"
+        # fact pattern (no other detail) fell to outside_scope with no path to any
+        # outcome at all.
+        {
+            "cause": "employer_dismisses_employee_without_valid_reason",
+            "effect": "unfair_dismissal_claim_eligible",
+            "condition": "unfair_dismissal",
+            "confidence": 0.8,
+            "provenance": "statute_parsed",
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Fair Work Act 2009 (Cth) s.385 — dismissal that is harsh, unjust or unreasonable, and not a genuine redundancy, is unfair (subject to minimum employment period and 21-day time limit modelled separately)",
         },
         {
             "cause": "application_filed_after_21_days",
@@ -813,10 +879,17 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "will_not_witnessed_by_two_independent_witnesses", "effect": "will_invalid", "condition": "wills_sa", "confidence": 0.99, "provenance": "prior_knowledge", "source": "Wills Act 1936 (SA) s.8", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "testator_married_after_making_will", "effect": "will_revoked", "condition": "wills_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Wills Act 1936 (SA) s.12", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "will_made_in_contemplation_of_marriage", "effect": "will_not_revoked_by_marriage", "condition": "wills_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Wills Act 1936 (SA) s.12", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "testator_failed_to_make_adequate_provision_for_spouse", "effect": "family_provision_claim_eligible", "condition": "wills_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Wills Act 1936 (SA) s.20B", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "testator_failed_to_make_adequate_provision_for_child", "effect": "family_provision_claim_eligible", "condition": "wills_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Wills Act 1936 (SA) s.20B", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "family_provision_application_within_6_months_of_probate", "effect": "family_provision_claim_valid", "condition": "wills_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Wills Act 1936 (SA) s.20B", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "family_provision_application_after_6_months_of_probate", "effect": "family_provision_claim_out_of_time", "condition": "wills_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Wills Act 1936 (SA) s.20B", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        # CORRECTED 2026-07: these four edges previously cited "Wills Act 1936 (SA)
+        # s.20B" — verified against legislation.sa.gov.au and the SA Law Handbook this
+        # was the wrong Act. Family provision claims are governed by the Succession
+        # Act 2023 (SA) (in force from 1 Jan 2025), which replaced the Inheritance
+        # (Family Provision) Act 1972 (SA) (repealed 31 Dec 2024) — the Wills Act was
+        # never the source for this. valid_from set to the Succession Act's
+        # commencement since that is the currently-verified citation.
+        {"cause": "testator_failed_to_make_adequate_provision_for_spouse", "effect": "family_provision_claim_eligible", "condition": "wills_sa", "confidence": 0.93, "provenance": "statute_parsed", "source": "Succession Act 2023 (SA) s.116(1) — inadequate provision for proper maintenance", "jurisdiction": "SA", "valid_from": "2025-01-01", "valid_until": None},
+        {"cause": "testator_failed_to_make_adequate_provision_for_child", "effect": "family_provision_claim_eligible", "condition": "wills_sa", "confidence": 0.93, "provenance": "statute_parsed", "source": "Succession Act 2023 (SA) s.116(1) — inadequate provision for proper maintenance", "jurisdiction": "SA", "valid_from": "2025-01-01", "valid_until": None},
+        {"cause": "family_provision_application_within_6_months_of_probate", "effect": "family_provision_claim_valid", "condition": "wills_sa", "confidence": 0.93, "provenance": "statute_parsed", "source": "Succession Act 2023 (SA) s.118(1) — 6 month time limit from grant of probate/letters of administration", "jurisdiction": "SA", "valid_from": "2025-01-01", "valid_until": None},
+        {"cause": "family_provision_application_after_6_months_of_probate", "effect": "family_provision_claim_out_of_time", "condition": "wills_sa", "confidence": 0.93, "provenance": "statute_parsed", "source": "Succession Act 2023 (SA) s.118(1)-(2) — out of time unless court extends (only for undistributed assets)", "jurisdiction": "SA", "valid_from": "2025-01-01", "valid_until": None},
         {"cause": "person_dies_without_valid_will", "effect": "estate_distributed_by_intestacy", "condition": "wills_sa", "confidence": 0.98, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.72", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "no_grant_of_probate_obtained", "effect": "executor_cannot_deal_with_estate", "condition": "wills_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.8", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
 
@@ -856,6 +929,10 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "self_defence_response_not_reasonable", "effect": "self_defence_fails", "condition": "criminal_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.267", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "unacceptable_risk_of_reoffending_absconding_or_endangering_safety", "effect": "bail_denied", "condition": "criminal_sa", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.336", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "no_unacceptable_risk_established", "effect": "bail_granted", "condition": "criminal_sa", "confidence": 0.88, "provenance": "prior_knowledge", "source": "Criminal Law Consolidation Act 1935 (SA) s.336", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        # Added 2026-07 — verified against austlii/SA Law Handbook. Image-based
+        # abuse ("threatening to post private photos") was previously outside_scope
+        # despite this being squarely SA criminal law.
+        {"cause": "person_threatens_to_distribute_invasive_image", "effect": "image_based_abuse_offence_committed", "condition": "criminal_sa", "confidence": 0.85, "provenance": "statute_parsed", "source": "Summary Offences Act 1953 (SA) s.26DA — threat to distribute an invasive or indecently-filmed image, made intending to cause fear or reckless as to whether fear is caused", "jurisdiction": "SA", "valid_from": "2016-10-28", "valid_until": None},
 
         # ── Benchmark gap-fills ───────────────────────────────────────────────
 

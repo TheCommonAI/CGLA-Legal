@@ -578,6 +578,111 @@ def admin_reverse_feedback(feedback_id: int):
     )
 
 
+@app.route("/admin/graph")
+@require_admin
+def admin_graph():
+    """Interactive visualization + verification console for the causal graph.
+
+    Read-only graph view is the default; the 'Test a question' panel runs the
+    real production pipeline (query_legal_graph_no_explain) so what you see
+    highlighted is exactly what a live user query would traverse, not a
+    simulated version of it.
+    """
+    return render_template("admin_graph.html")
+
+
+@app.route("/admin/graph/data.json")
+@require_admin
+def admin_graph_data():
+    edges = _cg.get_all_edges()
+    nodes = {}
+    out_edges = []
+    for e in edges:
+        cause, effect = e["cause"], e["effect"]
+        for n in (cause, effect):
+            if n not in nodes:
+                nodes[n] = {
+                    "id": n,
+                    "label": n.replace("_", " "),
+                    "terminal": _cg._is_terminal_outcome(n),
+                }
+        provenance = e.get("provenance")
+        verified = e.get("verified", False)
+        if provenance == "statute_parsed":
+            trust = "verified"
+        elif verified is False:
+            trust = "flagged"
+        elif provenance == "trial_verified":
+            trust = "trial_verified"
+        else:
+            trust = "prior_knowledge"
+        out_edges.append({
+            "from": cause,
+            "to": effect,
+            "condition": e.get("condition"),
+            "confidence": e.get("confidence"),
+            "jurisdiction": e.get("jurisdiction"),
+            "valid_from": e.get("valid_from"),
+            "valid_until": e.get("valid_until"),
+            "source": e.get("statute"),
+            "provenance": provenance,
+            "verified": verified,
+            "trust": trust,
+        })
+    gates = []
+    for g in _cg._conjunction_gates:
+        gates.append({
+            "requires_all": g.get("requires_all", []),
+            "effect": g.get("effect"),
+            "confidence": g.get("confidence"),
+            "jurisdiction": g.get("jurisdiction"),
+            "source": g.get("source"),
+            "provenance": g.get("provenance"),
+        })
+    return jsonify({
+        "nodes": list(nodes.values()),
+        "edges": out_edges,
+        "gates": gates,
+        "edge_count": _cg.edge_count,
+        "node_count": _cg.node_count,
+    })
+
+
+@app.route("/admin/graph/traverse", methods=["POST"])
+@require_admin
+def admin_graph_traverse():
+    """Run a plain-English question through the real query pipeline and return
+    the resolved facts + causal path, for highlighting on the graph view."""
+    data = request.get_json(silent=True) or {}
+    question = (data.get("question") or "").strip()
+    if not question:
+        return jsonify({"error": "question is required"}), 400
+    result = query_legal_graph_no_explain(question, _cg, model=MODEL)
+    return jsonify({
+        "outcome": result.get("outcome"),
+        "outcomes": result.get("outcomes", [result.get("outcome")] if result.get("outcome") else []),
+        "raw_facts": result.get("raw_facts", []),
+        "causal_path": result.get("causal_path", []),
+        "confidence": result.get("confidence"),
+    })
+
+
+@app.route("/admin/graph/verify", methods=["POST"])
+@require_admin
+def admin_graph_verify():
+    """Promote an edge to verified with an attached statute citation — the
+    'crowd cross-check' review action: a team member reads the actual
+    legislation and confirms (or corrects) the citation before it's trusted."""
+    cause = (request.form.get("cause") or "").strip()
+    effect = (request.form.get("effect") or "").strip()
+    condition = (request.form.get("condition") or "").strip() or None
+    citation = (request.form.get("citation") or "").strip()
+    if not (cause and effect and citation):
+        return redirect("/admin/graph")
+    _cg.mark_verified(cause, effect, condition, citation)
+    return redirect("/admin/graph")
+
+
 @app.route("/admin/feedback/export.json")
 @require_admin
 def export_feedback():
