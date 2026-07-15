@@ -454,17 +454,6 @@ def api_query():
     return jsonify(_build_explanation(question, result))
 
 
-@app.route("/health/admin-config")
-def health_admin_config():
-    """Temporary diagnostic (2026-07-15): reports whether ADMIN_PASSWORD is
-    populated in this running process, without revealing the value. Remove
-    once the Railway env-var propagation issue is confirmed fixed."""
-    return jsonify({
-        "admin_password_set": bool(ADMIN_PASSWORD),
-        "admin_password_length": len(ADMIN_PASSWORD),
-    })
-
-
 @app.route("/health")
 def health():
     return jsonify({
