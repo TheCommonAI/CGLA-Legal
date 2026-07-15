@@ -27,12 +27,16 @@
     h1 { font-family: 'Wild Pines Park', Georgia, serif; font-size: 1.3rem;
          font-weight: 400; }
     .sub { font-size: 0.72rem; color: rgba(237,233,225,0.4); }
-    .layout { display: grid; grid-template-columns: 1fr 340px; height: 100vh; }
-    .main { position: relative; display: flex; flex-direction: column; min-width: 0; }
-    #graph { flex: 1; min-height: 0; background: #171615; }
-    .topbar { display: flex; align-items: baseline; justify-content: space-between;
+    /* flex, not grid — grid items need an explicit min-height:0 override too, and
+       nesting a flex:1 child inside an auto-sized grid row is a common way for
+       the graph canvas to end up with zero actual height (renders, but invisible). */
+    .layout { display: flex; height: 100vh; }
+    .main { position: relative; flex: 1 1 auto; display: flex; flex-direction: column;
+            min-width: 0; min-height: 0; }
+    #graph { flex: 1 1 auto; min-height: 0; background: #171615; }
+    .topbar { flex: 0 0 auto; display: flex; align-items: baseline; justify-content: space-between;
               padding: 0.9rem 1.2rem; border-bottom: 1px solid rgba(237,233,225,0.1); }
-    .sidebar { border-left: 1px solid rgba(237,233,225,0.1); padding: 1rem 1.1rem;
+    .sidebar { flex: 0 0 340px; min-height: 0; border-left: 1px solid rgba(237,233,225,0.1); padding: 1rem 1.1rem;
                overflow-y: auto; display: flex; flex-direction: column; gap: 1.1rem; }
     .panel { border: 1px solid rgba(237,233,225,0.12); padding: 0.85rem; }
     .panel h2 { font-size: 0.68rem; letter-spacing: 0.08em; text-transform: uppercase;
@@ -155,6 +159,15 @@ async function loadGraph() {
       showNodeDetail(params.nodes[0]);
     }
   });
+
+  // Defensive: vis-network sizes its canvas to the container's pixel height at
+  // creation time. If the container was 0-height for even one layout pass
+  // (font swap, slow CSS parse, etc.) the canvas can end up stuck invisible.
+  // Force a resize+fit once stabilization settles, and again on window resize.
+  const _forceFit = () => { network.setSize("100%", "100%"); network.redraw(); network.fit(); };
+  network.once("stabilizationIterationsDone", _forceFit);
+  window.addEventListener("resize", _forceFit);
+  setTimeout(_forceFit, 300);
 }
 
 function trustBadge(e) {
