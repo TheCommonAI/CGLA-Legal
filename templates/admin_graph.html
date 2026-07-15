@@ -145,68 +145,108 @@ async function loadGraph() {
   counts.sort((a, b) => b[1] - a[1]);
   if (counts.length) domainSelect.value = counts[0][0];
 
-  domainSelect.addEventListener("change", renderGraph);
-  document.getElementById("unverifiedOnly").addEventListener("change", renderGraph);
+  // Wrapped in arrow functions, not passed directly — addEventListener would
+  // otherwise hand renderGraph the raw Event object as its `highlight` arg.
+  domainSelect.addEventListener("change", () => renderGraph());
+  document.getElementById("unverifiedOnly").addEventListener("change", () => renderGraph());
 
   renderGraph();
 }
 
-function renderGraph() {
+// Card-style nodes, not generic diagram ellipses — ties the graph view into
+// the rest of the app's ledger/manuscript look (Notemakers Mark body font,
+// § as the mark for a final legal outcome, same restrained gold/parchment
+// palette as everywhere else in the admin console).
+function nodeStyle(n) {
+  const isTerminal = n.terminal;
+  return {
+    id: n.id,
+    label: (isTerminal ? "§ " : "") + n.label,
+    shape: "box",
+    shapeProperties: { borderRadius: 3 },
+    borderWidth: isTerminal ? 2 : 1,
+    color: isTerminal
+      ? { background: "#2b2622", border: "#c9a56b", highlight: { background: "#332c24", border: "#dab97e" } }
+      : { background: "#211f1d", border: "rgba(237,233,225,0.3)", highlight: { background: "#28251f", border: "#EDE9E1" } },
+    font: { color: "#EDE9E1", size: 14, face: "'Notemakers Mark', Georgia, serif", multi: false },
+    margin: { top: 10, bottom: 10, left: 14, right: 14 },
+  };
+}
+
+// highlight (optional): { pathKeys: Set<"from->to">, nodeIds: Set<id> } — when
+// given, path nodes/edges are always included (even outside the current
+// domain/unverified filter) and drawn bright; everything else is dimmed, and
+// the camera fits to the path once physics settles rather than immediately
+// (fitting before stabilization was the actual "highlight doesn't show" bug:
+// the un-targeted fit() in the stabilization handler was firing a moment
+// later and silently resetting the camera back to the whole view).
+function renderGraph(highlight) {
   const domain = document.getElementById("domainFilter").value;
   const unverifiedOnly = document.getElementById("unverifiedOnly").checked;
 
-  let edges = graphData.edges;
+  // Always a fresh array — the highlight branch below may push extra path
+  // edges onto it, and graphData.edges must never be mutated in place.
+  let edges = graphData.edges.slice();
   if (domain !== "__all__") edges = edges.filter(e => e.domain === domain);
   if (unverifiedOnly) edges = edges.filter(e => e.trust !== "verified");
+
+  if (highlight) {
+    const already = new Set(edges.map(e => `${e.from}->${e.to}`));
+    graphData.edges.forEach(e => {
+      if (highlight.pathKeys.has(`${e.from}->${e.to}`) && !already.has(`${e.from}->${e.to}`)) edges.push(e);
+    });
+  }
 
   const nodeIds = new Set();
   edges.forEach(e => { nodeIds.add(e.from); nodeIds.add(e.to); });
   const nodesById = Object.fromEntries(graphData.nodes.map(n => [n.id, n]));
 
   const visNodes = Array.from(nodeIds).map(id => {
-    const n = nodesById[id] || { id, label: id.replace(/_/g, " "), terminal: false };
-    return {
-      id: n.id,
-      label: n.label,
-      shape: n.terminal ? "box" : "ellipse",
-      color: n.terminal
-        ? { background: "#2b2622", border: "#c9a56b" }
-        : { background: "#23211f", border: "rgba(237,233,225,0.35)" },
-      font: { color: "#EDE9E1", size: 12, face: "monospace" },
-      margin: 10,
-    };
+    const style = nodeStyle(nodesById[id] || { id, label: id.replace(/_/g, " "), terminal: false });
+    if (highlight) {
+      if (highlight.nodeIds.has(id)) {
+        style.borderWidth = 3;
+        style.color.border = "#EDE9E1";
+      } else {
+        style.opacity = 0.25;
+      }
+    }
+    return style;
   });
 
-  const visEdges = edges.map((e) => ({
-    id: `${e.from}->${e.to}->${e.condition||""}`,
-    from: e.from,
-    to: e.to,
-    arrows: "to",
-    color: { color: TRUST_COLOR[e.trust] || "#888", opacity: 0.75 },
-    dashes: e.trust === "flagged",
-    width: 1.6,
-    data: e,
-  }));
+  const visEdges = edges.map((e) => {
+    const onPath = highlight && highlight.pathKeys.has(`${e.from}->${e.to}`);
+    return {
+      id: `${e.from}->${e.to}->${e.condition||""}`,
+      from: e.from,
+      to: e.to,
+      arrows: "to",
+      color: onPath
+        ? { color: "#EDE9E1", opacity: 1 }
+        : { color: TRUST_COLOR[e.trust] || "#888", opacity: highlight ? 0.15 : 0.8 },
+      dashes: e.trust === "flagged",
+      width: onPath ? 4 : 1.8,
+      smooth: { type: "continuous" },
+      data: e,
+    };
+  });
 
   if (network) network.destroy();
   nodesDS = new vis.DataSet(visNodes);
   edgesDS = new vis.DataSet(visEdges);
 
-  // Hierarchical, not force-directed — this is a directed cause -> effect
-  // graph, so laying it left-to-right in ranked levels reads like an actual
-  // reasoning chain instead of a physics hairball. Disconnected domains each
-  // get their own row automatically.
+  // Organic force-directed layout, scoped to one domain at a time (~15-40
+  // nodes) rather than the whole 240-node graph at once — that's what makes
+  // this legible instead of a hairball. avoidOverlap keeps card edges from
+  // colliding so labels stay readable.
   network = new vis.Network(document.getElementById("graph"), { nodes: nodesDS, edges: edgesDS }, {
-    layout: {
-      hierarchical: {
-        enabled: true, direction: "LR", sortMethod: "directed",
-        levelSeparation: 240, nodeSpacing: 90, treeSpacing: 140,
-        blockShifting: true, edgeMinimization: true, parentCentralization: true,
-      },
+    layout: { improvedLayout: true },
+    physics: {
+      solver: "barnesHut",
+      barnesHut: { gravitationalConstant: -4000, springLength: 160, springConstant: 0.03, avoidOverlap: 1 },
+      stabilization: { iterations: 300 },
     },
-    physics: false,
     interaction: { hover: true, tooltipDelay: 150, dragNodes: true },
-    edges: { smooth: { type: "cubicBezier", forceDirection: "horizontal", roundness: 0.5 } },
   });
 
   network.on("click", (params) => {
@@ -217,11 +257,14 @@ function renderGraph() {
     }
   });
 
-  // Defensive: vis-network sizes its canvas to the container's pixel height at
-  // creation time. If the container was 0-height for even one layout pass
-  // (font swap, slow CSS parse, etc.) the canvas can end up stuck invisible.
-  const _forceFit = () => { network.setSize("100%", "100%"); network.redraw(); network.fit(); };
-  network.once("afterDrawing", _forceFit);
+  const fitTarget = highlight ? Array.from(highlight.nodeIds) : null;
+  const _forceFit = () => {
+    network.setSize("100%", "100%");
+    network.redraw();
+    if (fitTarget && fitTarget.length) network.fit({ nodes: fitTarget, animation: true });
+    else network.fit();
+  };
+  network.once("stabilizationIterationsDone", () => { network.setOptions({ physics: false }); _forceFit(); });
   window.addEventListener("resize", _forceFit);
   setTimeout(_forceFit, 200);
 }
@@ -295,27 +338,6 @@ document.getElementById("qRun").addEventListener("click", async () => {
   });
   const data = await res.json();
 
-  // Switch to "All domains" (and clear the unverified-only filter) so the
-  // full traversal path is always visible, regardless of whichever domain
-  // happened to be selected before running this question.
-  document.getElementById("domainFilter").value = "__all__";
-  document.getElementById("unverifiedOnly").checked = false;
-  renderGraph();
-
-  const pathKeys = new Set((data.causal_path || []).map(s => `${s.cause}->${s.effect}`));
-  const updates = edgesDS.getIds().map((id) => {
-    const e = edgesDS.get(id).data;
-    const onPath = pathKeys.has(`${e.from}->${e.to}`);
-    return {
-      id,
-      width: onPath ? 4 : 1.6,
-      color: onPath
-        ? { color: "#EDE9E1", opacity: 1 }
-        : { color: TRUST_COLOR[e.trust] || "#888", opacity: 0.2 },
-    };
-  });
-  edgesDS.update(updates);
-
   if (!data.causal_path || !data.causal_path.length) {
     resultEl.innerHTML = `
       <div class="stat">Outcome: <b>${esc(data.outcome || "outside_scope")}</b></div>
@@ -323,6 +345,22 @@ document.getElementById("qRun").addEventListener("click", async () => {
     `;
     return;
   }
+
+  const pathKeys = new Set(data.causal_path.map(s => `${s.cause}->${s.effect}`));
+  const pathNodeIds = new Set();
+  data.causal_path.forEach(s => { pathNodeIds.add(s.cause); pathNodeIds.add(s.effect); });
+
+  // Jump to whichever single domain actually contains this path, so the
+  // highlighted chain is the whole story in a small, focused view — not a
+  // couple of bright threads lost inside the full 240-node graph.
+  const domainsInPath = new Set(
+    graphData.edges.filter(e => pathKeys.has(`${e.from}->${e.to}`)).map(e => e.domain)
+  );
+  document.getElementById("domainFilter").value = domainsInPath.size === 1 ? [...domainsInPath][0] : "__all__";
+  document.getElementById("unverifiedOnly").checked = false;
+
+  renderGraph({ pathKeys, nodeIds: pathNodeIds });
+
   resultEl.innerHTML = `
     <div class="stat">Outcome(s): <b>${esc((data.outcomes||[]).join(", "))}</b></div>
     <div style="margin-top:0.6rem">
@@ -335,10 +373,6 @@ document.getElementById("qRun").addEventListener("click", async () => {
       `).join("")}
     </div>
   `;
-  // Focus the camera on the path
-  const pathNodeIds = new Set();
-  data.causal_path.forEach(s => { pathNodeIds.add(s.cause); pathNodeIds.add(s.effect); });
-  network.fit({ nodes: Array.from(pathNodeIds), animation: true });
 });
 
 document.getElementById("qInput").addEventListener("keydown", (ev) => {
