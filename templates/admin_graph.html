@@ -76,11 +76,21 @@
         <h1>CGLA-Legal &middot; Causal Graph</h1>
         <div class="sub" id="graphStats">loading&hellip;</div>
       </div>
-      <div class="legend">
-        <span><span class="dot" style="background:#6DAE8A"></span>verified against primary source</span>
-        <span><span class="dot" style="background:#c9a56b"></span>prior knowledge (not independently checked)</span>
-        <span><span class="dot" style="background:#92B4C8"></span>trial-verified (user feedback)</span>
-        <span><span class="dot" style="background:#b97070"></span>flagged for legal review</span>
+      <div style="display:flex;align-items:center;gap:1.2rem">
+        <label style="display:flex;flex-direction:column;gap:2px;font-size:0.68rem;color:rgba(237,233,225,0.5)">
+          DOMAIN
+          <select id="domainFilter" style="min-width:180px"></select>
+        </label>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.75rem;cursor:pointer">
+          <input type="checkbox" id="unverifiedOnly">
+          Unverified / flagged only
+        </label>
+        <div class="legend">
+          <span><span class="dot" style="background:#6DAE8A"></span>verified</span>
+          <span><span class="dot" style="background:#c9a56b"></span>prior knowledge</span>
+          <span><span class="dot" style="background:#92B4C8"></span>trial-verified</span>
+          <span><span class="dot" style="background:#b97070"></span>flagged</span>
+        </div>
       </div>
     </div>
     <div id="graph"></div>
@@ -116,40 +126,87 @@ function esc(s) { return (s ?? "").toString().replace(/&/g,"&amp;").replace(/</g
 async function loadGraph() {
   const res = await fetch("/admin/graph/data.json");
   graphData = await res.json();
+
+  const tc = graphData.trust_counts || {};
   document.getElementById("graphStats").textContent =
-    `${graphData.node_count} facts/outcomes · ${graphData.edge_count} edges · ${graphData.gates.length} conjunction gate(s)`;
+    `${graphData.node_count} facts/outcomes · ${graphData.edge_count} edges · ${graphData.gates.length} conjunction gate(s) · ` +
+    `${tc.verified||0} verified · ${tc.prior_knowledge||0} prior knowledge · ${tc.trial_verified||0} trial-verified · ${tc.flagged||0} flagged`;
 
-  const visNodes = graphData.nodes.map(n => ({
-    id: n.id,
-    label: n.label,
-    shape: n.terminal ? "box" : "ellipse",
-    color: n.terminal
-      ? { background: "#2b2622", border: "#c9a56b" }
-      : { background: "#23211f", border: "rgba(237,233,225,0.35)" },
-    font: { color: "#EDE9E1", size: 11, face: "monospace" },
-    margin: 8,
-  }));
+  const domainSelect = document.getElementById("domainFilter");
+  domainSelect.innerHTML = `<option value="__all__">All domains (${graphData.edge_count} edges)</option>` +
+    graphData.domains.map(d => {
+      const count = graphData.edges.filter(e => e.domain === d).length;
+      return `<option value="${esc(d)}">${esc(d.replace(/_/g, " "))} (${count})</option>`;
+    }).join("");
+  // Default to the largest single domain rather than "all" — 240 nodes at
+  // once is unreadable no matter the layout; a domain-scoped view is what
+  // you actually want when reviewing or demoing a specific area of law.
+  const counts = graphData.domains.map(d => [d, graphData.edges.filter(e => e.domain === d).length]);
+  counts.sort((a, b) => b[1] - a[1]);
+  if (counts.length) domainSelect.value = counts[0][0];
 
-  const visEdges = graphData.edges.map((e, i) => ({
-    id: i,
+  domainSelect.addEventListener("change", renderGraph);
+  document.getElementById("unverifiedOnly").addEventListener("change", renderGraph);
+
+  renderGraph();
+}
+
+function renderGraph() {
+  const domain = document.getElementById("domainFilter").value;
+  const unverifiedOnly = document.getElementById("unverifiedOnly").checked;
+
+  let edges = graphData.edges;
+  if (domain !== "__all__") edges = edges.filter(e => e.domain === domain);
+  if (unverifiedOnly) edges = edges.filter(e => e.trust !== "verified");
+
+  const nodeIds = new Set();
+  edges.forEach(e => { nodeIds.add(e.from); nodeIds.add(e.to); });
+  const nodesById = Object.fromEntries(graphData.nodes.map(n => [n.id, n]));
+
+  const visNodes = Array.from(nodeIds).map(id => {
+    const n = nodesById[id] || { id, label: id.replace(/_/g, " "), terminal: false };
+    return {
+      id: n.id,
+      label: n.label,
+      shape: n.terminal ? "box" : "ellipse",
+      color: n.terminal
+        ? { background: "#2b2622", border: "#c9a56b" }
+        : { background: "#23211f", border: "rgba(237,233,225,0.35)" },
+      font: { color: "#EDE9E1", size: 12, face: "monospace" },
+      margin: 10,
+    };
+  });
+
+  const visEdges = edges.map((e) => ({
+    id: `${e.from}->${e.to}->${e.condition||""}`,
     from: e.from,
     to: e.to,
     arrows: "to",
-    color: { color: TRUST_COLOR[e.trust] || "#888", opacity: 0.55 },
+    color: { color: TRUST_COLOR[e.trust] || "#888", opacity: 0.75 },
     dashes: e.trust === "flagged",
-    width: 1.2,
+    width: 1.6,
     data: e,
   }));
 
+  if (network) network.destroy();
   nodesDS = new vis.DataSet(visNodes);
   edgesDS = new vis.DataSet(visEdges);
 
+  // Hierarchical, not force-directed — this is a directed cause -> effect
+  // graph, so laying it left-to-right in ranked levels reads like an actual
+  // reasoning chain instead of a physics hairball. Disconnected domains each
+  // get their own row automatically.
   network = new vis.Network(document.getElementById("graph"), { nodes: nodesDS, edges: edgesDS }, {
-    layout: { improvedLayout: false },
-    physics: { solver: "forceAtlas2Based", stabilization: { iterations: 150 },
-               forceAtlas2Based: { gravitationalConstant: -60, springLength: 90 } },
-    interaction: { hover: true, tooltipDelay: 150 },
-    edges: { smooth: { type: "continuous" } },
+    layout: {
+      hierarchical: {
+        enabled: true, direction: "LR", sortMethod: "directed",
+        levelSeparation: 240, nodeSpacing: 90, treeSpacing: 140,
+        blockShifting: true, edgeMinimization: true, parentCentralization: true,
+      },
+    },
+    physics: false,
+    interaction: { hover: true, tooltipDelay: 150, dragNodes: true },
+    edges: { smooth: { type: "cubicBezier", forceDirection: "horizontal", roundness: 0.5 } },
   });
 
   network.on("click", (params) => {
@@ -163,11 +220,10 @@ async function loadGraph() {
   // Defensive: vis-network sizes its canvas to the container's pixel height at
   // creation time. If the container was 0-height for even one layout pass
   // (font swap, slow CSS parse, etc.) the canvas can end up stuck invisible.
-  // Force a resize+fit once stabilization settles, and again on window resize.
   const _forceFit = () => { network.setSize("100%", "100%"); network.redraw(); network.fit(); };
-  network.once("stabilizationIterationsDone", _forceFit);
+  network.once("afterDrawing", _forceFit);
   window.addEventListener("resize", _forceFit);
-  setTimeout(_forceFit, 300);
+  setTimeout(_forceFit, 200);
 }
 
 function trustBadge(e) {
@@ -239,17 +295,24 @@ document.getElementById("qRun").addEventListener("click", async () => {
   });
   const data = await res.json();
 
-  // Reset edge highlighting
-  const updates = graphData.edges.map((e, i) => ({
-    id: i, width: 1.2, color: { color: TRUST_COLOR[e.trust] || "#888", opacity: 0.35 },
-  }));
+  // Switch to "All domains" (and clear the unverified-only filter) so the
+  // full traversal path is always visible, regardless of whichever domain
+  // happened to be selected before running this question.
+  document.getElementById("domainFilter").value = "__all__";
+  document.getElementById("unverifiedOnly").checked = false;
+  renderGraph();
+
   const pathKeys = new Set((data.causal_path || []).map(s => `${s.cause}->${s.effect}`));
-  updates.forEach((u, i) => {
-    const e = graphData.edges[i];
-    if (pathKeys.has(`${e.from}->${e.to}`)) {
-      u.width = 4;
-      u.color = { color: "#EDE9E1", opacity: 1 };
-    }
+  const updates = edgesDS.getIds().map((id) => {
+    const e = edgesDS.get(id).data;
+    const onPath = pathKeys.has(`${e.from}->${e.to}`);
+    return {
+      id,
+      width: onPath ? 4 : 1.6,
+      color: onPath
+        ? { color: "#EDE9E1", opacity: 1 }
+        : { color: TRUST_COLOR[e.trust] || "#888", opacity: 0.2 },
+    };
   });
   edgesDS.update(updates);
 

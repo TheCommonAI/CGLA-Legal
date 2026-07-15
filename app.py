@@ -24,6 +24,14 @@ from query import (
     propose_facts, finalize_confirmed_facts, merge_correction_into_facts, facts_to_plain_english,
 )
 from user_feedback import FeedbackStore
+from classifier import _DOMAIN_TO_CONDITIONS
+
+# condition tag -> domain label, for grouping the admin graph view. A condition
+# can appear under more than one domain in classifier.py; first match wins.
+_CONDITION_TO_DOMAIN = {}
+for _domain, _conditions in _DOMAIN_TO_CONDITIONS.items():
+    for _cond in _conditions:
+        _CONDITION_TO_DOMAIN.setdefault(_cond, _domain)
 
 app = Flask(__name__)
 
@@ -597,14 +605,19 @@ def admin_graph_data():
     edges = _cg.get_all_edges()
     nodes = {}
     out_edges = []
+    trust_counts = {"verified": 0, "prior_knowledge": 0, "trial_verified": 0, "flagged": 0}
+    domains_seen = set()
     for e in edges:
         cause, effect = e["cause"], e["effect"]
+        domain = _CONDITION_TO_DOMAIN.get(e.get("condition"), "other")
+        domains_seen.add(domain)
         for n in (cause, effect):
             if n not in nodes:
                 nodes[n] = {
                     "id": n,
                     "label": n.replace("_", " "),
                     "terminal": _cg._is_terminal_outcome(n),
+                    "domain": domain,
                 }
         provenance = e.get("provenance")
         verified = e.get("verified", False)
@@ -616,10 +629,12 @@ def admin_graph_data():
             trust = "trial_verified"
         else:
             trust = "prior_knowledge"
+        trust_counts[trust] += 1
         out_edges.append({
             "from": cause,
             "to": effect,
             "condition": e.get("condition"),
+            "domain": domain,
             "confidence": e.get("confidence"),
             "jurisdiction": e.get("jurisdiction"),
             "valid_from": e.get("valid_from"),
@@ -645,6 +660,8 @@ def admin_graph_data():
         "gates": gates,
         "edge_count": _cg.edge_count,
         "node_count": _cg.node_count,
+        "trust_counts": trust_counts,
+        "domains": sorted(domains_seen),
     })
 
 
