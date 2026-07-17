@@ -25,6 +25,7 @@ drops into the existing pipeline:
 from __future__ import annotations
 
 import json
+import os
 import re
 from typing import Callable, Dict, List, Optional, Tuple
 
@@ -38,6 +39,11 @@ _EMBED_AVAILABLE: Optional[bool] = None
 def _embeddings_available() -> bool:
     global _EMBED_AVAILABLE, _EMBED_MODEL
     if _EMBED_AVAILABLE is not None:
+        return _EMBED_AVAILABLE
+    # Explicit override — lets us simulate the production slim image (no
+    # sentence-transformers) even in a dev env that has it installed.
+    if os.environ.get("ENTAILMENT_NO_EMBEDDINGS", "").lower() in ("1", "true", "yes", "on"):
+        _EMBED_AVAILABLE = False
         return _EMBED_AVAILABLE
     try:
         from sentence_transformers import SentenceTransformer  # noqa: F401
@@ -138,6 +144,41 @@ def derive_numeric_facts(nc: Dict[str, int], domain: Optional[str]) -> List[str]
     return facts
 
 
+_DOMAIN_ROUTER_PROMPT = """\
+Classify this person's situation into the legal domains it relates to.
+Pick the 1-3 MOST relevant domains from this exact list — no others:
+{domains}
+
+Situation: {question}
+
+Return JSON only: {{"domains": ["exact_domain_name", ...]}}"""
+
+
+def _llm_route_domains(question: str, call_llm_fn: Callable) -> List[str]:
+    """Slim-image replacement for embedding retrieval: ask the LLM which legal
+    domains the question belongs to. Domain classification is an easy task even
+    for small models, and it sidesteps the keyword domain detector's blind spots
+    on colloquial phrasing (the cause of the no-embeddings accuracy drop)."""
+    from classifier import _DOMAIN_TO_CONDITIONS
+    domains = sorted(_DOMAIN_TO_CONDITIONS.keys())
+    prompt = _DOMAIN_ROUTER_PROMPT.format(
+        domains="\n".join(f"  - {d}" for d in domains),
+        question=question.strip()[:600],
+    )
+    raw = call_llm_fn(prompt, json_mode=True)
+    if not raw:
+        return []
+    start, end = raw.find("{"), raw.rfind("}") + 1
+    if start < 0 or end <= start:
+        return []
+    try:
+        picked = json.loads(raw[start:end]).get("domains", [])
+    except (json.JSONDecodeError, ValueError, TypeError):
+        return []
+    valid = set(domains)
+    return [d for d in picked if d in valid]
+
+
 # ── Candidate retrieval ──────────────────────────────────────────────────────────
 def _retrieve_candidates(
     question: str,
@@ -145,19 +186,22 @@ def _retrieve_candidates(
     library: FactLibrary,
     domain: Optional[str],
     top_k: int = 18,
+    call_llm_fn: Optional[Callable] = None,
 ) -> List[str]:
     """Narrow the full fact vocabulary to a shortlist of candidate hypotheses.
 
-    Semantic (embedding cosine) when available; otherwise the graph's domain
-    vocabulary from the classifier's keyword domain detector.
+    Two backends:
+      • embeddings (dev / any image with sentence-transformers): semantic cosine,
+        unioned with the keyword-detected domain vocab.
+      • no embeddings (production slim image): an LLM domain-router picks the
+        relevant domains, unioned with the keyword-detected domain vocab. This
+        recovers most of the embedding accuracy without adding heavy deps.
     """
     all_causes = sorted(cg.all_cause_nodes())
     from classifier import get_domain_vocab
 
-    # Always include the full domain vocabulary when a domain is detected — this is
-    # what the constrained classifier uses, and it guarantees retrieval can never
-    # DROP a fact the classifier would have offered. Embeddings then ADD cross-domain
-    # semantic recall on top, rather than replacing the vocab.
+    # Keyword-detected domain vocab is always included when available — cheap and
+    # guarantees retrieval never DROPS a fact the classifier would have offered.
     base: List[str] = get_domain_vocab(domain, cg) if domain else []
 
     if _embeddings_available():
@@ -169,14 +213,22 @@ def _retrieve_candidates(
         sims = c_emb @ q_emb
         order = np.argsort(-sims)[: max(top_k, 1)]
         semantic = [all_causes[i] for i in order if sims[i] >= 0.18]
-        # union, preserving order: domain vocab first, then new semantic hits
         out = list(base)
         for c in semantic:
             if c not in out:
                 out.append(c)
         return out if out else semantic
 
-    # No embeddings (production slim image): domain vocabulary only.
+    # No embeddings: LLM domain-router → union of routed domains' vocab.
+    if call_llm_fn is not None:
+        out = list(base)
+        for d in _llm_route_domains(question, call_llm_fn):
+            for c in get_domain_vocab(d, cg):
+                if c not in out:
+                    out.append(c)
+        if out:
+            return out
+    # Last resort: keyword domain vocab, else the full set.
     return base if base else all_causes
 
 
@@ -270,7 +322,8 @@ def extract_facts_entailment(
     numeric_facts = derive_numeric_facts(nc, domain)
 
     # 2. candidate retrieval
-    candidates = _retrieve_candidates(question, cg, library, domain, top_k=top_k)
+    candidates = _retrieve_candidates(question, cg, library, domain, top_k=top_k,
+                                      call_llm_fn=call_llm_fn)
     if not candidates and not numeric_facts:
         return None
 

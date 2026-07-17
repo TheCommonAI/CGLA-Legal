@@ -93,6 +93,85 @@ CASES = [
      "outside_scope", "true negative — must not hallucinate a legal answer"),
     ("my neighbour's tree drops leaves all over my pool every autumn",
      "outside_scope", "true negative — nuisance not covered"),
+
+    # ── Expansion set (v2) — wider coverage for above-noise per-domain reads ──────
+    # tenancy
+    ("the agent reckons my bond is fine, it's exactly four weeks of what I pay each week",
+     "bond_amount_valid", "bond within limit — lawful"),
+    ("landlord gave me a proper written notice, three months to find somewhere new",
+     "notice_valid", "90+ days written notice = valid"),
+    ("hot water's been dead for a fortnight and the landlord keeps fobbing me off",
+     "tenant_entitled_to_compensation", "urgent repair ignored"),
+    ("they've had someone through to poke around the place five separate times this year",
+     "landlord_in_breach", ">4 inspections/year"),
+    ("I board in the owner's house, she cooks my meals and does the cleaning",
+     "rta_does_not_apply", "boarder/lodger excluded from RTA"),
+    ("my fixed term ran out months ago and nobody's signed anything new, am I still allowed to stay",
+     "tenancy_becomes_periodic", "fixed term rolls to periodic"),
+    # unfair dismissal
+    ("big company, 500 staff, I'd been there three years and got walked out with no process at all",
+     "dismissal_procedurally_unfair", "large employer, no procedure"),
+    ("small shop, eight of us, canned after five months",
+     "unfair_dismissal_claim_ineligible", "under small-biz minimum period"),
+    ("I only got around to lodging my unfair dismissal thing four months after they sacked me",
+     "unfair_dismissal_claim_out_of_time", "outside 21-day window"),
+    # employment
+    ("I came back from having my baby and suddenly there was no job for me",
+     "general_protections_claim_eligible", "adverse action after parental leave"),
+    ("been a regular casual doing the same roster for over a year and want to go permanent",
+     "casual_conversion_entitlement_eligible", "casual conversion"),
+    ("they slashed my agreed hours in half without so much as asking me",
+     "employer_variation_without_consent_unlawful", "unilateral hours cut"),
+    ("felt like I had no choice but to walk out, they made work unbearable on purpose",
+     "constructive_dismissal_claim_eligible", "forced resignation"),
+    # consumer
+    ("shop reckons their receipt says no returns ever, no matter what",
+     "consumer_entitled_to_remedy", "exclusion clause void under ACL"),
+    ("telly I bought stopped turning on after ten weeks, they're pointing at the manufacturer",
+     "consumer_entitled_to_remedy", "consumer guarantee against retailer"),
+    # debt
+    ("collector rang me at midnight and said they'd tell my workmates I'm a deadbeat",
+     "acl_breach", "harassment/coercion"),
+    ("sent the bank a hardship request weeks ago and they've just gone silent",
+     "borrower_can_apply_to_tribunal", "lender ignored hardship notice"),
+    # equal opportunity
+    ("the boss wants everyone rostered Saturdays but that clashes with my worship day",
+     "indirect_discrimination_unlawful", "neutral rule disadvantages religion"),
+    ("manager keeps making comments about my body and won't stop",
+     "sexual_harassment_unlawful", "sexual harassment"),
+    ("after I reported the harassment they started giving me all the worst shifts",
+     "victimisation_unlawful", "retaliation for complaint"),
+    # wills
+    ("gran signed her will but honestly she didn't have a clue what was going on by then",
+     "will_invalid", "lack of testamentary capacity"),
+    ("dad remarried years ago and never bothered redoing his old will",
+     "will_revoked", "marriage revokes will"),
+    ("my brother's meant to be sorting out the estate but he flat out refuses to do anything",
+     "executor_cannot_deal_with_estate", "executor won't administer"),
+    # workers comp
+    ("slipped on a wet floor at the warehouse and busted my wrist, what am I owed",
+     "weekly_payments_eligible", "work injury"),
+    # criminal
+    ("got into a scrap outside the pub and now I'm up for assault",
+     "common_assault_committed", "assault charge"),
+    ("nicked a forty dollar item from the shops and got caught, what happens now",
+     "theft_committed", "shoplifting/theft"),
+    ("this bloke's threatening to put private photos of me online unless I pay up",
+     "criminal_offence_committed", "threat to distribute invasive image"),
+    # family violence
+    ("cops turned up and slapped an intervention order on my violent partner",
+     "respondent_may_be_excluded_from_home", "IO issued, exclusion"),
+    # legal aid
+    ("I pull in fifteen hundred a week and own my place outright, any chance of legal aid",
+     "legal_aid_denied", "over means test"),
+    # social security
+    ("Centrelink's decided I owe them money from an overpayment, what now",
+     "centrelink_debt_raised", "overpayment debt"),
+    # true negatives (broaden)
+    ("can you recommend a good divorce lawyer near me",
+     "outside_scope", "true negative — referral, not a legal question we answer"),
+    ("how do I change the oil in my car",
+     "outside_scope", "true negative — not legal"),
 ]
 
 
