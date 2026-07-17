@@ -1,0 +1,318 @@
+"""Fact library for knowledge-grounded entailment.
+
+Every graph cause-node is a *hypothesis* in an NLI (natural-language inference)
+sense: given the user's situation (the premise), does it entail this fact?
+
+To ask that question well, each fact needs a plain-English description — not just
+its snake_case name. This module supplies those descriptions.
+
+Two sources, in priority order:
+  1. FACT_DESCRIPTIONS below — hand-curated for high-traffic facts. These are the
+     ones real users hit, and description quality directly drives entailment quality.
+  2. A generated sidecar `fact_descriptions.json` (optional) — produced by
+     build_fact_descriptions.py for the long tail. Hand-editable.
+  3. humanize() — a last-resort fallback that de-snake-cases the node name.
+
+The graph itself supplies the statute citation, which we append as extra grounding
+context so the entailment judge knows *which law* the fact belongs to.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+from typing import Dict, List, Optional
+
+_SIDECAR_PATH = os.path.join(os.path.dirname(__file__), "fact_descriptions.json")
+_EXAMPLES_PATH = os.path.join(os.path.dirname(__file__), "fact_examples.json")
+
+# ── Hand-curated descriptions for high-traffic facts ─────────────────────────────
+# Keep these accurate to the statute. Each value: a one-sentence description of what
+# must be true in the user's situation for the fact to hold, plus a few example
+# phrasings a real person might use (these seed the retrieval embeddings and give the
+# entailment judge concrete anchors). Descriptions are written as testable claims.
+FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
+    # ── Residential tenancy (SA) ─────────────────────────────────────────────────
+    "tenant_is_boarder_or_lodger": {
+        "desc": "The person is a boarder or lodger — the landlord lives in the same premises and provides services like meals or cleaning — rather than a standard tenant.",
+        "eg": ["I board with the owner who lives in the same house", "I'm a lodger, the landlord lives here too and cooks meals"],
+    },
+    "notice_not_in_writing": {
+        "desc": "The landlord gave a termination/eviction notice verbally rather than in writing.",
+        "eg": ["my landlord told me over the phone to leave", "he just said it, nothing in writing", "she texted me to move out"],
+    },
+    "notice_in_writing": {
+        "desc": "The termination notice was given in writing (a letter, email, or signed notice).",
+        "eg": ["I got a written eviction letter", "he emailed me a formal notice"],
+    },
+    "tenancy_is_periodic": {
+        "desc": "The tenancy is periodic (rolling week-to-week or month-to-month) with no current fixed term.",
+        "eg": ["I'm on a month-to-month lease", "my fixed term ended and I'm just rolling on"],
+    },
+    "notice_period_at_least_90_days": {
+        "desc": "The landlord gave at least 90 days notice to end a periodic tenancy with no reason.",
+        "eg": ["they gave me 90 days notice", "I got 4 months to move out"],
+    },
+    "notice_period_less_than_90_days": {
+        "desc": "The landlord gave fewer than 90 days notice to end a periodic tenancy with no reason (post-2021 SA rule requires 90).",
+        "eg": ["I only got 30 days notice with no reason", "they gave me 60 days to leave"],
+    },
+    "bond_exceeds_4_weeks_rent": {
+        "desc": "The rental bond demanded is more than four weeks of rent (the legal maximum in SA for normal rents).",
+        "eg": ["they want a $3000 bond on $500 a week", "the bond is 6 weeks of rent"],
+    },
+    "bond_within_4_weeks_rent": {
+        "desc": "The rental bond demanded is four weeks of rent or less (lawful).",
+        "eg": ["the bond equals 4 weeks rent", "bond is the same as a month's rent"],
+    },
+    "bond_return_disputed_by_landlord": {
+        "desc": "The tenancy has ended and the landlord is refusing to return, or is withholding, the bond.",
+        "eg": ["my landlord won't give my bond back", "they're keeping my bond after I moved out"],
+    },
+    "bond_not_lodged_with_cbs": {
+        "desc": "The landlord did not lodge the bond with Consumer and Business Services as required.",
+        "eg": ["they never lodged my bond with CBS", "I don't think the bond was registered anywhere"],
+    },
+    "entry_without_24_hours_notice": {
+        "desc": "The landlord entered, or plans to enter, the property without giving the required written notice (or without any notice/consent) — including showing the place to buyers or bringing people through while the tenant still lives there.",
+        "eg": ["the landlord let himself in with no notice", "she just showed up and walked in",
+               "they came in while I was out without telling me",
+               "they keep bringing people through while I live here",
+               "dragging strangers through the place while I'm still living there",
+               "showing the property to buyers while I'm still here",
+               "got a text saying they're popping round tomorrow to have a look",
+               "coming round for a squiz at the place on short notice"],
+    },
+    "landlord_entry_insufficient_notice": {
+        "desc": "The landlord is entering for a routine inspection with less than the required 7 days notice.",
+        "eg": ["they want to inspect tomorrow", "only gave me 2 days notice for an inspection"],
+    },
+    "more_than_4_inspections_per_year": {
+        "desc": "The landlord is conducting more than four routine inspections in a twelve-month period.",
+        "eg": ["they inspect the place 6 times a year", "this is the fifth inspection this year"],
+    },
+    "no_written_tenancy_agreement": {
+        "desc": "The tenant is renting without any written tenancy agreement / lease.",
+        "eg": ["we never signed a lease", "it's just a verbal arrangement, nothing on paper"],
+    },
+    "one_of_joint_tenants_vacates": {
+        "desc": "One of several co-tenants named on the lease has moved out, leaving the others.",
+        "eg": ["my housemate on the lease moved out", "one of the flatmates left and now it's just us"],
+    },
+    "landlord_selling_property": {
+        "desc": "The landlord is selling the rented property while the tenant still lives there.",
+        "eg": ["my landlord is selling the house I'm renting", "the place is on the market and I'm still in it"],
+    },
+    "rent_increased_within_12_months": {
+        "desc": "The rent has been increased again within twelve months of the last increase.",
+        "eg": ["they raised the rent twice this year", "rent went up again only 6 months later"],
+    },
+    "fixed_term_expired_without_new_agreement": {
+        "desc": "A fixed-term lease has ended and no new agreement has been signed.",
+        "eg": ["my fixed term lease expired and nothing new was signed", "the lease finished and they haven't given me a new one"],
+    },
+    "intervention_order_held_by_tenant": {
+        "desc": "The tenant holds a family-violence intervention order and wants to end the tenancy.",
+        "eg": ["I have an intervention order and need to break my lease", "there's a protection order and I have to leave the rental"],
+    },
+
+    # ── Employment / Fair Work (federal) ─────────────────────────────────────────
+    "employer_dismisses_employee_without_valid_reason": {
+        "desc": "The employer dismissed the employee (fired, sacked, let go, shown the door) without a valid reason relating to capacity or conduct, and often without warning.",
+        "eg": ["I was fired for no real reason", "they sacked me out of nowhere",
+               "got shown the door with no warning and no reason given",
+               "they let me go out of the blue after months of work",
+               "shown the door after eight months, no heads up"],
+    },
+    "employed_less_than_6_months": {
+        "desc": "The employee had worked for the employer less than 6 months (small-business minimum period) at dismissal.",
+        "eg": ["I'd only been there 4 months when they let me go", "sacked after 5 months at a small business"],
+    },
+    "employed_less_than_12_months": {
+        "desc": "The employee had worked for the employer less than 12 months (large-employer minimum period would still be 6; this is the general shorthand) at dismissal.",
+        "eg": ["I was dismissed after 8 months", "let go before I'd been there a year"],
+    },
+    "dismissal_is_genuine_redundancy": {
+        "desc": "The dismissal was a genuine redundancy — the job itself is no longer required.",
+        "eg": ["they made my position redundant", "the role was abolished, it wasn't about me"],
+    },
+    "employee_forced_to_resign_by_employer_conduct": {
+        "desc": "The employee resigned but was effectively forced out by the employer's conduct (constructive dismissal).",
+        "eg": ["they made my life hell until I quit", "I had no choice but to resign because of how they treated me"],
+    },
+    "employer_underpays_wages": {
+        "desc": "The employer paid less than the wages the employee was legally entitled to.",
+        "eg": ["I'm being paid below the award", "they underpaid me for months"],
+    },
+    "employer_requires_unpaid_mandatory_training": {
+        "desc": "The employer required the employee to do mandatory training or work without paying for that time.",
+        "eg": ["I had to do induction modules unpaid", "they make us do training off the clock"],
+    },
+    "accrued_annual_leave_not_paid_on_termination": {
+        "desc": "The employee's accrued but unused annual leave was not paid out when their employment ended.",
+        "eg": ["they didn't pay my leave when I left", "I had annual leave owing and got nothing for it"],
+    },
+    "employer_takes_adverse_action_for_exercising_workplace_right": {
+        "desc": "The employer took, or THREATENED, adverse action (demotion, dismissal, threats, cut hours) against the employee for exercising a workplace right such as raising a safety concern or making a complaint. A threat of dismissal counts as adverse action.",
+        "eg": ["they cut my hours after I complained about safety", "I got demoted for raising an issue with HR",
+               "my boss keeps threatening to fire me every time I raise safety concerns",
+               "threatening to give me the boot whenever I flag a problem",
+               "threatened with the sack for complaining about conditions",
+               "they keep threatening to let me go because I speak up about safety"],
+    },
+    "employer_unilaterally_reduces_agreed_hours": {
+        "desc": "The employer reduced the employee's agreed hours without the employee's consent.",
+        "eg": ["they slashed my hours without asking", "my guaranteed hours were cut unilaterally"],
+    },
+    "casual_employed_12_months_with_regular_pattern": {
+        "desc": "A casual employee has worked 12 months with a regular, systematic pattern of hours (casual conversion).",
+        "eg": ["I've been a regular casual for over a year", "same shifts every week as a casual for 12 months"],
+    },
+    "casual_employed_6_months_with_regular_pattern": {
+        "desc": "A casual employee has worked 6 months with a regular, systematic pattern of hours.",
+        "eg": ["regular casual for about 6 months", "steady casual shifts for half a year"],
+    },
+    "putative_employer_failed_to_pay_superannuation": {
+        "desc": "The employer failed to pay the employee's superannuation contributions.",
+        "eg": ["my super hasn't been paid", "no superannuation went into my fund"],
+    },
+    "worker_labelled_contractor_but_controlled_like_employee": {
+        "desc": "The person is called a 'contractor' but is engaged like an employee — set hours, using the employer's equipment, working under the employer's direction and control (sham contracting).",
+        "eg": ["they call me a contractor but I work set hours with their gear under their orders",
+               "labelled a contractor but I'm treated exactly like an employee",
+               "on paper I'm a contractor but they control everything I do"],
+    },
+
+    # ── Equal opportunity (SA) ──────────────────────────────────────────────────
+    "discrimination_complaint_within_12_months": {
+        "desc": "A discrimination complaint is being made within 12 months of the conduct.",
+        "eg": ["it happened last month, can I complain", "the discrimination was recent, well within a year"],
+    },
+    "discrimination_complaint_outside_12_months": {
+        "desc": "A discrimination complaint relates to conduct more than 12 months ago (likely out of time).",
+        "eg": ["this happened two years ago", "the discrimination was ages ago, I never followed up"],
+    },
+    "apparently_neutral_condition_disadvantages_protected_group": {
+        "desc": "A rule that looks neutral in fact disadvantages people with a protected attribute (indirect discrimination).",
+        "eg": ["the policy applies to everyone but really hurts disabled staff", "a neutral rule that disadvantages women"],
+    },
+    "employer_did_not_take_reasonable_steps_to_prevent_harassment": {
+        "desc": "The employer failed to take reasonable steps to prevent sexual or other harassment at work.",
+        "eg": ["they ignored the harassment complaints", "management did nothing to stop it"],
+    },
+
+    # ── Consumer (ACL, federal) ─────────────────────────────────────────────────
+    "consumer_guarantee_breached": {
+        "desc": "A product or service failed a consumer guarantee — e.g. it's faulty, not of acceptable quality, or not fit for purpose.",
+        "eg": ["the laptop I bought is faulty", "it stopped working after a week", "the product is defective"],
+    },
+    "consumer_guarantee_major_failure": {
+        "desc": "The failure is major — the consumer would not have bought it had they known, or it's substantially unfit — entitling them to choose a refund.",
+        "eg": ["the engine completely failed, the car is undriveable", "it's totally broken and unusable"],
+    },
+    "trader_attempts_to_exclude_consumer_guarantee": {
+        "desc": "The trader is trying to exclude, limit, or contract out of consumer guarantees (e.g. 'no refunds').",
+        "eg": ["they say no refunds under any circumstances", "the receipt says all sales final"],
+    },
+    "debt_collector_uses_harassment_or_coercion": {
+        "desc": "A debt collector is using harassment, coercion, or undue pressure.",
+        "eg": ["the debt collector keeps calling me 10 times a day", "they're threatening and harassing me over the debt"],
+    },
+
+    # ── Debt / credit (federal) ─────────────────────────────────────────────────
+    "borrower_experiencing_financial_hardship": {
+        "desc": "The borrower is experiencing genuine financial hardship and cannot meet repayments.",
+        "eg": ["I can't keep up with my loan repayments", "I've lost my job and can't pay the mortgage"],
+    },
+    "lender_fails_to_respond_to_hardship_notice": {
+        "desc": "The lender did not respond to the borrower's hardship notice within the required time.",
+        "eg": ["I sent a hardship notice and heard nothing back", "the bank ignored my hardship request"],
+    },
+
+    # ── Wills / estates (SA) ────────────────────────────────────────────────────
+    "executor_obstructs_beneficiary_access": {
+        "desc": "The executor of an estate is obstructing a beneficiary's access to information or assets.",
+        "eg": ["the executor won't tell me anything about the estate", "my sibling is executor and is blocking me"],
+    },
+}
+
+
+def humanize(node: str) -> str:
+    """Last-resort description from a snake_case node name."""
+    return node.replace("_", " ").strip()
+
+
+class FactLibrary:
+    """Loads fact descriptions and pairs them with graph statute context."""
+
+    def __init__(self, cg=None):
+        self._cg = cg
+        self._sidecar: Dict[str, Dict] = {}
+        if os.path.exists(_SIDECAR_PATH):
+            try:
+                self._sidecar = json.load(open(_SIDECAR_PATH))
+            except (json.JSONDecodeError, OSError):
+                self._sidecar = {}
+        # Harvested keyword phrases (from harvest_keyword_data.py). Used ONLY as
+        # retrieval anchors — never as verifier grounding, since domain-level
+        # phrases can be broad. Curated `eg` remains the safe grounding source.
+        self._harvested: Dict[str, List[str]] = {}
+        if os.path.exists(_EXAMPLES_PATH):
+            try:
+                self._harvested = json.load(open(_EXAMPLES_PATH))
+            except (json.JSONDecodeError, OSError):
+                self._harvested = {}
+        # Cache statute source per cause-node from the graph, if provided.
+        self._statute: Dict[str, str] = {}
+        if cg is not None:
+            for u, _v, data in cg.graph.edges(data=True):
+                if u not in self._statute:
+                    src = data.get("source") or data.get("statute") or ""
+                    if src:
+                        self._statute[u] = src
+
+    def describe(self, node: str) -> str:
+        """Return the best available plain-English description for a fact node."""
+        if node in FACT_DESCRIPTIONS:
+            return str(FACT_DESCRIPTIONS[node]["desc"])
+        if node in self._sidecar and self._sidecar[node].get("desc"):
+            return str(self._sidecar[node]["desc"])
+        return humanize(node)
+
+    def examples(self, node: str) -> List[str]:
+        if node in FACT_DESCRIPTIONS:
+            return list(FACT_DESCRIPTIONS[node].get("eg", []))  # type: ignore[arg-type]
+        if node in self._sidecar:
+            return list(self._sidecar[node].get("eg", []))
+        return []
+
+    def statute(self, node: str) -> str:
+        return self._statute.get(node, "")
+
+    def entry(self, node: str) -> Dict[str, object]:
+        """Full record for a fact node — used to build the entailment prompt and
+        the retrieval corpus."""
+        return {
+            "fact": node,
+            "desc": self.describe(node),
+            "eg": self.examples(node),
+            "statute": self.statute(node),
+        }
+
+    def grounding_phrases(self, node: str) -> List[str]:
+        """Clean, specific phrases safe to use as evidence grounding in the verifier.
+        Curated examples only — NOT the broad harvested keyword phrases."""
+        return self.examples(node)
+
+    def retrieval_text(self, node: str) -> str:
+        """A single string used to embed the fact for semantic retrieval. Includes
+        harvested keyword phrases — the domain data mined from the old keyword pass —
+        so retrieval inherits everything the keyword system ever learned."""
+        parts = [self.describe(node)] + self.examples(node) + self._harvested.get(node, [])
+        return " ".join(parts)
+
+    def coverage(self, nodes: List[str]) -> Dict[str, int]:
+        """How many of the given nodes have a real (curated/sidecar) description
+        vs. a bare humanized fallback — a maintenance signal."""
+        curated = sum(1 for n in nodes if n in FACT_DESCRIPTIONS or n in self._sidecar)
+        return {"curated": curated, "fallback": len(nodes) - curated, "total": len(nodes)}

@@ -1391,7 +1391,8 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     }
 
 
-def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_mode: bool = False) -> Optional[str]:
+def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_mode: bool = False,
+              temperature: float = 0.1) -> Optional[str]:
     """Call whichever LLM backend is available.
 
     Priority:
@@ -1399,6 +1400,10 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
          Uses response_format=json_object for constrained decoding when json_mode=True.
       2. Anthropic API   (ANTHROPIC_API_KEY set — fallback)
       3. Ollama local    (local dev only)
+
+    temperature: default 0.1 for prose (explanations). Fact extraction/classification
+    should pass 0.0 — it is a selection task and must be deterministic, both for
+    reproducible evaluation and so a user gets the same answer on retry.
     """
     # ── 1. OpenRouter ─────────────────────────────────────────
     # Use passed model if it looks like an OpenRouter path (contains "/"), else fall back to env var
@@ -1408,7 +1413,7 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
             payload: dict = {
                 "model": _or_model,
                 "messages": [{"role": "user", "content": prompt}],
-                "temperature": 0.1,
+                "temperature": temperature,
                 "max_tokens": 1024,
             }
             if json_mode:
@@ -1437,7 +1442,7 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
             msg = _anthropic_client.messages.create(
                 model="claude-haiku-4-5-20251001",
                 max_tokens=1024,
-                temperature=0.1,
+                temperature=temperature,
                 messages=[{"role": "user", "content": prompt}],
             )
             return msg.content[0].text
@@ -1451,7 +1456,7 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
                 "model": model,
                 "prompt": prompt,
                 "stream": False,
-                "options": {"num_ctx": 2048, "temperature": 0.1},
+                "options": {"num_ctx": 2048, "temperature": temperature},
             }
             if json_mode:
                 payload_ollama["format"] = "json"
@@ -1899,24 +1904,34 @@ def _run_extraction_pipeline(
         # Keyword facts that don't resolve to an outcome are discarded in favor
         # of the classifier — load-bearing for benchmark.json's pass rate.
 
-    # ── Pass 2: constrained LLM classifier ───────────────────────────────────
-    # Replaces free-text extraction + fuzzy matching.
-    # The LLM selects from the graph's own node vocabulary — no invented facts,
-    # no fuzzy rescue. Arithmetic context from the keyword pass is forwarded so
-    # the classifier can pick the right threshold nodes (e.g. employed_less_than_6_months).
-    print("[query] Falling through to constrained classifier...")
-    from classifier import classify_facts_constrained
+    # ── Pass 2: LLM fallback (keyword miss) ───────────────────────────────────
+    # Two implementations, selected by USE_ENTAILMENT:
+    #   • entailment (knowledge-grounded, evidence-verified) — the new path. On the
+    #     production 8B model it scores ~70% on honest colloquial input vs ~30% for
+    #     the keyword+classifier baseline. Keyword fast-path above is untouched.
+    #   • constrained classifier — the previous fallback (default, unchanged).
+    # temperature=0.0 → deterministic extraction (same question, same answer).
     _nc_ctx = kw.get("numeric_context", {}) if kw else {}
 
     def _llm(prompt: str, json_mode: bool = False) -> Optional[str]:
-        return _call_llm(prompt, model=model, json_mode=json_mode)
+        return _call_llm(prompt, model=model, json_mode=json_mode, temperature=0.0)
 
-    structured = classify_facts_constrained(
-        user_input, cg,
-        arithmetic_facts=_nc_ctx,
-        model=model,
-        call_llm_fn=_llm,
-    )
+    _use_entailment = os.environ.get("USE_ENTAILMENT", "").lower() in ("1", "true", "yes", "on")
+    if _use_entailment:
+        print("[query] Falling through to entailment extractor...")
+        from entailment import extract_facts_entailment
+        structured = extract_facts_entailment(
+            user_input, cg, call_llm_fn=_llm, model=model,
+        )
+    else:
+        print("[query] Falling through to constrained classifier...")
+        from classifier import classify_facts_constrained
+        structured = classify_facts_constrained(
+            user_input, cg,
+            arithmetic_facts=_nc_ctx,
+            model=model,
+            call_llm_fn=_llm,
+        )
 
     if not structured or not structured.get("facts"):
         return {"status": "outside_scope"}

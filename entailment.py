@@ -1,0 +1,370 @@
+"""Knowledge-grounded textual entailment fact extractor.
+
+This is the replacement for the 1100-line keyword pre-pass. Instead of matching
+literal strings, it treats every graph cause-node as a *hypothesis* and asks:
+does the user's situation (the premise) entail this fact?
+
+Pipeline (premise = the user's question):
+  1. numeric pre-pass    → deterministic. Numbers (rent, bond, notice days, tenure,
+                           WPI %) never go to the LLM. Thresholds are pure arithmetic.
+  2. candidate retrieval → narrow ~150 facts to a shortlist.
+                           embeddings (semantic) when sentence-transformers is
+                           available; graph domain-vocabulary otherwise.
+  3. entailment select   → the LLM picks facts from the shortlist AND must quote the
+                           exact span of the user's text that entails each one.
+  4. verification        → we reject any fact whose evidence span is not actually
+                           substantiated in the user's text (token overlap). A fact
+                           the model cannot ground in the user's own words does not
+                           enter the graph. This is the anti-hallucination guarantee.
+
+Returns the same dict shape as _keyword_facts()/classify_facts_constrained() so it
+drops into the existing pipeline:
+    {"jurisdiction", "area", "facts", "numeric_context", "computed", "evidence"}
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from typing import Callable, Dict, List, Optional, Tuple
+
+from fact_library import FactLibrary
+
+# ── Optional embedding backend (dev accelerator; production degrades gracefully) ──
+_EMBED_MODEL = None
+_EMBED_AVAILABLE: Optional[bool] = None
+
+
+def _embeddings_available() -> bool:
+    global _EMBED_AVAILABLE, _EMBED_MODEL
+    if _EMBED_AVAILABLE is not None:
+        return _EMBED_AVAILABLE
+    try:
+        from sentence_transformers import SentenceTransformer  # noqa: F401
+        _EMBED_AVAILABLE = True
+    except Exception:
+        _EMBED_AVAILABLE = False
+    return _EMBED_AVAILABLE
+
+
+def _get_embed_model():
+    global _EMBED_MODEL
+    if _EMBED_MODEL is None:
+        from sentence_transformers import SentenceTransformer
+        _EMBED_MODEL = SentenceTransformer("all-MiniLM-L6-v2")
+    return _EMBED_MODEL
+
+
+# ── Numeric pre-pass — keep arithmetic in code, never in the LLM ─────────────────
+def _money(raw: str, suffix: str = "") -> int:
+    """Parse a money figure that may be colloquial: '3000', '3,000', '3 grand',
+    '3k', '500 bucks'. suffix carries a trailing 'grand'/'k' if matched separately."""
+    n = int(raw.replace(",", ""))
+    if "grand" in suffix or suffix.strip() == "k":
+        n *= 1000
+    return n
+
+
+def extract_numeric_context(text: str) -> Dict[str, int]:
+    """Pull the numbers that drive legal thresholds. Deterministic regex only.
+
+    Handles colloquial money ('three grand', '3k', '500 bucks a week') because
+    real people rarely type '$3000'. Arithmetic stays out of the LLM.
+    """
+    tl = text.lower()
+    # normalise spelled-out small numbers that show up in money/notice contexts
+    _words = {"one": "1", "two": "2", "three": "3", "four": "4", "five": "5",
+              "six": "6", "seven": "7", "eight": "8", "nine": "9", "ten": "10"}
+    for w, d in _words.items():
+        tl = re.sub(rf'\b{w}\b', d, tl)
+    nc: Dict[str, int] = {}
+
+    # weekly rent: "$500/week", "500 bucks a week", "500 a week"
+    m = re.search(r'\$?(\d[\d,]*)\s*(?:bucks?\s*)?(?:/week|per week|weekly|a week|/wk|pw|\s*a\s*wk)', tl)
+    if m:
+        nc["weekly_rent"] = int(m.group(1).replace(",", ""))
+    # bond: "$3000 bond", "bond of 3 grand", "3k bond", "three grand as a bond"
+    m = (re.search(r'\$?(\d[\d,]*)\s*(grand|k)?\s*(?:as a\s*)?bond', tl)
+         or re.search(r'bond\s*(?:of|is|:|for)?\s*\$?(\d[\d,]*)\s*(grand|k)?', tl))
+    if m:
+        nc["bond_asked"] = _money(m.group(1), m.group(2) or "")
+    m = re.search(r'bond.{0,30}?(\d+)\s*weeks?', tl) or re.search(r'(\d+)\s*weeks?.{0,20}?bond', tl)
+    if m:
+        nc["bond_weeks_of_rent"] = int(m.group(1))
+    if "notice" in tl:
+        m = re.search(r'(\d+)\s*days?\b', tl)
+        if m:
+            nc["days_notice_given"] = int(m.group(1))
+    m = re.search(r'(\d+)\s*(?:months?|years?)\b', tl)
+    if m:
+        n = int(m.group(1))
+        nc["tenure_months"] = n * 12 if "year" in m.group(0) else n
+    m = re.search(r'(\d+)\s*%\s*(?:whole person impairment|wpi|impairment)', tl) or \
+        re.search(r'(?:whole person impairment|wpi|impairment).{0,20}?(\d+)\s*%', tl)
+    if m:
+        nc["wpi_percent"] = int(m.group(1))
+    return nc
+
+
+def derive_numeric_facts(nc: Dict[str, int], domain: Optional[str]) -> List[str]:
+    """Turn extracted numbers into the graph's threshold facts — pure arithmetic,
+    no LLM. Only fires the facts whose numbers are unambiguous."""
+    facts: List[str] = []
+    if "weekly_rent" in nc and "bond_asked" in nc:
+        facts.append("bond_exceeds_4_weeks_rent" if nc["bond_asked"] > 4 * nc["weekly_rent"]
+                     else "bond_within_4_weeks_rent")
+    elif "bond_weeks_of_rent" in nc:
+        facts.append("bond_exceeds_4_weeks_rent" if nc["bond_weeks_of_rent"] > 4
+                     else "bond_within_4_weeks_rent")
+    if "days_notice_given" in nc and (domain in (None, "tenancy")):
+        # Only a tenancy termination-notice threshold; the entailment step decides
+        # whether the tenancy is actually periodic/no-reason before this matters.
+        facts.append("notice_period_at_least_90_days" if nc["days_notice_given"] >= 90
+                     else "notice_period_less_than_90_days")
+    if "wpi_percent" in nc:
+        p = nc["wpi_percent"]
+        if p >= 35:
+            facts.append("whole_person_impairment_at_least_35_percent")
+        elif p >= 30:
+            facts.append("whole_person_impairment_at_least_30_percent")
+    # Employment tenure → minimum-period facts. Deterministic: the LLM should never
+    # have to reason about whether 4 months is under the 6-month threshold.
+    if "tenure_months" in nc and domain in ("employment",):
+        t = nc["tenure_months"]
+        if t < 6:
+            facts.append("employed_less_than_6_months")
+        elif t < 12:
+            facts.append("employed_less_than_12_months")
+    return facts
+
+
+# ── Candidate retrieval ──────────────────────────────────────────────────────────
+def _retrieve_candidates(
+    question: str,
+    cg,
+    library: FactLibrary,
+    domain: Optional[str],
+    top_k: int = 18,
+) -> List[str]:
+    """Narrow the full fact vocabulary to a shortlist of candidate hypotheses.
+
+    Semantic (embedding cosine) when available; otherwise the graph's domain
+    vocabulary from the classifier's keyword domain detector.
+    """
+    all_causes = sorted(cg.all_cause_nodes())
+    from classifier import get_domain_vocab
+
+    # Always include the full domain vocabulary when a domain is detected — this is
+    # what the constrained classifier uses, and it guarantees retrieval can never
+    # DROP a fact the classifier would have offered. Embeddings then ADD cross-domain
+    # semantic recall on top, rather than replacing the vocab.
+    base: List[str] = get_domain_vocab(domain, cg) if domain else []
+
+    if _embeddings_available():
+        import numpy as np
+        model = _get_embed_model()
+        corpus = [library.retrieval_text(c) for c in all_causes]
+        q_emb = model.encode([question], normalize_embeddings=True)[0]
+        c_emb = model.encode(corpus, normalize_embeddings=True)
+        sims = c_emb @ q_emb
+        order = np.argsort(-sims)[: max(top_k, 1)]
+        semantic = [all_causes[i] for i in order if sims[i] >= 0.18]
+        # union, preserving order: domain vocab first, then new semantic hits
+        out = list(base)
+        for c in semantic:
+            if c not in out:
+                out.append(c)
+        return out if out else semantic
+
+    # No embeddings (production slim image): domain vocabulary only.
+    return base if base else all_causes
+
+
+# ── Jurisdiction inference from the graph itself ─────────────────────────────────
+def _fact_jurisdictions(cg) -> Dict[str, str]:
+    out: Dict[str, str] = {}
+    for u, _v, data in cg.graph.edges(data=True):
+        if u not in out:
+            j = data.get("jurisdiction")
+            if j:
+                out[u] = j
+    return out
+
+
+# ── Entailment prompt ────────────────────────────────────────────────────────────
+_ENTAIL_PROMPT = """\
+You are a legal fact-checker for Australian law. You are given a person's situation \
+and a numbered list of candidate legal facts, each with a plain-English description.
+
+Your job is ENTAILMENT: select a fact ONLY IF the person's situation clearly implies \
+it is true. For every fact you select you MUST quote the exact words from the \
+situation that prove it — copy them verbatim, do not paraphrase. If you cannot quote \
+supporting words, do not select the fact.
+
+Do NOT select facts that are merely plausible, related, or possible. Only what the \
+situation actually says or unambiguously implies.
+
+SITUATION:
+{question}
+
+CANDIDATE FACTS:
+{candidates}
+
+Numbers already extracted (trust these, do not re-derive): {numeric}
+
+Return JSON only:
+{{"selected": [{{"fact": "exact_fact_name", "evidence": "exact quote from the situation", "confidence": 0.0-1.0}}]}}
+
+Return {{"selected": []}} if nothing in the list is entailed by the situation."""
+
+
+def _content_tokens(s: str) -> set:
+    stop = {"the", "a", "an", "my", "me", "i", "is", "was", "to", "of", "and", "in",
+            "on", "for", "it", "they", "he", "she", "with", "at", "so", "but", "that",
+            "this", "have", "has", "had", "been", "am", "are", "were", "his", "her"}
+    toks = re.findall(r"[a-z0-9]+", s.lower())
+    return {t for t in toks if t not in stop and len(t) > 1}
+
+
+def _evidence_supported(evidence: str, question: str, threshold: float = 0.6) -> bool:
+    """Verify the model's quoted evidence is really in the user's text.
+
+    Exact substring passes immediately. Otherwise require that most of the
+    evidence's content tokens appear in the question — tolerant of minor rewording,
+    intolerant of fabrication.
+    """
+    if not evidence:
+        return False
+    q = question.lower()
+    if evidence.lower().strip() in q:
+        return True
+    ev_toks = _content_tokens(evidence)
+    if not ev_toks:
+        return False
+    q_toks = _content_tokens(question)
+    overlap = len(ev_toks & q_toks) / len(ev_toks)
+    return overlap >= threshold
+
+
+def extract_facts_entailment(
+    question: str,
+    cg,
+    call_llm_fn: Callable,
+    model: str = "meta-llama/llama-3.1-8b-instruct",
+    min_confidence: float = 0.35,
+    top_k: int = 18,
+    debug: bool = False,
+) -> Optional[Dict]:
+    """Knowledge-grounded entailment extraction. Same return shape as the keyword
+    pre-pass; None if nothing survives verification.
+    """
+    library = FactLibrary(cg)
+
+    # 1. numeric pre-pass (deterministic)
+    nc = extract_numeric_context(question)
+
+    # rough domain hint (only used for the no-embeddings fallback + numeric gating)
+    from classifier import detect_domain
+    domain = detect_domain(question)
+
+    numeric_facts = derive_numeric_facts(nc, domain)
+
+    # 2. candidate retrieval
+    candidates = _retrieve_candidates(question, cg, library, domain, top_k=top_k)
+    if not candidates and not numeric_facts:
+        return None
+
+    # 3. entailment selection (LLM proposes, quoting evidence)
+    # No numbering — a numbered list tempts weaker models to return the index
+    # ("21") instead of the fact name. Bullet the exact names so the only thing
+    # to copy is the name itself.
+    cand_lines = []
+    for c in candidates:
+        desc = library.describe(c)
+        cand_lines.append(f"  - {c}: {desc}")
+    prompt = _ENTAIL_PROMPT.format(
+        question=question.strip()[:800],
+        candidates="\n".join(cand_lines) if cand_lines else "  (none)",
+        numeric=json.dumps(nc) if nc else "none",
+    )
+
+    raw = call_llm_fn(prompt, json_mode=True) if candidates else None
+
+    selected: List[Tuple[str, str, float]] = []
+    if raw:
+        start, end = raw.find("{"), raw.rfind("}") + 1
+        if 0 <= start < end:
+            try:
+                parsed = json.loads(raw[start:end])
+                for item in parsed.get("selected", []):
+                    f = item.get("fact")
+                    ev = item.get("evidence", "")
+                    conf = float(item.get("confidence", 0.5) or 0.5)
+                    selected.append((f, ev, conf))
+            except (json.JSONDecodeError, ValueError, TypeError):
+                pass
+
+    # 4. verification — a fact enters the graph only if it is grounded in the user's
+    #    OWN words, via one of three sources (all safe against hallucination):
+    #      (a) the model quoted a span that is really in the user's text, OR
+    #      (b) a clean curated phrase for the fact appears in the user's text
+    #          (rescues correct facts the weak model failed to quote — e.g. it
+    #           echoed the fact description instead of the situation), OR
+    #      (c) the fact was derived deterministically from the numbers.
+    def _phrase_grounded(fact: str) -> Optional[str]:
+        ql = question.lower()
+        for p in library.grounding_phrases(fact):
+            if p and p.lower() in ql:
+                return p
+        return None
+
+    valid_vocab = set(candidates)
+    verified: List[str] = []
+    rejected: List[Tuple[str, str, str]] = []
+    for f, ev, conf in selected:
+        if f not in valid_vocab:
+            rejected.append((f, ev, "not-in-vocab"))
+            continue
+        if conf < min_confidence:
+            rejected.append((f, ev, f"low-conf={conf}"))
+            continue
+        if _evidence_supported(ev, question):
+            verified.append(f)
+            continue
+        rescue = _phrase_grounded(f)
+        if rescue:
+            verified.append(f)
+            continue
+        rejected.append((f, ev, "evidence-unverified"))
+
+    # numeric facts are trusted (already deterministic) and prepended
+    facts = list(dict.fromkeys(numeric_facts + verified))
+
+    if debug:
+        print(f"[entail] domain={domain} embeddings={_embeddings_available()}")
+        print(f"[entail] numeric={nc} → {numeric_facts}")
+        print(f"[entail] candidates({len(candidates)})={candidates}")
+        print(f"[entail] verified={verified}")
+        if rejected:
+            print(f"[entail] REJECTED={rejected}")
+
+    if not facts:
+        return None
+
+    # jurisdiction: infer from the graph edges of the selected facts (majority),
+    # defaulting to SA. Federal facts (consumer/employment/debt/social security)
+    # carry jurisdiction='federal' on their edges.
+    jmap = _fact_jurisdictions(cg)
+    jurs = [jmap.get(f) for f in facts if jmap.get(f)]
+    # Federal only when a federal fact is actually present and federal facts are at
+    # least as numerous as SA ones; otherwise default SA. Mixed sets are rare.
+    jurisdiction = "federal" if jurs.count("federal") >= max(1, jurs.count("SA")) else "SA"
+
+    return {
+        "jurisdiction": jurisdiction,
+        "area": domain or jurisdiction,
+        "facts": facts,
+        "numeric_context": nc,
+        "computed": {},
+        "evidence": {f: ev for f, ev, _ in selected if f in verified},
+    }

@@ -57,10 +57,39 @@ def colour(text: str, code: str) -> str:
     return code + text + RESET
 
 # ── run one item ──────────────────────────────────────────────────────────────
-def run_item(item: dict, model: str = MODEL, classifier_only: bool = False) -> dict:
+def run_item(item: dict, model: str = MODEL, classifier_only: bool = False,
+             entailment: bool = False) -> dict:
     t0 = time.time()
     try:
-        if classifier_only:
+        if entailment:
+            # Knowledge-grounded entailment path — no keyword pre-pass.
+            from entailment import extract_facts_entailment
+            from query import _call_llm, _compute_legal_arithmetic
+            from datetime import date
+
+            def _llm(prompt, json_mode=False):
+                return _call_llm(prompt, model=model, json_mode=json_mode)
+
+            structured = extract_facts_entailment(
+                item["question"], _cg, call_llm_fn=_llm, model=model,
+            )
+            if not structured or not structured.get("facts"):
+                result = {"outcome": "outside_scope"}
+            else:
+                facts = structured["facts"]
+                nc = structured.get("numeric_context") or {}
+                _compute_legal_arithmetic(facts, nc)
+                bfs = _cg.traverse_causal_chain(
+                    facts=facts, jurisdiction=structured["jurisdiction"],
+                    as_of=date.today().isoformat(), min_confidence=0.2,
+                )
+                if bfs["outcomes"]:
+                    from query import _select_best_outcome
+                    result = {"outcome": _select_best_outcome(bfs["outcomes"], item["question"], facts),
+                              "jurisdiction": structured["jurisdiction"]}
+                else:
+                    result = {"outcome": "outside_scope"}
+        elif classifier_only:
             # Skip keyword pre-pass — force the constrained classifier path.
             # Used to measure classifier accuracy independently of keywords.
             from classifier import classify_facts_constrained
@@ -184,6 +213,7 @@ def main():
     parser.add_argument("--fail-only", action="store_true", help="Only print failures in detail")
     parser.add_argument("--model",           help="LLM model override (e.g. anthropic/claude-haiku-4.5 for OpenRouter)", default=MODEL)
     parser.add_argument("--classifier-only", action="store_true", help="Skip keyword pre-pass, force constrained classifier path")
+    parser.add_argument("--entailment", action="store_true", help="Skip keyword pre-pass, use knowledge-grounded entailment extractor")
     parser.add_argument("--file", default="benchmark.json", help="Benchmark JSON file to run (default: benchmark.json)")
     args = parser.parse_args()
 
@@ -203,14 +233,15 @@ def main():
 
     active_model = args.model or MODEL
     classifier_only = getattr(args, "classifier_only", False)
-    mode_label = "classifier-only" if classifier_only else "keyword+classifier"
+    entailment = getattr(args, "entailment", False)
+    mode_label = "entailment" if entailment else ("classifier-only" if classifier_only else "keyword+classifier")
     print(f"\n  Running {len(items)} benchmark items  model: {active_model}  mode: {mode_label}")
 
     results = []
     for item in items:
         sys.stdout.write(f"  [{item['id']}] {item['question'][:55]:<55} ")
         sys.stdout.flush()
-        r = run_item(item, model=active_model, classifier_only=classifier_only)
+        r = run_item(item, model=active_model, classifier_only=classifier_only, entailment=entailment)
         tick = colour("✓", GREEN) if r["pass"] else colour("✗", RED)
         print(f"{tick}  {r['elapsed_ms']}ms")
         results.append(r)

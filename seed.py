@@ -1056,6 +1056,12 @@ def seed_legal_priors() -> List[Dict]:
         # Employment: unpaid superannuation → underpayment claim
         {"cause": "putative_employer_failed_to_pay_superannuation", "effect": "underpayment_claim_eligible", "condition": "employment_rights_federal", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Superannuation Guarantee (Administration) Act 1992 (Cth) s.16; Fair Work Act 2009 (Cth) s.323", "jurisdiction": "federal", "valid_from": None, "valid_until": None},
 
+        # Sham contracting: a worker labelled a "contractor" but engaged like an
+        # employee (set hours, employer's equipment, working under direction) is in
+        # substance an employee entitled to employee entitlements — misclassification
+        # opens an underpayment claim. (Graph gap surfaced by entailment testing 2026-07.)
+        {"cause": "worker_labelled_contractor_but_controlled_like_employee", "effect": "underpayment_claim_eligible", "condition": "employment_rights_federal", "confidence": 0.85, "provenance": "prior_knowledge", "source": "Fair Work Act 2009 (Cth) s.357 — misrepresenting employment as independent contracting (sham contracting)", "jurisdiction": "federal", "valid_from": "2009-07-01", "valid_until": None},
+
         # ── Model capability gap-fills (real-world coverage) ──────────────────
 
         # Constructive dismissal: forced resignation is a "dismissal" under s.386(1)(b).

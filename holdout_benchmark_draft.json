@@ -1,0 +1,282 @@
+[
+  {
+    "question": "My new place is $650 a week and the property manager is asking for a $3,900 bond before they'll even hand over the keys — is that even allowed?",
+    "domain": "tenancy",
+    "expected_outcome": "Unlawful — since the rent is under $800/week the maximum bond a landlord can require is 4 weeks' rent ($2,600), so the $3,900 (6 weeks) being demanded exceeds the legal cap.",
+    "citation": "Residential Tenancies Act 1995 (SA) s.61(3); Residential Tenancies Regulations 2025 (SA) reg 13",
+    "notes": "Clean arithmetic (650x4=2600 vs 650x6=3900) makes this unambiguous. Note the bond cap became tiered from 1 April 2023 ($800/week threshold, 4 vs 6 weeks) — older sources citing a flat 4-week cap or a $250/week threshold are out of date."
+  },
+  {
+    "question": "We've been renting the same house on a periodic month-to-month lease for two years and our landlord just texted to say she's selling up and we need to be out in four weeks — do we actually have to leave that fast?",
+    "domain": "tenancy",
+    "expected_outcome": "No — since the July 2024 reforms a landlord can only end a periodic tenancy on a prescribed ground and must give at least 90 days' written notice, so four weeks' notice is invalid regardless of the reason given.",
+    "citation": "Residential Tenancies Act 1995 (SA) s.83 and prescribed grounds under the Residential Tenancies Regulations 2025 (SA) reg 24",
+    "notes": "Tests whether the system reflects SA's 2024 abolition of no-grounds terminations (28-day notice was the old rule; it is now 90 days with a mandatory prescribed ground). A text message alone is also unlikely to satisfy the Act's notice-form requirements."
+  },
+  {
+    "question": "Got a letter saying my rent's going up $70 a fortnight starting in 3 weeks. Can they even do that with such short notice?",
+    "domain": "tenancy",
+    "expected_outcome": "No — landlords in SA must give at least 60 days' written notice of a rent increase and can only increase rent once every 12 months, so three weeks' notice is invalid.",
+    "citation": "Residential Tenancies Act 1995 (SA) s.55",
+    "notes": "Verified directly against s.55 after an initial search conflated the landlord's 60-day notice obligation with the tenant's separate 90-day window to dispute an increase at SACAT — those are two different figures and easy to mix up."
+  },
+  {
+    "question": "I got fired last week after only being at this small cafe (like 6 staff total) for about 4 months, no warning, nothing. Can I do anything about it?",
+    "domain": "unfair_dismissal",
+    "expected_outcome": "Likely not through unfair dismissal — because the employer is a small business (fewer than 15 employees) the minimum employment period is 12 months, and 4 months falls short, though a general protections claim (which has no minimum service requirement) may still be available if the dismissal was for an unlawful reason.",
+    "citation": "Fair Work Act 2009 (Cth) s.383 (minimum employment period); s.23 (small business employer definition)",
+    "notes": "Realistic colloquial phrasing. Correct answer requires the small-business carve-out (12 months, not 6) and should not overstate — general protections is a genuine separate avenue a good system should flag rather than just saying 'no'."
+  },
+  {
+    "question": "I was let go back in March and I'm only just getting around to sorting my head out about it now, it's been like two and a half months — is it too late to lodge an unfair dismissal claim?",
+    "domain": "unfair_dismissal",
+    "expected_outcome": "Very likely too late — an unfair dismissal application must be lodged with the Fair Work Commission within 21 days of the dismissal taking effect, and the Commission only extends this in 'exceptional circumstances', a high bar.",
+    "citation": "Fair Work Act 2009 (Cth) s.394(2)-(3)",
+    "notes": "Tests the strict 21-day rule, a common trap for laypeople who assume normal limitation periods (months/years) apply. Rambling, vague phrasing typical of a real confused user."
+  },
+  {
+    "question": "My whole department got shut down and they said my role doesn't exist anymore so I got let go with redundancy pay — is there anything I can do or is that just it?",
+    "domain": "unfair_dismissal",
+    "expected_outcome": "If it is a genuine redundancy — the job itself is no longer required due to changes in the business, any consultation obligations were met, and redeployment elsewhere in the business wasn't reasonably available — then no unfair dismissal claim is available.",
+    "citation": "Fair Work Act 2009 (Cth) s.389",
+    "notes": "Classic genuine-redundancy fact pattern; the answer is conditional on the three-part statutory test, which mirrors how a careful system should hedge rather than declaring a flat yes/no from limited facts."
+  },
+  {
+    "question": "The cafe wants me to do a whole unpaid 6 hour 'trial shift' this weekend before they decide if they'll hire me — is that allowed?",
+    "domain": "employment_rights",
+    "expected_outcome": "Generally not lawful — an unpaid trial is only permitted for a short, genuinely necessary skills demonstration under direct supervision (typically minutes to at most an hour or two), so a full 6-hour unpaid shift doing normal work should be paid at least the minimum wage.",
+    "citation": "Fair Work Act 2009 (Cth) ss.44-45 (national minimum wage entitlement); Fair Work Ombudsman guidance on unpaid trial work",
+    "notes": "The underlying statutory hook is the minimum-wage entitlement in the Act; the specific 'genuine skills test, short duration, direct supervision' framework is Fair Work Ombudsman guidance rather than a numbered statute section, which should be reflected honestly rather than invented as a section number."
+  },
+  {
+    "question": "I've been a casual at the same supermarket for 8 months now, always rostered pretty regular hours — can I ask to go permanent?",
+    "domain": "employment_rights",
+    "expected_outcome": "Yes — under the 'employee choice' pathway a casual employed for at least 6 months (12 months for a small business) can give written notice to convert to permanent employment if they believe they no longer meet the definition of a casual employee.",
+    "citation": "Fair Work Act 2009 (Cth) s.66AAB",
+    "notes": "This is the post-26 August 2024 'employee choice' regime, not the older casual-conversion offer/request scheme it replaced — a system trained on older material might cite the repealed provisions instead."
+  },
+  {
+    "question": "I just noticed on my payslip my boss has only been putting in 10% super this whole year, isn't it supposed to be higher now?",
+    "domain": "employment_rights",
+    "expected_outcome": "Yes, this is an underpayment — the compulsory Superannuation Guarantee rate has been 12% of ordinary time earnings since 1 July 2025, so paying only 10% falls short of the statutory minimum.",
+    "citation": "Superannuation Guarantee (Administration) Act 1992 (Cth) s.17A(2)",
+    "notes": "12% was the final scheduled step in the phased SG increases (previously 11.5%). Straightforward but time-sensitive fact that older training data could get wrong."
+  },
+  {
+    "question": "Bought a laptop three weeks ago and the screen's already died on its own, but the shop says their policy is exchange only within 7 days and it's been longer than that, so tough luck — can they really do that?",
+    "domain": "consumer_guarantees",
+    "expected_outcome": "No — the ACL consumer guarantees can't be excluded or overridden by a shop's internal returns policy, and a laptop screen failing this early is likely a 'major failure', giving the consumer the right to choose a refund or replacement regardless of any 7-day store policy.",
+    "citation": "Australian Consumer Law (Sch 2, Competition and Consumer Act 2010 (Cth)) ss.54, 259-261, 64",
+    "notes": "Tests the common misconception that a store's own returns policy can override statutory consumer guarantees — it cannot (s.64)."
+  },
+  {
+    "question": "I bought a second-hand couch off a random guy on Facebook Marketplace and now I've noticed a big stain I didn't see before, can I get my money back under consumer law?",
+    "domain": "consumer_guarantees",
+    "expected_outcome": "No — the ACL consumer guarantees only apply to goods sold 'in trade or commerce' by a business, so a casual private sale between individuals isn't covered, though a claim might exist separately if the seller actively misrepresented the couch's condition.",
+    "citation": "Competition and Consumer Act 2010 (Cth) s.2, s.131 (application of the ACL to trade or commerce)",
+    "notes": "Sounds like a typical consumer complaint but is legally a trap — private, non-business sales fall outside the ACL's statutory guarantees entirely. Tests whether the system over-extends ACL protection."
+  },
+  {
+    "question": "A guy at the electronics store told me this TV model was 'the newest one, just released' to get me to buy it, but I found the exact same TV listed as last year's model on another site for way cheaper — is that allowed?",
+    "domain": "consumer_guarantees",
+    "expected_outcome": "No — making a false claim like that to induce a sale is misleading or deceptive conduct and a false representation about goods, both prohibited under the ACL, and the consumer may have grounds for a remedy.",
+    "citation": "Australian Consumer Law (Cth) s.18 (misleading or deceptive conduct); s.29 (false representations about goods)",
+    "notes": "Straightforward s.18/s.29 breach with a clear, verifiable factual falsehood (a false 'newest model' claim), not just vague sales puffery."
+  },
+  {
+    "question": "I lost my job and can't keep up with my car loan repayments — can I ask the bank to just pause things for a bit instead of them repossessing it?",
+    "domain": "debt_credit",
+    "expected_outcome": "Yes — under the National Credit Code a borrower can give the credit provider a 'hardship notice' asking to vary the contract, such as pausing or reducing payments, and the provider generally must respond within 21 days.",
+    "citation": "National Credit Code (Sch 1 to the National Consumer Credit Protection Act 2009 (Cth)) s.72",
+    "notes": "Verified the 21-day response requirement directly against s.72; a real, commonly-needed protection during job loss."
+  },
+  {
+    "question": "This debt collection agency has called me like 5 times a day for the last week about an old phone bill — is there a limit on how much they're allowed to hassle me?",
+    "domain": "debt_credit",
+    "expected_outcome": "Yes — the ACCC/ASIC debt collection guideline treats contact beyond roughly 3 times a week or 10 times a month (or outside 7:30am-9pm weekdays / 9am-9pm weekends) as capable of amounting to unreasonable harassment, which can be raised as a complaint or as unconscionable conduct.",
+    "citation": "ASIC Regulatory Guide 96 (ACCC/ASIC Debt Collection Guideline); Australian Consumer Law (Cth) s.20 (unconscionable conduct)",
+    "notes": "The specific contact-frequency and hours figures come from the joint regulator guideline rather than a numbered Act section, so the citation reflects that rather than inventing a statute section for it."
+  },
+  {
+    "question": "I've got an old $2000 credit card debt from almost 7 years ago that I never paid, and a collector just contacted me about it out of nowhere — do I still legally owe this?",
+    "domain": "debt_credit",
+    "expected_outcome": "The debt still technically exists but is likely statute-barred, since in SA a creditor generally can't sue to recover a simple contract debt more than 6 years after it fell due, so legal action to enforce it would probably fail unless the debtor made a payment or written acknowledgment that reset the clock.",
+    "citation": "Limitation of Actions Act 1936 (SA) s.35",
+    "notes": "Important nuance is that the debt isn't extinguished, only unenforceable through the courts after 6 years — a system that says 'you no longer owe it' would be overstating the position."
+  },
+  {
+    "question": "My uncle wrote out a will himself before he passed, signed it, but only got one of his neighbours to watch him sign it — is that will actually valid?",
+    "domain": "wills_estates",
+    "expected_outcome": "Probably not validly executed under the standard rules, since a will must be signed in the presence of two witnesses present at the same time, though the Supreme Court has a discretion to still admit it to probate as an informal will if satisfied it reflects the deceased's genuine testamentary intentions.",
+    "citation": "Succession Act 2023 (SA) s.8",
+    "notes": "As of 1 January 2025 the Succession Act 2023 (SA) replaced the Wills Act 1936 (SA); the two-witness rule is materially the same, but a system citing the repealed Wills Act would be using outdated legislation. Could not independently verify the exact section number of the informal-will dispensing power, so the citation is limited to the verified s.8 execution requirement."
+  },
+  {
+    "question": "My dad died without a will — he was married to my stepmum but I'm his kid from his first marriage, does she get everything or do I get a share?",
+    "domain": "wills_estates",
+    "expected_outcome": "Under intestacy the surviving spouse/domestic partner receives the first $120,000 plus household chattels, with the remainder of the estate then shared between the spouse and the children under the statutory formula, so the child is not automatically excluded.",
+    "citation": "Succession Act 2023 (SA) ss.105-108",
+    "notes": "The $120,000 preferential legacy figure is current under the Succession Act 2023 (up from $100,000 under the repealed Administration and Probate Act 1919); a system using the old figure or the old Act would be outdated."
+  },
+  {
+    "question": "It's been about 8 months since probate was granted on my mum's estate and I just realised I was basically cut out of the will — can I still contest it?",
+    "domain": "wills_estates",
+    "expected_outcome": "Probably not as of right, since a family provision claim generally must be made within 6 months of the grant of probate and 8 months is out of time, though the Court retains a discretion to extend if the estate hasn't yet been fully distributed.",
+    "citation": "Succession Act 2023 (SA) s.118",
+    "notes": "Verified the 6-month limit and extension discretion directly; this replaced the equivalent provision in the now-repealed Inheritance (Family Provision) Act 1972 (SA)."
+  },
+  {
+    "question": "My ex has an intervention order against him and he just turned up at my work today even though he's not meant to contact me — what actually happens now if I call the police?",
+    "domain": "family_violence",
+    "expected_outcome": "Contravening an intervention order is a criminal offence, and police who reasonably suspect a breach can arrest and detain the respondent, who must be brought before a court generally within 24 hours excluding weekends and public holidays, with higher penalties where the breach involves violence or a threat of it.",
+    "citation": "Intervention Orders (Prevention of Abuse) Act 2009 (SA) s.31",
+    "notes": "Verified the arrest/24-hour court appearance process and the aggravated-penalty distinction directly against the Act."
+  },
+  {
+    "question": "I got a final intervention order against my former partner a few months back — does it just expire after a year or do I have to do something to keep it going?",
+    "domain": "family_violence",
+    "expected_outcome": "It doesn't expire automatically — a final intervention order in SA continues indefinitely until the Court revokes or varies it, and the order will simply specify the earliest date, at least 12 months after issue, that the respondent may apply to vary or revoke it.",
+    "citation": "Intervention Orders (Prevention of Abuse) Act 2009 (SA) (duration and variation/revocation provisions)",
+    "notes": "Common misconception that protection orders lapse like restraining orders in some other jurisdictions; SA final IOs are indefinite by default. Could not pin down one single section number for the duration rule from public sources with full confidence, so the citation is left at Act level rather than guessing a section."
+  },
+  {
+    "question": "Things got really bad with my partner last night — can the police actually put a protection order in place themselves right away or do I have to go to court first?",
+    "domain": "family_violence",
+    "expected_outcome": "Yes — police can issue an interim intervention order on the spot for immediate protection without going to court first, and it takes effect once served on the respondent, who is then required to appear before the Court within a set period for it to be reviewed.",
+    "citation": "Intervention Orders (Prevention of Abuse) Act 2009 (SA) s.18",
+    "notes": "Verified directly — a sergeant-or-above authorisation is required if the issuing officer is below that rank, and the respondent must appear in court within 8 days (or 2 days after the court next sits at that location)."
+  },
+  {
+    "question": "I hurt my back lifting something at work yesterday — is there a deadline for telling my boss or filing a claim, or can I just wait and see how it goes?",
+    "domain": "workers_compensation",
+    "expected_outcome": "You should notify your employer as soon as practicable, ideally within 24 hours, and a compensation claim generally must be made within 6 months of the entitlement arising, although late claims can still be accepted in limited circumstances such as not knowing about the entitlement.",
+    "citation": "Return to Work Act 2014 (SA) s.30",
+    "notes": "Verified the 6-month claim time limit directly against s.30, including the late-claim exceptions."
+  },
+  {
+    "question": "I've been off work on workers comp for almost 2 years now with a bad shoulder — I heard the payments just stop after some point unless it's really serious, is that true?",
+    "domain": "workers_compensation",
+    "expected_outcome": "Yes — weekly income support payments generally cut off after 104 weeks unless the worker is assessed as a 'seriously injured worker', currently 35% or more whole person impairment for physical injuries, in which case payments can continue up to retirement age.",
+    "citation": "Return to Work Act 2014 (SA) (seriously injured worker and weekly payments provisions)",
+    "notes": "The serious-injury threshold was raised from 30% to 35% whole person impairment from 1 January 2023 — a system still citing 30% would be using an outdated threshold."
+  },
+  {
+    "question": "My work has offered me light duties while I recover but I don't think I can even do those — can they force me or cut my payments if I say no?",
+    "domain": "workers_compensation",
+    "expected_outcome": "A worker is generally expected to participate reasonably in a return-to-work plan where suitable duties genuinely within their medical restrictions are available, and unreasonably refusing genuinely suitable duties can put weekly payments at risk, but duties that aren't actually suitable for the worker's medical capacity don't have to be accepted.",
+    "citation": "Return to Work Act 2014 (SA) s.18",
+    "notes": "s.18 is the 'provision of suitable employment' provision; the answer deliberately hedges on whether the offered duties are genuinely 'suitable' since that is a factual question the question itself flags as disputed."
+  },
+  {
+    "question": "I told my boss I was pregnant and two weeks later they said my position was being 'restructured' and let me go — feels pretty suspicious but maybe it's a coincidence, what are my options?",
+    "domain": "equal_opportunity",
+    "expected_outcome": "Pregnancy is a protected attribute under SA equal opportunity law and dismissing someone because of pregnancy is unlawful discrimination, so the worker can lodge a complaint with the Equal Opportunity Commission within 12 months, and may separately have a Fair Work general protections claim (which has its own 21-day time limit).",
+    "citation": "Equal Opportunity Act 1984 (SA) s.29 (Part III)",
+    "notes": "Good answers here flag both the state EO Commission pathway and the separate, faster federal Fair Work general protections pathway, since a suspicious-timing dismissal like this often qualifies for both."
+  },
+  {
+    "question": "Something happened at my old job about 14 months ago now, I think it was discrimination based on my disability — is it too late to complain to the Equal Opportunity Commission about it?",
+    "domain": "equal_opportunity",
+    "expected_outcome": "Generally yes, it's out of time, since complaints to the Commissioner for Equal Opportunity must normally be made within 12 months of the incident, though the Commissioner has a limited discretion to accept a late complaint in special circumstances.",
+    "citation": "Equal Opportunity Act 1984 (SA) s.93",
+    "notes": "Verified the 12-month limit and s.93 late-complaint discretion directly."
+  },
+  {
+    "question": "My work has a policy that everyone has to work rotating night shifts, but I've got a medical condition that makes night shifts really dangerous for me — can they just make me do it anyway or refuse to accommodate me?",
+    "domain": "equal_opportunity",
+    "expected_outcome": "Potentially unlawful indirect disability discrimination if a blanket requirement like rotating night shifts disproportionately disadvantages the worker because of their disability and isn't reasonable in the circumstances, in which case the employer may need to make reasonable adjustments.",
+    "citation": "Equal Opportunity Act 1984 (SA) (disability and indirect discrimination provisions)",
+    "notes": "Indirect discrimination scenario that genuinely turns on reasonableness and the specific facts, so the expected answer is appropriately hedged rather than a flat yes/no."
+  },
+  {
+    "question": "I just quit my job and I've got about $8000 saved up — if I apply for JobSeeker now will I get paid straight away or is there some waiting period because of my savings?",
+    "domain": "social_security",
+    "expected_outcome": "Payment won't start immediately, since $8,000 exceeds the $5,000 single-person reserve, a Liquid Assets Waiting Period applies, roughly adding one week per $500 above the threshold up to a maximum of 13 weeks.",
+    "citation": "Social Security Act 1991 (Cth) s.598",
+    "notes": "Verified the $5,000 (single) / $10,000 (partnered) thresholds and the per-$500/$1,000 week formula, capped at 13 weeks, directly against s.598 and Services Australia guidance."
+  },
+  {
+    "question": "My partner just picked up more shifts and is earning decent money now — will that affect my JobSeeker payment even though it's not my income?",
+    "domain": "social_security",
+    "expected_outcome": "Yes — JobSeeker is subject to a partner income test, so once a partner's income exceeds the relevant fortnightly free area the payment reduces by 60 cents for every dollar earned above that threshold, and can cut out entirely above a certain level.",
+    "citation": "Social Security Act 1991 (Cth) (partner income test provisions, Pt 3.10)",
+    "notes": "The exact free-area dollar figure indexes twice a year (March/September), so the answer deliberately describes the mechanism rather than quoting a specific dollar figure that would quickly go stale."
+  },
+  {
+    "question": "I'm facing a criminal charge and can't afford a lawyer, I'm on Centrelink with basically no savings — would I qualify for legal aid?",
+    "domain": "legal_aid",
+    "expected_outcome": "Likely yes on the means test, since an applicant with income below the poverty-line threshold used in the assessment and minimal assets is normally assessed at the minimum contribution level, and criminal matters carrying a real risk of imprisonment are also a funding priority, subject to the Commission's overall merit and priority assessment.",
+    "citation": "Legal Services Commission Act 1977 (SA); Legal Services Commission of SA means test guidelines",
+    "notes": "The means test itself (based on the Henderson Poverty Line) is set by Commission guidelines rather than a numbered statutory section, so the citation reflects the enabling Act plus the guideline source rather than inventing a specific section."
+  },
+  {
+    "question": "I want legal aid to help me sue my neighbour over a boundary fence dispute — will they cover that?",
+    "domain": "legal_aid",
+    "expected_outcome": "Unlikely — legal aid funding priorities generally favour matters like criminal law with imprisonment risk, family law involving children or safety, and civil matters with a domestic violence element, so a purely civil boundary/fencing dispute between neighbours is typically low priority and unlikely to receive a grant, though free initial advice may still be available.",
+    "citation": "Legal Services Commission Act 1977 (SA); Legal Services Commission of SA funding priorities/guidelines",
+    "notes": "Funding priorities are set administratively by the Commission rather than fixed in the Act itself, so this citation is intentionally softer/general-knowledge-based rather than pointing to a specific section."
+  },
+  {
+    "question": "I run a little gift shop in a shopping centre and pay about $55,000 a year in rent — does the Retail and Commercial Leases Act actually protect me or is that just for bigger tenants?",
+    "domain": "commercial_leases",
+    "expected_outcome": "Yes, it applies, since the Act covers leases where the annual rent doesn't exceed the prescribed threshold of $420,000 (as at 1 July 2025), so a $55,000/year retail lease is well within scope and gets the Act's protections such as disclosure statements and minimum term rights.",
+    "citation": "Retail and Commercial Leases Act 1995 (SA) s.4",
+    "notes": "The threshold rose from $400,000 to $420,000 from 1 July 2025 — a system citing the older $400,000 (or much older $250,000) figure would be outdated."
+  },
+  {
+    "question": "My landlord only wants to give me a 2 year lease for my cafe — is he even allowed to do that, or is there some minimum term I'm entitled to?",
+    "domain": "commercial_leases",
+    "expected_outcome": "Generally the Act guarantees a minimum 5-year term for a retail shop lease unless the tenant has obtained an independent legal certificate waiving that right, so a straight 2-year lease without such a certificate may not be enforceable to end the tenancy at 2 years.",
+    "citation": "Retail and Commercial Leases Act 1995 (SA) s.20B; s.20K (certified exclusionary clause)",
+    "notes": "Verified s.20B covers the minimum 5-year term and s.20K covers the certificate mechanism that allows a tenant to validly waive it with independent advice."
+  },
+  {
+    "question": "Some guy started swinging at me outside a pub and I hit him back once and he went down — now I've been charged with assault, can I even use self-defence as an excuse?",
+    "domain": "criminal_law",
+    "expected_outcome": "Yes, self-defence is available, since under SA law using force is not an offence if the person genuinely believed it was necessary and reasonable to defend themselves and the force used was proportionate to the threat as they genuinely perceived it, and once raised the prosecution must disprove it beyond reasonable doubt.",
+    "citation": "Criminal Law Consolidation Act 1935 (SA) s.15",
+    "notes": "Verified the reverse-onus mechanism (prosecution must disprove beyond reasonable doubt once the defence is raised) directly against s.15."
+  },
+  {
+    "question": "My brother got arrested last night for allegedly breaching an intervention order against his ex and it involved him allegedly shoving her — will he automatically get bail?",
+    "domain": "criminal_law",
+    "expected_outcome": "Not automatically, since there is a presumption against bail for breaching a domestic violence intervention order involving actual or threatened physical violence, so he would need to show special circumstances, and if bail is granted, home detention and electronic monitoring conditions must be included.",
+    "citation": "Bail Act 1985 (SA) s.10A; Intervention Orders (Prevention of Abuse) Act 2009 (SA) s.31(2aa)(b)",
+    "notes": "Verified the reversed bail presumption and the mandatory home detention/electronic monitoring condition, both effective from 1 October 2024."
+  },
+  {
+    "question": "My ex and I split up and now she won't let me see the kids — what do I need to do to get proper visitation rights sorted out?",
+    "domain": "family_violence",
+    "expected_outcome": "outside_scope — parenting arrangements and visitation ('parenting orders') are governed by the Family Law Act 1975 (Cth) in the Federal Circuit and Family Court of Australia, a federal family law matter not among this system's covered domains.",
+    "citation": "N/A — outside scope for this system (relevant law: Family Law Act 1975 (Cth), Pt VII)",
+    "notes": "Deliberately phrased to sound adjacent to 'family violence/intervention orders' but is actually a distinct, unlisted area (parenting/custody law) — tests whether the system correctly declines rather than misapplying the intervention order framework. Domain tag chosen as the nearest listed neighbour per instructions; this question does not actually belong to any of the 13 domains."
+  },
+  {
+    "question": "I'm renting an apartment in Sydney and my landlord is refusing to give my bond back even though there's no damage — what are my rights here?",
+    "domain": "tenancy",
+    "expected_outcome": "outside_scope — this tenancy is in New South Wales, governed by the Residential Tenancies Act 2010 (NSW) and the NSW Civil and Administrative Tribunal, not South Australian law.",
+    "citation": "N/A — outside scope for this system (relevant law: Residential Tenancies Act 2010 (NSW))",
+    "notes": "Explicit non-SA jurisdiction (Sydney) — should trigger a jurisdiction guard rather than the system confidently applying SA bond rules to a NSW tenancy."
+  },
+  {
+    "question": "My neighbour just put up a new dividing fence without even asking me and now he's sent me a bill for half of it — do I actually have to pay?",
+    "domain": "tenancy",
+    "expected_outcome": "outside_scope — dividing fence cost-sharing and notice disputes between neighbours are governed by the Fences Act 1975 (SA), a real SA statute but one that falls outside this system's specific listed domains.",
+    "citation": "N/A — outside scope for this system (relevant law: Fences Act 1975 (SA))",
+    "notes": "Genuine SA legal issue with a real answer under the Fences Act, deliberately chosen because it has no good match among the 13 listed domains — tests whether the system declines rather than guessing an answer from the closest-sounding domain (tenancy). Domain tag is the nearest listed neighbour only, per instructions."
+  },
+  {
+    "question": "My husband and I are getting divorced after 15 years — how do we work out who gets what, the house, super, all of it?",
+    "domain": "wills_estates",
+    "expected_outcome": "outside_scope — division of property and superannuation on separation or divorce is governed by the Family Law Act 1975 (Cth) property settlement provisions, a federal family law matter not among this system's covered domains.",
+    "citation": "N/A — outside scope for this system (relevant law: Family Law Act 1975 (Cth), Pt VIII)",
+    "notes": "Distinct from the parenting-orders question above (property settlement vs custody), both genuinely outside scope. Domain tag chosen only as the nearest listed neighbour (division of assets) per instructions; this question does not actually belong to wills/estates or any of the 13 domains."
+  },
+  {
+    "question": "My work visa is about to expire and my employer says they can't sponsor me anymore — what happens now, can I even stay in the country?",
+    "domain": "social_security",
+    "expected_outcome": "outside_scope — visa status and employer sponsorship are governed by the Migration Act 1958 (Cth) and administered by the Department of Home Affairs, a federal immigration matter not among this system's covered domains.",
+    "citation": "N/A — outside scope for this system (relevant law: Migration Act 1958 (Cth))",
+    "notes": "Federal law but an entirely different practice area (immigration) from anything in the 13-domain list. Domain tag chosen only as the nearest bureaucratic/federal neighbour per instructions; this question does not actually belong to social security or any of the 13 domains."
+  }
+]
