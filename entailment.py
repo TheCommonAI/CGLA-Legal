@@ -109,6 +109,11 @@ def extract_numeric_context(text: str) -> Dict[str, int]:
         re.search(r'(?:whole person impairment|wpi|impairment).{0,20}?(\d+)\s*%', tl)
     if m:
         nc["wpi_percent"] = int(m.group(1))
+    # A 4-digit calendar year the debt/claim relates to ("back in 2015") — drives
+    # statute-of-limitations / out-of-time facts deterministically.
+    m = re.search(r'\b(19\d\d|20[0-4]\d)\b', tl)
+    if m:
+        nc["claim_year"] = int(m.group(1))
     return nc
 
 
@@ -141,13 +146,32 @@ def derive_numeric_facts(nc: Dict[str, int], domain: Optional[str]) -> List[str]
             facts.append("employed_less_than_6_months")
         elif t < 12:
             facts.append("employed_less_than_12_months")
+    # Statute-of-limitations from a stated year — deterministic 6-year test.
+    if "claim_year" in nc:
+        from datetime import date
+        years_ago = date.today().year - nc["claim_year"]
+        if years_ago > 6:
+            if domain == "employment":
+                facts.append("underpayment_occurred_more_than_6_years_ago")
+            elif domain == "debt":
+                facts.append("debt_older_than_6_years")
     return facts
 
 
 _DOMAIN_ROUTER_PROMPT = """\
 Classify this person's situation into the legal domains it relates to.
-Pick the 1-3 MOST relevant domains from this exact list — no others:
+Pick ONLY domains from this exact list that CLEARLY apply (at most 2):
 {domains}
+
+Return an EMPTY list when the situation is about something NOT in the list.
+Do not force a pick. Returning [] is correct and expected for out-of-scope topics.
+
+Examples:
+- "My landlord kept my bond after I moved out" → {{"domains": ["tenancy"]}}
+- "I was sacked after 5 months at a small cafe" → {{"domains": ["employment"]}}
+- "Someone posted false comments about me online, can I sue for defamation?" → {{"domains": []}}   (defamation is NOT listed)
+- "My visa application was refused" → {{"domains": []}}   (immigration is NOT listed)
+- "I got a speeding fine, can I contest it?" → {{"domains": []}}   (traffic is NOT listed)
 
 Situation: {question}
 
@@ -226,9 +250,12 @@ def _retrieve_candidates(
             for c in get_domain_vocab(d, cg):
                 if c not in out:
                     out.append(c)
-        if out:
-            return out
-    # Last resort: keyword domain vocab, else the full set.
+        # Trust the router as an out-of-scope gate: if neither the keyword detector
+        # NOR the router found a relevant domain, the question is outside the graph's
+        # scope (e.g. defamation). Return nothing rather than dumping all 150 facts,
+        # which would invite a false positive on an out-of-scope question.
+        return out
+    # Router unavailable: keyword domain vocab, else the full set.
     return base if base else all_causes
 
 
@@ -276,6 +303,20 @@ def _content_tokens(s: str) -> set:
             "this", "have", "has", "had", "been", "am", "are", "were", "his", "her"}
     toks = re.findall(r"[a-z0-9]+", s.lower())
     return {t for t in toks if t not in stop and len(t) > 1}
+
+
+_ASK_PREFIXES = ("can i ", "can they ", "can he ", "can she ", "can my ", "is this ",
+                 "is that ", "is it ", "what are my", "what can i", "what should i",
+                 "do i have", "am i entitled", "am i able", "are they allowed",
+                 "what happens", "what do i do", "how do i", "is there anything")
+
+
+def _is_bare_ask(evidence: str) -> bool:
+    """True if the evidence is the question's request ("Can I sue them?") rather
+    than a fact describing the situation. Such a span appears in the question but
+    grounds nothing — it's the trigger for out-of-scope false positives."""
+    e = evidence.lower().strip().strip("?.! ")
+    return any(e.startswith(p) for p in _ASK_PREFIXES)
 
 
 def _evidence_supported(evidence: str, question: str, threshold: float = 0.6) -> bool:
@@ -381,14 +422,16 @@ def extract_facts_entailment(
         if conf < min_confidence:
             rejected.append((f, ev, f"low-conf={conf}"))
             continue
-        if _evidence_supported(ev, question):
+        if _evidence_supported(ev, question) and not _is_bare_ask(ev):
             verified.append(f)
             continue
+        # Model quote was missing, unverifiable, or just the question's ask-clause —
+        # fall back to a curated phrase actually present in the user's text.
         rescue = _phrase_grounded(f)
         if rescue:
             verified.append(f)
             continue
-        rejected.append((f, ev, "evidence-unverified"))
+        rejected.append((f, ev, "evidence-unverified-or-bare-ask"))
 
     # numeric facts are trusted (already deterministic) and prepended
     facts = list(dict.fromkeys(numeric_facts + verified))
