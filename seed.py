@@ -511,6 +511,19 @@ def seed_legal_priors() -> List[Dict]:
             "jurisdiction": "federal",
             "source": "Fair Work Act 2009 (Cth) s.90(2) — annual leave paid on termination",
         },
+        # Public holidays: employer may request/require work if reasonable; employee
+        # may refuse if unreasonable (FWA NES s.114-115).
+        {
+            "cause": "employee_required_to_work_public_holiday",
+            "effect": "public_holiday_work_request_may_be_reasonable",
+            "condition": "public_holiday",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Fair Work Act 2009 (Cth) ss.114-115 — public holiday work must be reasonable; employee may refuse unreasonable requests",
+        },
 
         # Mandatory unpaid training / induction modules — wage theft
         # FWA s.323 requires full payment for all work performed.
@@ -784,6 +797,19 @@ def seed_legal_priors() -> List[Dict]:
             "jurisdiction": "federal",
             "source": "Australian Consumer Law s.3 — definition of 'consumer'",
         },
+        # Change-of-mind refunds are NOT guaranteed by the ACL — only if the store
+        # has advertised such a policy (s.18 misleading conduct then applies).
+        {
+            "cause": "consumer_change_of_mind_refund_requested",
+            "effect": "no_statutory_right_to_change_of_mind_refund",
+            "condition": "consumer_purchase",
+            "confidence": 0.95,
+            "provenance": "statute_parsed",
+            "valid_from": "2011-01-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Australian Consumer Law s.3, s.54 — consumer guarantees do not include change-of-mind refunds; a store may refuse unless it has advertised a change-of-mind policy",
+        },
 
         # ══════════════════════════════════════════════════════════════════════
         # DEBT & FINANCIAL HARDSHIP
@@ -905,6 +931,25 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "worker_asks_about_claim_deadline", "effect": "workers_comp_claim_deadline_rule_explained", "condition": "workers_comp_sa", "confidence": 0.9, "provenance": "statute_parsed", "source": "Return to Work Act 2014 (SA) s.30 — claim must generally be made within 6 months of the entitlement arising; notify employer as soon as practicable", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
 
         # ══════════════════════════════════════════════════════════════════════
+        # LONG SERVICE LEAVE — Long Service Leave Act 1955 (SA)
+        # ══════════════════════════════════════════════════════════════════════
+        # General rule-of-thumb answer for information questions: ordinary
+        # employees accrue long service leave after 10 years' continuous service
+        # with one employer (or 7 years in some industries/collective
+        # instruments). Kept high-level because exact thresholds vary by award/EA.
+        {
+            "cause": "employee_asks_about_long_service_leave_sa",
+            "effect": "long_service_leave_potentially_eligible",
+            "condition": "long_service_leave_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1955-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Long Service Leave Act 1955 (SA) — long service leave generally accrues after 10 years' continuous service (or earlier under applicable awards/enterprise agreements); exact entitlement depends on the employee's coverage",
+        },
+
+        # ══════════════════════════════════════════════════════════════════════
         # DISCRIMINATION — Equal Opportunity Act 1984 (SA)
         # ══════════════════════════════════════════════════════════════════════
         {"cause": "treated_less_favourably_due_to_protected_attribute", "effect": "direct_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.96, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.29", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
@@ -948,6 +993,37 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "person_dies_without_valid_will", "effect": "estate_distributed_by_intestacy", "condition": "wills_sa", "confidence": 0.98, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.72 — repealed by Succession Act 2023 (SA) from 1 Jan 2025", "jurisdiction": "SA", "valid_from": None, "valid_until": "2024-12-31"},
         {"cause": "person_dies_without_valid_will", "effect": "estate_distributed_by_intestacy", "condition": "wills_sa_2025", "confidence": 0.98, "provenance": "statute_parsed", "source": "Succession Act 2023 (SA) ss.105-108 — surviving spouse/partner receives the first $120,000 plus household chattels, remainder shared with children under the statutory formula", "jurisdiction": "SA", "valid_from": "2025-01-01", "valid_until": None},
         {"cause": "no_grant_of_probate_obtained", "effect": "executor_cannot_deal_with_estate", "condition": "wills_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.8", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+
+        # ══════════════════════════════════════════════════════════════════════
+        # FAMILY LAW — Family Law Act 1975 (Cth)
+        # ══════════════════════════════════════════════════════════════════════
+        # De facto relationship: a relationship of 2+ years may be recognised
+        # for family-law purposes; other gateways exist but this is the most
+        # common "how long" answer.
+        {
+            "cause": "de_facto_relationship_duration_questioned",
+            "effect": "de_facto_status_eligible",
+            "condition": "family_law",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Family Law Act 1975 (Cth) s.4AA — a de facto relationship may be recognised after 2 years (or earlier where there is a child, registered relationship, or substantial financial/contributions case)",
+        },
+        # No-fault divorce: separation for 12 months is required; the other
+        # spouse's consent is not.
+        {
+            "cause": "divorce_consent_not_required",
+            "effect": "no_fault_divorce_available",
+            "condition": "family_law",
+            "confidence": 0.90,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-12-31",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Family Law Act 1975 (Cth) s.48 — divorce is granted on 12 months' irretrievable breakdown of marriage; consent of the other party is not required",
+        },
 
         # ══════════════════════════════════════════════════════════════════════
         # COMMERCIAL LEASES — Retail and Commercial Leases Act 1995 (SA)

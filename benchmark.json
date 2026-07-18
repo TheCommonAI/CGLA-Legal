@@ -188,6 +188,14 @@
     "expected_jurisdiction": "federal",
     "notes": "Sham contracting — worker is likely an employee entitled to full entitlements"
   },
+  {
+    "id": "E007",
+    "domain": "employment_rights",
+    "question": "Can my boss make me work on a public holiday?",
+    "expected_outcome": "public_holiday_work_request_may_be_reasonable",
+    "expected_jurisdiction": "federal",
+    "notes": "FWA NES ss.114-115 — employer may request/require public holiday work if reasonable; employee may refuse if unreasonable"
+  },
 
   // ── CONSUMER RIGHTS (FEDERAL / ACL) ─────────────────────────────────────────
   {
@@ -221,6 +229,14 @@
     "expected_outcome": "consumer_entitled_to_remedy",
     "expected_jurisdiction": "federal",
     "notes": "Exclusion clause is void under ACL s.64, and consumer is entitled to their remedy — more specific terminal than exclusion_clause_void"
+  },
+  {
+    "id": "C005",
+    "domain": "consumer_rights",
+    "question": "Can a store refuse to give me a refund if I simply change my mind?",
+    "expected_outcome": "no_statutory_right_to_change_of_mind_refund",
+    "expected_jurisdiction": "federal",
+    "notes": "Change-of-mind refunds are not guaranteed by the ACL; only enforceable if the store advertised such a policy"
   },
 
   // ── DEBT & HARDSHIP ──────────────────────────────────────────────────────────
@@ -317,6 +333,16 @@
     "notes": "Work injury at employer premises"
   },
 
+  // ── LONG SERVICE LEAVE (SA) ─────────────────────────────────────────────────
+  {
+    "id": "LSL001",
+    "domain": "long_service_leave",
+    "question": "Am I legally entitled to long service leave in South Australia?",
+    "expected_outcome": "long_service_leave_potentially_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Long Service Leave Act 1955 (SA) — generally 10 years' continuous service"
+  },
+
   // ── EQUAL OPPORTUNITY / DISCRIMINATION ──────────────────────────────────────
   {
     "id": "EO001",
@@ -391,6 +417,24 @@
     "expected_outcome": "executor_cannot_deal_with_estate",
     "expected_jurisdiction": "SA",
     "notes": "Executor failing to administer — court can intervene"
+  },
+
+  // ── FAMILY LAW (FEDERAL) ─────────────────────────────────────────────────────
+  {
+    "id": "FL001",
+    "domain": "family_law",
+    "question": "How long do I need to live with my partner to be considered in a 'de facto' relationship?",
+    "expected_outcome": "de_facto_status_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Family Law Act 1975 (Cth) s.4AA — generally 2 years (or earlier gateways)"
+  },
+  {
+    "id": "FL002",
+    "domain": "family_law",
+    "question": "Can I be divorced if my spouse does not agree?",
+    "expected_outcome": "no_fault_divorce_available",
+    "expected_jurisdiction": "federal",
+    "notes": "Family Law Act 1975 (Cth) s.48 — no-fault divorce; consent of other spouse is not required"
   },
 
   // ── CRIMINAL LAW (SA) ────────────────────────────────────────────────────────

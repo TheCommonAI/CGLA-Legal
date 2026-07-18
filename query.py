@@ -200,6 +200,11 @@ RULES:
    - mandatory_training_performed_outside_paid_hours
    - employer_requires_unpaid_mandatory_training
    - casual_employee_status
+   - employee_required_to_work_public_holiday
+   - employee_asks_about_long_service_leave_sa
+   - consumer_change_of_mind_refund_requested
+   - de_facto_relationship_duration_questioned
+   - divorce_consent_not_required
 4. Only include facts that are STATED or CLEARLY IMPLIED by the user. Do not infer unstated facts.
 5. Include 2-8 facts. More specific is better than more general.
 6. "as_of": ISO date string if the user mentions a specific date, else null.
@@ -634,7 +639,7 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     # ── Employment rights (wages, overtime, contracts) ─────────
     if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
                                "below minimum wage", "minimum wage", "award rate", "overtime",
-                               "penalty rate", "underpay", "wage theft", "superannuation",
+                               "penalty rate", "public holiday", "underpay", "wage theft", "superannuation",
                                "super not paid", "contractor", "sham contract",
                                "parental leave", "maternity leave", "paternity leave",
                                "training", "module", "induction", "e-learning", "online course",
@@ -677,6 +682,12 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if any(w in tl for w in ("overtime", "extra hours", "after hours", "weekend", "public holiday",
                                    "penalty rate")):
             facts.append("employer_fails_to_pay_overtime_rates")
+        # Public holiday work: employer may require it if reasonable; employee
+        # may refuse if unreasonable (FWA NES s.114-115). Detect this separately
+        # from general overtime so the answer addresses the specific question.
+        if any(w in tl for w in ("public holiday", "public holidays")) and \
+           any(w in tl for w in ("work", "make me", "require", "rostered", "roster", "shift", "do i have to")):
+            facts.append("employee_required_to_work_public_holiday")
         if any(w in tl for w in ("superannuation", "super not paid", "super", "retirement")):
             facts.append("putative_employer_failed_to_pay_superannuation")
         if any(w in tl for w in ("contractor", "sham contract", "freelance", "abn",
@@ -737,6 +748,13 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             elif _casual_months is None:
                 # No explicit duration but clearly long-term/regular language present.
                 facts.append("casual_employed_12_months_with_regular_pattern")
+
+    # ── Long service leave (SA) ───────────────────────────────
+    if any(w in tl for w in ("long service leave", "longservice leave", "long-service leave",
+                               "long service entitlement", "entitled to long service")):
+        area = "long_service_leave_sa"
+        jurisdiction = "SA"
+        facts.append("employee_asks_about_long_service_leave_sa")
 
     # ── Family violence / IVO ─────────────────────────────────
     if any(w in tl for w in ("intervention order", "ivo", "restraining order", "family violence",
@@ -816,6 +834,33 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                     "renew")):
             facts.append("victim_asks_whether_final_io_expires")
 
+    # ── Family law (federal) ──────────────────────────────────
+    # Distinct from family violence and wills/estates. De facto / divorce are
+    # federal (Family Law Act 1975 Cth). Kept narrow to avoid swallowing family
+    # provision / Centrelink partner-income questions.
+    if any(w in tl for w in ("de facto", "defacto", "de-facto", "divorce", "divorced",
+                               "separated", "separation", "irretrievably broken")) or \
+       (any(w in tl for w in ("how long", "live with my partner", "lived with my partner",
+                                "living with my partner", "considered in a relationship")) and \
+        any(w in tl for w in ("partner", "relationship", "defacto", "de facto"))):
+        area = "family_law_federal"
+        jurisdiction = "federal"
+        if any(w in tl for w in ("de facto", "defacto", "de-facto", "how long", "live together",
+                                   "lived together", "living with", "considered de facto",
+                                   "considered in a relationship")):
+            facts.append("de_facto_relationship_duration_questioned")
+        if any(w in tl for w in ("divorce", "divorced", "separated", "separation",
+                                   "irretrievably broken")) and \
+           any(w in tl for w in ("does not agree", "won't agree", "refuses to agree",
+                                   "without consent", "spouse agree", "husband agree",
+                                   "wife agree", "partner agree", "don't agree")):
+            facts.append("divorce_consent_not_required")
+        elif any(w in tl for w in ("divorce", "divorced", "can i get divorced", "get a divorce")):
+            # General "can I get divorced" question — consent is not required and
+            # 12-month separation is the gateway fact, but for a plain question
+            # just asking about divorce we surface the no-fault rule.
+            facts.append("divorce_consent_not_required")
+
     # ── Consumer protection ───────────────────────────────────
     # Require a product/purchase context — avoid false matches on "broke my nose" etc.
     _consumer_product = any(w in tl for w in ("product", "phone", "laptop", "tablet", "computer",
@@ -859,7 +904,21 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         any(w in tl for w in ("last year's model", "older model", "not actually new", "turns out",
                                 "actually last year", "same as last year", "way cheaper",
                                 "found the exact same", "exact same"))
-    if _consumer_fault or _consumer_product_fault or _consumer_exclusion or _consumer_service or _consumer_misleading_claim:
+    # Change-of-mind refunds are NOT covered by the ACL guarantees. A pure
+    # "can I return it because I changed my mind?" question must not be
+    # forced through the "trader attempts to exclude consumer guarantee" path,
+    # which produced the wrong outcome in production feedback.
+    _change_of_mind = any(w in tl for w in (
+        "change of mind", "change my mind", "changed my mind", "changing my mind",
+        "don't want it anymore", "dont want it anymore", "do not want it anymore",
+        "don't like it", "dont like it", "no longer want", "wrong size", "wrong colour",
+        "wrong color", "doesn't fit", "doesnt fit", "does not fit", "just don't want",
+        "just dont want"))
+    if _change_of_mind:
+        area = "consumer_protection_federal"
+        jurisdiction = "federal"
+        facts.append("consumer_change_of_mind_refund_requested")
+    elif _consumer_fault or _consumer_product_fault or _consumer_exclusion or _consumer_service or _consumer_misleading_claim:
         area = "consumer_protection_federal"
         jurisdiction = "federal"
         facts.append("purchase_for_personal_use")

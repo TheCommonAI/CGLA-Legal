@@ -348,6 +348,7 @@ class LegalCausalGraph:
         "_rule_explained",           # general "what's the rule" answers (payment cutoffs, deadlines)
         "_excluded_from_acl",        # private/non-business sales fall outside consumer guarantees
         "_special_circumstances_required", # reversed bail presumption (DV intervention order breach)
+        "_may_be_reasonable",           # public holiday work request may be reasonable under the NES
     )
 
     def _is_terminal_outcome(self, node: str) -> bool:
