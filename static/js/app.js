@@ -288,17 +288,24 @@
     const noEffectHtml = data.correction_had_no_effect
       ? `<div class="confirm-no-effect-notice">I wasn't able to change anything based on that — try naming the specific detail that's wrong, or click "Yes, that's right" to continue with what's shown below.</div>`
       : '';
+    // Render each fact as a ticked checkbox so the user can directly untick any
+    // that are wrong — a deterministic removal that doesn't depend on the LLM
+    // re-interpreting a free-text correction (which often re-makes the mistake).
+    const raw = data.raw_facts || [];
     const factsHtml = (data.restated_facts || [])
-      .map(f => `<li>${escHtml(f)}</li>`).join('');
+      .map((f, i) => `<li><label class="confirm-fact-item">`
+        + `<input type="checkbox" class="confirm-fact-cb" data-fact="${escHtml(raw[i] || '')}" checked>`
+        + `<span>${escHtml(f)}</span></label></li>`).join('');
     const openClass = data.correction_had_no_effect ? ' open' : '';
     return `
       ${roundHint}
       <div class="confirm-lead">${escHtml(leadText)}</div>
       ${noEffectHtml}
-      <ul class="confirm-facts-list">${factsHtml}</ul>
+      <ul class="confirm-facts-list confirm-facts-checklist">${factsHtml}</ul>
+      <div class="confirm-hint">Untick anything that doesn't apply, then confirm. Use "Add or fix a detail" for anything missing.</div>
       <div class="confirm-actions">
-        <button class="confirm-yes-btn" id="cyes-${id}" onclick="confirmFacts(${id})">Yes, that's right</button>
-        <button class="confirm-no-btn" id="cno-${id}" onclick="toggleCorrection(${id})">Something's not right</button>
+        <button class="confirm-yes-btn" id="cyes-${id}" onclick="confirmFacts(${id})">Confirm &amp; get answer</button>
+        <button class="confirm-no-btn" id="cno-${id}" onclick="toggleCorrection(${id})">Add or fix a detail</button>
       </div>
       <div class="confirm-correction-box${openClass}" id="cbox-${id}">
         <textarea id="ctext-${id}" class="confirm-correction-input" placeholder="What's wrong or missing?"></textarea>
@@ -341,12 +348,19 @@
   async function confirmFacts(id) {
     var store = _msgStore[id];
     if (!store || !store.confirmToken) return;
+    // Collect only the facts the user left ticked — a direct, deterministic
+    // removal of anything they unticked as wrong.
+    var selected = Array.prototype.slice
+      .call(document.querySelectorAll('#confirm-' + id + ' .confirm-fact-cb'))
+      .filter(function (cb) { return cb.checked; })
+      .map(function (cb) { return cb.getAttribute('data-fact'); })
+      .filter(function (f) { return f; });
     setConfirmBusy(id, true);
     try {
       var resp = await fetch('/query/confirm', {
         method: 'POST',
         headers: {'Content-Type': 'application/json'},
-        body: JSON.stringify({confirm_token: store.confirmToken, action: 'confirm'}),
+        body: JSON.stringify({confirm_token: store.confirmToken, action: 'confirm', facts: selected}),
       });
       handleConfirmResponse(id, await resp.json());
     } catch (err) {

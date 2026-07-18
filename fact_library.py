@@ -200,6 +200,12 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
         "desc": "The employer failed to take reasonable steps to prevent sexual or other harassment at work.",
         "eg": ["they ignored the harassment complaints", "management did nothing to stop it"],
     },
+    "reasonable_adjustment_not_provided_for_disability": {
+        "desc": "The employer refused to make a reasonable adjustment for the person's disability or injury (e.g. equipment, modified duties) that would not have caused significant cost or hardship.",
+        "eg": ["my doctor recommended a standing desk for my back and my employer refused",
+               "they won't make any adjustments for my disability",
+               "refused a simple accommodation for my medical condition even though it was cheap"],
+    },
 
     # ── Consumer (ACL, federal) ─────────────────────────────────────────────────
     "consumer_guarantee_breached": {

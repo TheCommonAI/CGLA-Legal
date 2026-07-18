@@ -947,6 +947,25 @@
       color: rgba(31,29,27,0.35);
     }
 
+    /* Checklist variant: facts are ticked by default and the user can untick
+       any that are wrong, so hide the decorative em-dash and lay out the
+       checkbox + label as a tidy row. */
+    .confirm-facts-checklist li { padding-left: 0; }
+    .confirm-facts-checklist li::before { content: none; }
+
+    .confirm-fact-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.5rem;
+      cursor: pointer;
+    }
+
+    .confirm-fact-item input[type="checkbox"] {
+      margin-top: 0.2rem;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
     .confirm-actions {
       display: flex;
       flex-wrap: wrap;

@@ -97,7 +97,11 @@ def extract_numeric_context(text: str) -> Dict[str, int]:
     m = re.search(r'bond.{0,30}?(\d+)\s*weeks?', tl) or re.search(r'(\d+)\s*weeks?.{0,20}?bond', tl)
     if m:
         nc["bond_weeks_of_rent"] = int(m.group(1))
-    if "notice" in tl:
+    # Notice-period days. Trigger on move-out/termination context too, not just the
+    # literal word "notice" — "a written letter giving me 100 days to move out" is a
+    # notice period even though it never says "notice".
+    if any(w in tl for w in ("notice", "move out", "vacate", "to leave", "get out",
+                              "terminate", "end the tenancy", "end my lease", "quit the")):
         m = re.search(r'(\d+)\s*days?\b', tl)
         if m:
             nc["days_notice_given"] = int(m.group(1))
@@ -172,6 +176,8 @@ Examples:
 - "Someone posted false comments about me online, can I sue for defamation?" → {{"domains": []}}   (defamation is NOT listed)
 - "My visa application was refused" → {{"domains": []}}   (immigration is NOT listed)
 - "I got a speeding fine, can I contest it?" → {{"domains": []}}   (traffic is NOT listed)
+- "My neighbour's tree roots are cracking my driveway, can I make them pay?" → {{"domains": []}}   (neighbour/boundary/nuisance disputes are NOT listed)
+- "My neighbour built a fence over the boundary line" → {{"domains": []}}   (boundary disputes are NOT listed)
 
 Situation: {question}
 

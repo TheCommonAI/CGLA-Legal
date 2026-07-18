@@ -351,6 +351,7 @@ def query_confirm():
     token = (data.get("confirm_token") or "").strip()
     action = (data.get("action") or "").strip()
     correction_text = (data.get("correction_text") or "").strip()[:MAX_QUESTION_CHARS]
+    client_facts = data.get("facts")
 
     _prune_pending_confirmations()
     con = sqlite3.connect(DB_PATH)
@@ -430,7 +431,19 @@ def query_confirm():
         })
 
     # action == "confirm", or the round cap was hit, or an empty correction was sent.
-    return _finalize_and_close(facts, answered_with_available_facts=(round_num >= MAX_CONFIRM_ROUNDS and action == "correct"))
+    # If the client sent a selected subset of facts (checklist UI), validate and use it.
+    final_facts = facts
+    if action == "confirm" and isinstance(client_facts, list):
+        stored_set = set(facts)
+        validated = [f for f in client_facts if f in stored_set]
+        dropped = len(client_facts) - len(validated)
+        if dropped:
+            app.logger.warning(
+                "confirm facts dropped %d item(s) not in stored facts for token %s",
+                dropped, token,
+            )
+        final_facts = validated
+    return _finalize_and_close(final_facts, answered_with_available_facts=(round_num >= MAX_CONFIRM_ROUNDS and action == "correct"))
 
 
 @app.route("/api/query", methods=["POST"])
