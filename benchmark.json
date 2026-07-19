@@ -437,6 +437,32 @@
     "notes": "Family Law Act 1975 (Cth) s.48 — no-fault divorce; consent of other spouse is not required"
   },
 
+  // ── ROAD TRAFFIC / POLICE POWERS / NEIGHBOUR DISPUTES (SA) ───────────────────
+  {
+    "id": "RT001",
+    "domain": "road_traffic",
+    "question": "Can I refuse a random breath test (RBT) or roadside drug test?",
+    "expected_outcome": "refusing_breath_or_drug_test_is_an_offence",
+    "expected_jurisdiction": "SA",
+    "notes": "Road Traffic Act 1961 (SA) ss.47E, 47EAA — refusal is itself an offence"
+  },
+  {
+    "id": "PP001",
+    "domain": "police_powers",
+    "question": "Do I have to answer all questions if stopped by SA Police?",
+    "expected_outcome": "police_questioning_answer_obligation_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "Summary Offences Act 1953 (SA) s.74A — name/address required, otherwise right to silence. Also guards the 'answer' contains 'nsw' substring bug."
+  },
+  {
+    "id": "ND001",
+    "domain": "neighbour_disputes",
+    "question": "Can I cut down tree branches hanging over my fence from a neighbour's yard?",
+    "expected_outcome": "overhanging_branch_pruning_right_exists",
+    "expected_jurisdiction": "SA",
+    "notes": "Common law abatement — prune to the boundary only; significant/regulated trees need council consent"
+  },
+
   // ── CRIMINAL LAW (SA) ────────────────────────────────────────────────────────
   {
     "id": "CR001",

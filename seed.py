@@ -1026,6 +1026,62 @@ def seed_legal_priors() -> List[Dict]:
         },
 
         # ══════════════════════════════════════════════════════════════════════
+        # ROAD TRAFFIC — TESTING POWERS — Road Traffic Act 1961 (SA)
+        # ══════════════════════════════════════════════════════════════════════
+        # Random breath testing and roadside drug screening are compulsory in
+        # SA. Refusal is itself an offence carrying penalties at least as severe
+        # as the worst-case reading the test would have produced, so "can I
+        # refuse" has a clear statutory answer.
+        {
+            "cause": "driver_asks_whether_breath_or_drug_test_can_be_refused",
+            "effect": "refusing_breath_or_drug_test_is_an_offence",
+            "condition": "road_traffic_sa",
+            "confidence": 0.95,
+            "provenance": "statute_parsed",
+            "valid_from": "1961-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Road Traffic Act 1961 (SA) s.47E (refusing/failing to submit to a breath analysis) and s.47EAA (refusing an oral fluid/drug screening test) — refusal is an offence penalised at the level of the most serious drink/drug driving category, plus licence disqualification",
+        },
+
+        # ══════════════════════════════════════════════════════════════════════
+        # POLICE POWERS — QUESTIONING — Summary Offences Act 1953 (SA)
+        # ══════════════════════════════════════════════════════════════════════
+        # The right to silence is the general rule, but SA law carves out
+        # identifying particulars: police who reasonably suspect an offence may
+        # require name and address, and drivers must give particulars.
+        {
+            "cause": "person_asks_whether_they_must_answer_police_questions",
+            "effect": "police_questioning_answer_obligation_rule_explained",
+            "condition": "police_powers_sa",
+            "confidence": 0.90,
+            "provenance": "statute_parsed",
+            "valid_from": "1953-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Summary Offences Act 1953 (SA) s.74A — police may require name and address where they reasonably suspect an offence; beyond identifying particulars (and driver particulars under the Road Traffic Act 1961 (SA) s.40) the common law right to silence applies and you are not obliged to answer questions",
+        },
+
+        # ══════════════════════════════════════════════════════════════════════
+        # NEIGHBOUR DISPUTES — TREES — common law abatement (SA)
+        # ══════════════════════════════════════════════════════════════════════
+        # SA has no equivalent of the NSW Trees (Disputes Between Neighbours)
+        # Act. The right to cut overhanging branches is the common law right of
+        # abatement, limited to the boundary line and subject to significant /
+        # regulated tree protections.
+        {
+            "cause": "neighbour_tree_branches_overhang_boundary",
+            "effect": "overhanging_branch_pruning_right_exists",
+            "condition": "neighbour_disputes_sa",
+            "confidence": 0.85,
+            "provenance": "prior_knowledge",
+            "valid_from": None,
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Common law right of abatement (SA has no Trees (Disputes Between Neighbours) Act) — you may prune branches back to the boundary line at your own cost and must offer the cuttings back; you may not enter the neighbour's land or cut beyond the boundary, and council consent is required for a significant or regulated tree under the Planning, Development and Infrastructure Act 2016 (SA)",
+        },
+
+        # ══════════════════════════════════════════════════════════════════════
         # COMMERCIAL LEASES — Retail and Commercial Leases Act 1995 (SA)
         # ══════════════════════════════════════════════════════════════════════
         {"cause": "disclosure_statement_not_given_7_days_before_signing", "effect": "tenant_right_to_terminate_within_6_months", "condition": "commercial_leases_sa", "confidence": 0.94, "provenance": "prior_knowledge", "source": "Retail and Commercial Leases Act 1995 (SA) s.12", "jurisdiction": "SA", "valid_from": None, "valid_until": None},

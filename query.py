@@ -15,6 +15,7 @@ not legal reasoning. All reasoning is graph traversal.
 
 import json
 import os
+import re
 from datetime import date
 from typing import Any, Dict, List, Optional
 
@@ -205,6 +206,9 @@ RULES:
    - consumer_change_of_mind_refund_requested
    - de_facto_relationship_duration_questioned
    - divorce_consent_not_required
+   - driver_asks_whether_breath_or_drug_test_can_be_refused
+   - person_asks_whether_they_must_answer_police_questions
+   - neighbour_tree_branches_overhang_boundary
 4. Only include facts that are STATED or CLEARLY IMPLIED by the user. Do not infer unstated facts.
 5. Include 2-8 facts. More specific is better than more general.
 6. "as_of": ISO date string if the user mentions a specific date, else null.
@@ -253,10 +257,19 @@ SA_ONLY_MESSAGE = (
 )
 
 
+# Word-boundary matching is required, not bare substring containment: "nsw" is
+# a substring of "a-nsw-er", so every question containing the word "answer" was
+# being sent to the SA-only fail-safe. Same trap CLAUDE.md documents for
+# "age"/"mortgage" — the abbreviations are the dangerous ones ("act" in
+# "practice", "nt" in "rent"), so all markers go through \b...\b.
+_OTHER_STATE_RE = re.compile(
+    r"\b(?:" + "|".join(re.escape(m) for m in _OTHER_STATE_MARKERS) + r")\b"
+)
+
+
 def _mentions_other_state(text: str) -> bool:
     """True if the text explicitly names an Australian state/territory other than SA."""
-    tl = text.lower()
-    return any(m in tl for m in _OTHER_STATE_MARKERS)
+    return bool(_OTHER_STATE_RE.search(text.lower()))
 
 
 def _keyword_facts(text: str) -> Optional[Dict]:
@@ -860,6 +873,46 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             # 12-month separation is the gateway fact, but for a plain question
             # just asking about divorce we surface the no-fault rule.
             facts.append("divorce_consent_not_required")
+
+    # ── Road traffic: compulsory breath / drug testing ────────
+    # Placed before the criminal block so a "can I refuse an RBT" question
+    # resolves to the testing rule rather than a generic criminal charge.
+    # "test" alone is far too broad (drug test at work, paternity test), so
+    # both a testing word AND a driving/police context word are required.
+    _testing_word = any(w in tl for w in ("breath test", "breathalyser", "breathalyzer",
+                                             "breath analysis", "rbt", "random breath",
+                                             "drug test", "drug screening", "oral fluid",
+                                             "roadside test", "saliva test"))
+    if _testing_word and any(w in tl for w in ("driv", "car", "vehicle", "road", "pulled over",
+                                                  "police", "licence", "license", "rbt", "roadside")):
+        area = "road_traffic_sa"
+        jurisdiction = "SA"
+        facts.append("driver_asks_whether_breath_or_drug_test_can_be_refused")
+
+    # ── Police powers: questioning / right to silence ─────────
+    # Requires an explicit police + answering-questions pairing. "police" alone
+    # already appears in the criminal, family-violence and legal-aid blocks, so
+    # a bare mention must not land here.
+    if any(w in tl for w in ("police", "sapol", "officer", "cop")) and \
+       any(w in tl for w in ("answer", "answering", "right to silence", "have to say",
+                                "must i say", "stay silent", "remain silent", "refuse to answer",
+                                "questioned", "questioning", "asks me questions",
+                                "ask me questions", "say anything")) and \
+       "driver_asks_whether_breath_or_drug_test_can_be_refused" not in facts:
+        area = "police_powers_sa"
+        jurisdiction = "SA"
+        facts.append("person_asks_whether_they_must_answer_police_questions")
+
+    # ── Neighbour disputes: overhanging trees ─────────────────
+    # "branch" also means a bank branch, so a tree/hedge word is required
+    # alongside the boundary context.
+    if any(w in tl for w in ("tree", "trees", "hedge", "branches", "branch", "roots")) and \
+       any(w in tl for w in ("neighbour", "neighbor", "next door", "fence", "boundary",
+                                "over my", "onto my", "overhang", "hanging over",
+                                "their yard", "my yard", "my property")):
+        area = "neighbour_disputes_sa"
+        jurisdiction = "SA"
+        facts.append("neighbour_tree_branches_overhang_boundary")
 
     # ── Consumer protection ───────────────────────────────────
     # Require a product/purchase context — avoid false matches on "broke my nose" etc.
