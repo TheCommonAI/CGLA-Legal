@@ -163,24 +163,40 @@ def derive_numeric_facts(nc: Dict[str, int], domain: Optional[str]) -> List[str]
     return facts
 
 
+# Balance matters more than it looks. An earlier version led with "Return an
+# EMPTY list ... Returning [] is correct and expected" and made 2 of its 4
+# examples empty. Strong models read that as a caveat; a 9B read it as the
+# instruction and returned [] for EVERY question — including "dad passed away
+# and never made a will". That single prompt bias, not legal-reasoning ability,
+# was most of the weak-model score gap.
+#
+# The []-bias is also redundant now: _mentions_uncovered_area() in query.py
+# deterministically refuses the known-uncovered domains (IP, medical negligence,
+# immigration, tax, defamation, traffic penalties) BEFORE this router is
+# reached. Out-of-scope safety does not depend on the router being timid.
 _DOMAIN_ROUTER_PROMPT = """\
-Classify this person's situation into the legal domains it relates to.
-Pick ONLY domains from this exact list that CLEARLY apply (at most 2):
+Match this person's situation to the legal domains it belongs to.
+
+Domains:
 {domains}
 
-Return an EMPTY list when the situation is about something NOT in the list.
-Do not force a pick. Returning [] is correct and expected for out-of-scope topics.
+Pick every domain that applies (at most 2). Use the exact names from the list.
+Match on the SUBSTANCE of the situation, not the words used — people describe
+legal problems in everyday language.
 
 Examples:
 - "My landlord kept my bond after I moved out" → {{"domains": ["tenancy"]}}
 - "I was sacked after 5 months at a small cafe" → {{"domains": ["employment"]}}
-- "Someone posted false comments about me online, can I sue for defamation?" → {{"domains": []}}   (defamation is NOT listed)
-- "My visa application was refused" → {{"domains": []}}   (immigration is NOT listed)
+- "dad passed away and never made a will, who gets his stuff" → {{"domains": ["wills"]}}
+- "did my back in at work shifting boxes, do i get paid while im off" → {{"domains": ["workers_comp"]}}
+- "cops pulled me over and want me to blow, do i have to" → {{"domains": ["road_traffic_sa"]}}
+- "centrelink reckons they overpaid me" → {{"domains": ["social_security"]}}
+- "some collector is chasing a debt from 2015" → {{"domains": ["debt"]}}
+- "i want to fly a drone over my neighbours house" → {{"domains": []}}
 
-Judge every situation against the list above, which is generated from the live
-graph and grows over time. Do NOT rely on memory of what this system used to
-cover — if a domain is in the list it is in scope, even if you would once have
-answered otherwise.
+Return [] only when nothing in the list covers the situation at all. If a
+domain in the list plausibly fits, name it — a later stage checks the details
+and will discard a wrong guess, so a near miss is cheap and silence is not.
 
 Situation: {question}
 
