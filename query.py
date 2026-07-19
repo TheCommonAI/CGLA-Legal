@@ -17,7 +17,7 @@ import json
 import os
 import re
 from datetime import date
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from causal_graph import LegalCausalGraph
 
@@ -270,6 +270,41 @@ _OTHER_STATE_RE = re.compile(
 def _mentions_other_state(text: str) -> bool:
     """True if the text explicitly names an Australian state/territory other than SA."""
     return bool(_OTHER_STATE_RE.search(text.lower()))
+
+
+# Legal areas the graph deliberately does NOT model. Semantic retrieval will
+# happily surface a *plausible* fact for these — "someone nicked my logo" reads
+# as theft, "surgeon stuffed up my operation" reads as a service guarantee — and
+# evidence-grounding cannot catch it, because the model can quote the user
+# verbatim. Grounding verifies "did they say this", not "is this the right body
+# of law". This is the guard for the second question.
+#
+# Unlike the keyword rules, this list is indexed by legal DOMAIN, not phrasing —
+# it stays short and stable, and it can only ever refuse, never invent.
+_UNCOVERED_AREA_PATTERNS: Tuple[Tuple[str, str], ...] = (
+    ("intellectual property", r"\b(?:logo|trade\s?mark|trademark|copyright|patent|"
+                              r"intellectual\s+property|brand\s+name|design\s+right)\b"),
+    ("medical negligence",    r"\b(?:surgeon|surgery|operation|misdiagnos\w*|malpractice|"
+                              r"medical\s+negligence|doctor\s+(?:made\s+a\s+mistake|stuffed)|"
+                              r"hospital\s+negligence)\b"),
+    ("immigration",           r"\b(?:visa|immigration|citizenship|deportation|permanent\s+residency|"
+                              r"partner\s+visa|work\s+permit)\b"),
+    ("tax",                   r"\b(?:tax\s+return|ato\b|income\s+tax|gst|tax\s+debt|tax\s+refund)\b"),
+    ("defamation",            r"\b(?:defamation|defamed|slander(?:ed)?|libel(?:led)?|"
+                              r"(?:wrote|posted|said)\s+(?:a\s+heap\s+of\s+)?lies\s+about\s+me)\b"),
+    ("traffic penalties",     r"\b(?:parking\s+(?:fine|ticket)|speeding\s+(?:fine|ticket)|"
+                              r"demerit\s+points?|red\s+light\s+camera|expiation\s+notice)\b"),
+)
+_UNCOVERED_AREA_RES = tuple((name, re.compile(pat)) for name, pat in _UNCOVERED_AREA_PATTERNS)
+
+
+def _mentions_uncovered_area(text: str) -> Optional[str]:
+    """Return the name of a known-uncovered legal area the text is about, else None."""
+    tl = text.lower()
+    for name, rx in _UNCOVERED_AREA_RES:
+        if rx.search(tl):
+            return name
+    return None
 
 
 def _keyword_facts(text: str) -> Optional[Dict]:
@@ -535,7 +570,16 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         # no "after fired" bigram, so this never fired and the vague-timeframe
         # question fell through to the base eligibility fallback below,
         # wrongly answering "eligible" for a case that's actually out of time.
-        since_m = _re.search(r'(\d+)\s*month(?:s)?\s*after\s*(?:being\s*)?(?:fired|dismissed|sacked|termination)', tl)
+        # Up to two filler words between "after" and the dismissal verb: real
+        # phrasings include "after getting sacked", "after they let me go",
+        # "after I was fired" — the old pattern only allowed a bare optional
+        # "being", so "4 months after getting sacked" parsed as tenure instead
+        # of elapsed time and answered an out-of-time question with eligibility.
+        since_m = _re.search(
+            r'(\d+)\s*month(?:s)?\s*after\s+(?:\w+\s+){0,2}'
+            r'(?:fired|dismissed|sacked|termination|terminated|let\s+me\s+go|let\s+go)',
+            tl,
+        )
         if not since_m:
             since_m = _re.search(r"(?:it'?s\s*been|been)\s*(?:like\s*|about\s*|around\s*)?(\d+)\s*(?:and a half\s*)?months?", tl)
         if not since_m:
@@ -565,28 +609,37 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             weeks_since = (int(since_m.group(1)) if since_m is not True else _word_since_months) * 4
             if weeks_since > 3:   # FW Act 21-day lodgement window
                 facts.append("application_filed_after_21_days")
-        else:
+        # Employer size is resolved BEFORE tenure, because it selects which
+        # minimum-employment-period threshold applies (6 months for 15+ staff,
+        # 12 months for small business). One source of truth: the headcount
+        # regex. It previously coexisted with a separate hardcoded phrase list
+        # ("100 staff", "100 employee", ...) which did NOT contain "100 people"
+        # while this regex did — so "8 months, over 100 people work there"
+        # produced employed_less_than_12_months AND employer_has_15_or_more_employees
+        # in the same fact set, and answered a large-employer question with the
+        # small-business rule. Wrong law, not just a miss.
+        staff_m = _re.search(r'(\d+)\s*(?:\+\s*)?(employee|staff|worker|people|person)', tl)
+        _staff_count = int(staff_m.group(1)) if staff_m else None
+        _large_employer = (
+            (_staff_count is not None and _staff_count >= 15)
+            or any(w in tl for w in ("large company", "big company", "large employer",
+                                       "big employer", "large business", "big business"))
+        )
+        if _staff_count is not None:
+            facts.append("employer_has_15_or_more_employees" if _staff_count >= 15
+                         else "employer_has_fewer_than_15_employees")
+
+        if not since_m:
             months = (int(months_m.group(1)) if months_m else _word_months_found)
             if months is not None:
                 _nc["months_employed"] = months
-                # Determine employer size FIRST so we apply correct threshold
-                _large_employer = any(w in tl for w in ("15 employee", "15 staff", "15 worker",
-                                                          "16 employee", "20 employee", "50 employee",
-                                                          "100 employee", "100 staff", "200 employee",
-                                                          "500 employee", "1000 employee",
-                                                          "large company", "big company"))
-                if months < 6:
-                    facts.append("employed_less_than_6_months")
-                elif months < 12 and not _large_employer:
-                    # 12-month threshold only applies to small employers (< 15 employees)
+                if _large_employer:
+                    # 15+ employees → 6-month minimum employment period.
+                    if months < 6:
+                        facts.append("employed_less_than_6_months")
+                elif months < 12:
+                    # Small business → 12-month minimum employment period.
                     facts.append("employed_less_than_12_months")
-        staff_m = _re.search(r'(\d+)\s*(employee|staff|worker|people)', tl)
-        if staff_m:
-            count = int(staff_m.group(1))
-            if count >= 15:
-                facts.append("employer_has_15_or_more_employees")
-            else:
-                facts.append("employer_has_fewer_than_15_employees")
         if any(w in tl for w in ("redundan", "genuine redundancy")):
             facts.append("dismissal_is_genuine_redundancy")
         if any(w in tl for w in ("no warning", "without warning", "no chance to respond", "no opportunity",
@@ -1383,14 +1436,26 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         r"shove(?:d|ing)?|assault(?:ed|ing)?)\b",
         tl,
     ))
-    if not _is_debt_harassment and any(w in tl for w in (
+    # "fight" has a non-physical sense that dominates legal questions: you fight
+    # a fine, fight it in court, fight for custody. As a bare substring it made
+    # "got a parking ticket can i fight it" return common_assault_committed —
+    # a confident criminal finding on a parking question. Same word-sense trap
+    # as "answer"/"nsw", one level up: right string, wrong meaning.
+    _fight_is_figurative = bool(_re.search(
+        r"\bfight(?:ing)?\s+(?:for\b|it\b|this\b|that\b|them\b|"
+        r"the\s+(?:fine|ticket|charge|charges|case|claim|decision|penalty|notice|order|will))",
+        tl,
+    )) or bool(_re.search(r"\bfight(?:ing)?\s+(?:\w+\s+){0,3}in\s+court\b", tl))
+    _physical_fight = ("fight" in tl) and not _fight_is_figurative
+
+    if not _is_debt_harassment and (_physical_fight or any(w in tl for w in (
             "assault", "hit", "punched", "kicked", "threatened", "steal", "theft",
             "stole", "shoplifting", "shoplifted", "self-defence", "self defence",
             "bail", "charged with", "charged with assault", "aggravated",
-            "fight", "got into a fight", "pushed them", "pushed them off",
+            "pushed them", "pushed them off",
             "grabbed me", "grabbed by", "grabbed my", "shoved him", "shoved them",
             "shoved her", "pushed him away", "pushed them away", "pushed her away",
-            "in custody", "remand")):
+            "in custody", "remand"))):
         area = "criminal_sa"
         jurisdiction = "SA"
         is_self_defence = any(w in tl for w in ("self-defence", "self defence", "defending myself",
@@ -1403,8 +1468,9 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                                   "shoved him away", "shoved them away", "shoved her away",
                                                   "pushed him away", "pushed them away", "pushed her away")) \
                         and not any(w in tl for w in ("i grabbed", "i punched", "i attacked", "i hit them first"))
-        if not _force_negated and any(w in tl for w in ("hit", "punch", "kick", "push", "struck", "shoved",
-                                   "touched without consent", "fight", "assault")):
+        if not _force_negated and (_physical_fight or any(w in tl for w in (
+                                   "hit", "punch", "kick", "push", "struck", "shoved",
+                                   "touched without consent", "assault"))):
             if is_self_defence:
                 # Self-defence: add self-defence FIRST so BFS resolves to not_committed
                 facts.append("acted_in_reasonable_self_defence")
@@ -2015,6 +2081,17 @@ def _run_extraction_pipeline(
             }
         # Keyword facts that don't resolve to an outcome are discarded in favor
         # of the classifier — load-bearing for benchmark.json's pass rate.
+
+    # Negative scope gate — applied ONLY on the fallback path, deliberately.
+    # If the keyword pass resolved the question above, we trust it: a covered
+    # matter can mention an uncovered area in passing ("hurt at work, my surgeon
+    # said...") and must not be refused for it. Down here nothing has resolved,
+    # which is exactly where semantic retrieval reaches into the wrong body of
+    # law and returns a confident wrong answer with a real citation attached.
+    _uncovered = _mentions_uncovered_area(user_input)
+    if _uncovered:
+        print(f"[query] Known-uncovered area ({_uncovered}) + no keyword resolution → outside_scope")
+        return {"status": "outside_scope"}
 
     # ── Pass 2: LLM fallback (keyword miss) ───────────────────────────────────
     # Two implementations, selected by USE_ENTAILMENT:
