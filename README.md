@@ -30,12 +30,42 @@ Question (+ user's state)
 
 ## Coverage
 
-18 domains: residential tenancy (SA), unfair dismissal, employment rights, general
-protections, consumer rights (ACL), debt & hardship, family violence / intervention
-orders (SA), workers compensation (SA), equal opportunity (SA), wills & estates (SA),
-criminal (SA), legal aid (SA), social security, commercial leases (SA), long service
-leave (SA), family law (federal), road traffic testing powers (SA), police
-questioning powers (SA), neighbour tree disputes (SA).
+Coverage varies a lot by area, so it is listed by depth rather than as a flat
+count of domain names. "Edges" is the number of legal rules modelled; "outcomes"
+is the number of distinct answers reachable.
+
+**Modelled in depth** — multiple rules, several reachable outcomes:
+
+| area | edges | outcomes |
+|---|---|---|
+| residential tenancy (SA) | 23 | 15 |
+| employment / unfair dismissal (federal) | 23 | 14 |
+| wills & estates (SA) | 17 | 9 |
+| workers compensation (SA) | 13 | 10 |
+| criminal (SA) | 13 | 11 |
+| consumer rights (ACL) | 11 | 5 |
+| equal opportunity (SA) | 11 | 10 |
+| social security (federal) | 11 | 9 |
+| legal aid (SA) | 11 | 1 |
+| family violence / intervention orders (SA) | 8 | 4 |
+| debt & hardship (federal) | 8 | 7 |
+| commercial leases (SA) | 8 | 5 |
+
+**Single-question coverage** — these answer one common question well and are not
+general coverage of the area. Treat them as stubs:
+
+| area | edges | the question it answers |
+|---|---|---|
+| family law (federal) | 2 | de facto duration; divorce without consent |
+| long service leave (SA) | 1 | do I qualify? |
+| public holidays (federal) | 1 | can my employer make me work one? |
+| road traffic testing (SA) | 1 | can I refuse a breath/drug test? |
+| police questioning (SA) | 1 | must I answer police questions? |
+| neighbour trees (SA) | 1 | can I cut overhanging branches? |
+
+Even the deeper areas are partial — 23 edges does not model the Residential
+Tenancies Act 1995 (SA), it models the most common disputes under it. Anything
+not modelled returns `outside_scope` rather than a guess.
 
 Deliberately **out of scope**, and refused rather than guessed at: intellectual
 property, medical negligence, immigration, tax, defamation, traffic penalties, and

@@ -15,3 +15,6 @@ research/
 results/
 test_haiku_raw.py
 test_sonnet_realworld.py
+edge_queue.json
+citation_audit.json
+sources/
