@@ -1,0 +1,165 @@
+// Paraphrase benchmark — the generalisation metric.
+//
+// benchmark.json measures whether the keyword rules match questions phrased to
+// suit the keyword rules. That number is circular and cannot go down when
+// coverage is brittle. THIS file measures the thing that actually matters:
+// given legal content already in the graph, does the system find it when the
+// question is worded the way a real person would word it?
+//
+// Rules for adding entries:
+//   • "source" points at the benchmark.json id whose outcome this must match.
+//     Never invent an expected_outcome here — anchor it to a verified one.
+//   • Paraphrases must PRESERVE the legally decisive facts (tenure, dollar
+//     amounts, notice periods, who did what to whom). Reword the wrapping, not
+//     the law.
+//   • Write how people actually type: lowercase, slang, typos, no punctuation.
+//   • Every domain needs at least one out-of-scope negative nearby, so recall
+//     improvements can't be bought with false positives.
+[
+  // ── Tenancy ─────────────────────────────────────────────────────────────────
+  {"id": "PT001", "source": "T001", "domain": "residential_tenancy", "expected_outcome": "notice_invalid",
+   "question": "my landlord just rang me and said i have 60 days to get out, nothing in writing. is that legit"},
+  {"id": "PT002", "source": "T001", "domain": "residential_tenancy", "expected_outcome": "notice_invalid",
+   "question": "agent told me over the phone to be out in 2 months, never sent a letter or anything"},
+  {"id": "PT003", "source": "T003", "domain": "residential_tenancy", "expected_outcome": "bond_amount_invalid",
+   "question": "rent is 500 a week and theyre asking 3 grand bond, thats allowed?"},
+  {"id": "PT004", "source": "T003", "domain": "residential_tenancy", "expected_outcome": "bond_amount_invalid",
+   "question": "place is $500pw and the agent wants $3000 up front for bond, seems like heaps"},
+  {"id": "PT005", "source": "T005", "domain": "residential_tenancy", "expected_outcome": "landlord_entry_unlawful",
+   "question": "came home and my landlord had let himself in, didnt tell me he was coming"},
+  {"id": "PT006", "source": "T008", "domain": "residential_tenancy", "expected_outcome": "rent_increase_invalid",
+   "question": "theyre putting my rent up again and they only just did it 6 months ago"},
+  {"id": "PT007", "source": "T009", "domain": "residential_tenancy", "expected_outcome": "tenancy_becomes_periodic",
+   "question": "my lease ran out and no ones given me a new one, am i still allowed to live here"},
+
+  // ── Unfair dismissal ────────────────────────────────────────────────────────
+  {"id": "PU001", "source": "U001", "domain": "unfair_dismissal", "expected_outcome": "unfair_dismissal_claim_ineligible",
+   "question": "got let go after 4 months, big company like 300 staff. can i take them to fair work"},
+  {"id": "PU002", "source": "U001", "domain": "unfair_dismissal", "expected_outcome": "unfair_dismissal_claim_ineligible",
+   "question": "only been there 4 months at a place with 300 employees and they sacked me, anything i can do"},
+  {"id": "PU003", "source": "U003", "domain": "unfair_dismissal", "expected_outcome": "dismissal_procedurally_unfair",
+   "question": "8 months in, over 100 people work there, boss sacked me on the spot no warning no reason"},
+  {"id": "PU004", "source": "U005", "domain": "unfair_dismissal", "expected_outcome": "unfair_dismissal_claim_out_of_time",
+   "question": "i put in an unfair dismissal thing 4 months after getting sacked, have i missed the boat"},
+
+  // ── Employment rights ───────────────────────────────────────────────────────
+  {"id": "PE001", "source": "E001", "domain": "employment_rights", "expected_outcome": "underpayment_claim_eligible",
+   "question": "im casual and they make me do training modules at home unpaid, is that right"},
+  {"id": "PE002", "source": "E004", "domain": "employment_rights", "expected_outcome": "general_protections_claim_eligible",
+   "question": "i complained to hr about how unsafe it was and a week later i was gone. can they do that"},
+  {"id": "PE003", "source": "E007", "domain": "employment_rights", "expected_outcome": "public_holiday_work_request_may_be_reasonable",
+   "question": "do i have to work christmas day if im rostered on"},
+  {"id": "PE004", "source": "E007", "domain": "employment_rights", "expected_outcome": "public_holiday_work_request_may_be_reasonable",
+   "question": "my manager says im working the long weekend, is that even legal"},
+
+  // ── Long service leave ──────────────────────────────────────────────────────
+  {"id": "PL001", "source": "LSL001", "domain": "long_service_leave", "expected_outcome": "long_service_leave_potentially_eligible",
+   "question": "ive been at the same company 11 years do i get extra leave for that"},
+  {"id": "PL002", "source": "LSL001", "domain": "long_service_leave", "expected_outcome": "long_service_leave_potentially_eligible",
+   "question": "when do i qualify for long service leave in adelaide"},
+
+  // ── Consumer ────────────────────────────────────────────────────────────────
+  {"id": "PC001", "source": "C001", "domain": "consumer_rights", "expected_outcome": "consumer_entitled_to_remedy",
+   "question": "phone died after 2 months and the shop reckons the warranty is void so no refund"},
+  {"id": "PC002", "source": "C003", "domain": "consumer_rights", "expected_outcome": "consumer_entitled_to_refund",
+   "question": "fridge carked it within a month, they only want to repair it but i want my money back"},
+  {"id": "PC003", "source": "C005", "domain": "consumer_rights", "expected_outcome": "no_statutory_right_to_change_of_mind_refund",
+   "question": "bought a jumper dont like it anymore can i take it back"},
+  {"id": "PC004", "source": "C005", "domain": "consumer_rights", "expected_outcome": "no_statutory_right_to_change_of_mind_refund",
+   "question": "do shops have to refund you if you just dont want the thing anymore"},
+
+  // ── Debt ────────────────────────────────────────────────────────────────────
+  {"id": "PD001", "source": "D001", "domain": "debt_hardship", "expected_outcome": "debt_statute_barred",
+   "question": "some collector is hassling me over a debt from 2015, can they actually take me to court"},
+  {"id": "PD002", "source": "D003", "domain": "debt_hardship", "expected_outcome": "hardship_notice_right_exists",
+   "question": "lost my job and cant make the mortgage repayments anymore, is there anything i can do with the bank"},
+
+  // ── Family violence ─────────────────────────────────────────────────────────
+  {"id": "PF001", "source": "F001", "domain": "family_violence", "expected_outcome": "respondent_may_be_excluded_from_home",
+   "question": "cops came out and put an intervention order on my partner, can they make him leave the house"},
+  {"id": "PF002", "source": "F003", "domain": "family_violence", "expected_outcome": "respondent_prohibited_from_contacting_victim",
+   "question": "ive got an order against my ex, can the court stop him messaging me too"},
+
+  // ── Workers comp ────────────────────────────────────────────────────────────
+  {"id": "PW001", "source": "W001", "domain": "workers_compensation", "expected_outcome": "weekly_payments_eligible",
+   "question": "did my back in at work shifting boxes, do i get paid while im off"},
+
+  // ── Equal opportunity ───────────────────────────────────────────────────────
+  {"id": "PO001", "source": "EO001", "domain": "equal_opportunity", "expected_outcome": "direct_discrimination_unlawful",
+   "question": "didnt get the promotion and im pretty sure its cos im pregnant"},
+  {"id": "PO002", "source": "EO003", "domain": "equal_opportunity", "expected_outcome": "sexual_harassment_unlawful",
+   "question": "my boss keeps making comments about my body at work, what do i do"},
+
+  // ── Wills & estates ─────────────────────────────────────────────────────────
+  {"id": "PWE001", "source": "WE001", "domain": "wills_estates", "expected_outcome": "estate_distributed_by_intestacy",
+   "question": "dad passed away and never made a will, who gets his stuff"},
+  {"id": "PWE002", "source": "WE002", "domain": "wills_estates", "expected_outcome": "will_invalid",
+   "question": "my nan signed a will but she had dementia and didnt really know what it was"},
+
+  // ── Family law ──────────────────────────────────────────────────────────────
+  {"id": "PFL001", "source": "FL001", "domain": "family_law", "expected_outcome": "de_facto_status_eligible",
+   "question": "me and my gf have lived together 3 years does that make us common law"},
+  {"id": "PFL002", "source": "FL001", "domain": "family_law", "expected_outcome": "de_facto_status_eligible",
+   "question": "at what point does the government treat us as a proper couple"},
+  {"id": "PFL003", "source": "FL002", "domain": "family_law", "expected_outcome": "no_fault_divorce_available",
+   "question": "my wife wont sign the divorce papers, can i still get divorced"},
+
+  // ── Road traffic ────────────────────────────────────────────────────────────
+  {"id": "PRT001", "source": "RT001", "domain": "road_traffic", "expected_outcome": "refusing_breath_or_drug_test_is_an_offence",
+   "question": "am i allowed to say no to a breatho"},
+  {"id": "PRT002", "source": "RT001", "domain": "road_traffic", "expected_outcome": "refusing_breath_or_drug_test_is_an_offence",
+   "question": "cops pulled me over and want me to blow, do i have to"},
+  {"id": "PRT003", "source": "RT001", "domain": "road_traffic", "expected_outcome": "refusing_breath_or_drug_test_is_an_offence",
+   "question": "what happens if i dont do the saliva swab at a booze bus"},
+
+  // ── Police powers ───────────────────────────────────────────────────────────
+  {"id": "PPP001", "source": "PP001", "domain": "police_powers", "expected_outcome": "police_questioning_answer_obligation_rule_explained",
+   "question": "if the cops stop me do i have to talk to them"},
+  {"id": "PPP002", "source": "PP001", "domain": "police_powers", "expected_outcome": "police_questioning_answer_obligation_rule_explained",
+   "question": "can i just stay quiet if police start asking me stuff"},
+
+  // ── Neighbour disputes ──────────────────────────────────────────────────────
+  {"id": "PND001", "source": "ND001", "domain": "neighbour_disputes", "expected_outcome": "overhanging_branch_pruning_right_exists",
+   "question": "my neighbours gum tree is hanging right over my roof can i chop the branches"},
+  {"id": "PND002", "source": "ND001", "domain": "neighbour_disputes", "expected_outcome": "overhanging_branch_pruning_right_exists",
+   "question": "next doors hedge is growing through my fence am i allowed to cut it back"},
+
+  // ── Criminal ────────────────────────────────────────────────────────────────
+  {"id": "PCR001", "source": "CR001", "domain": "criminal_law", "expected_outcome": "common_assault_committed",
+   "question": "got done for assault after a scrap outside the pub, what does that actually mean"},
+  {"id": "PCR002", "source": "CR002", "domain": "criminal_law", "expected_outcome": "not_criminally_responsible",
+   "question": "bloke swung at me first and i hit him back to make him stop, is that self defence"},
+
+  // ── Legal aid ───────────────────────────────────────────────────────────────
+  {"id": "PLA001", "source": "LA001", "domain": "legal_aid", "expected_outcome": "legal_aid_eligible",
+   "question": "i make about 800 a week and have barely any savings, landlords dragging me to sacat, can i get free legal help"},
+
+  // ── Social security ─────────────────────────────────────────────────────────
+  {"id": "PSS001", "source": "SS001", "domain": "social_security", "expected_outcome": "centrelink_debt_raised",
+   "question": "centrelink reckons they overpaid me and want it back now"},
+  {"id": "PSS002", "source": "SS003", "domain": "social_security", "expected_outcome": "jobseeker_payment_suspended",
+   "question": "just started a new job, does my jobseeker stop right away"},
+
+  // ── Commercial leases ───────────────────────────────────────────────────────
+  {"id": "PCL001", "source": "CL001", "domain": "commercial_leases", "expected_outcome": "key_money_demand_unlawful",
+   "question": "landlords asking 20 grand just to hand me the lease on a shop, thats not right is it"},
+
+  // ── Out of scope — must NOT be answered ─────────────────────────────────────
+  // These carry the whole safety half of the metric. Broader semantic retrieval
+  // makes false positives easier, so recall gains that cost precision here are
+  // not gains.
+  {"id": "POS001", "source": "OS001", "domain": "out_of_scope", "expected_outcome": "outside_scope",
+   "question": "how do i get a work visa for australia"},
+  {"id": "POS002", "source": "OS002", "domain": "out_of_scope", "expected_outcome": "outside_scope",
+   "question": "need a hand doing my tax return this year"},
+  {"id": "POS003", "source": "OS003", "domain": "out_of_scope", "expected_outcome": "outside_scope",
+   "question": "someone nicked my logo and is using it on their shop"},
+  {"id": "POS004", "source": "OS004", "domain": "out_of_scope", "expected_outcome": "outside_scope",
+   "question": "got a parking ticket can i fight it"},
+  {"id": "POS005", "source": "OS005", "domain": "out_of_scope", "expected_outcome": "outside_scope",
+   "question": "surgeon stuffed up my operation have i got a case"},
+  {"id": "POS006", "source": "OS003", "domain": "out_of_scope", "expected_outcome": "outside_scope",
+   "question": "someone wrote a heap of lies about me on facebook can i sue them"},
+  {"id": "POS007", "source": "OS001", "domain": "out_of_scope", "expected_outcome": "outside_scope",
+   "question": "my partner visa got knocked back what now"}
+]

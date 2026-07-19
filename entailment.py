@@ -24,6 +24,7 @@ drops into the existing pipeline:
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -214,6 +215,46 @@ def _llm_route_domains(question: str, call_llm_fn: Callable, cg=None) -> List[st
     return [d for d in picked if d in valid]
 
 
+# ── Corpus embedding cache ───────────────────────────────────────────────────────
+# The fact descriptions only change when seed.py or fact_library.py changes, but
+# this used to be re-encoded on EVERY query: 402ms of waste per request against
+# 27ms to encode the question itself. Computed once and invalidated by a
+# fingerprint of the actual retrieval texts, so a re-seeded or edited graph
+# rebuilds automatically and a stale cache cannot survive a change.
+_CORPUS_CACHE: Optional[Tuple[str, List[str], object]] = None
+
+
+def _corpus_fingerprint(texts: List[str]) -> str:
+    h = hashlib.sha256()
+    for t in texts:
+        h.update(t.encode("utf-8"))
+        h.update(b"\x00")
+    return h.hexdigest()
+
+
+def _corpus_embeddings(cg, library: FactLibrary):
+    """Return (causes, embedding_matrix) for the whole fact vocabulary, cached."""
+    global _CORPUS_CACHE
+    causes = sorted(cg.all_cause_nodes())
+    texts = [library.retrieval_text(c) for c in causes]
+    fp = _corpus_fingerprint(texts)
+    if _CORPUS_CACHE is not None and _CORPUS_CACHE[0] == fp:
+        return _CORPUS_CACHE[1], _CORPUS_CACHE[2]
+    model = _get_embed_model()
+    emb = model.encode(texts, normalize_embeddings=True)
+    _CORPUS_CACHE = (fp, causes, emb)
+    return causes, emb
+
+
+def warm_corpus_cache(cg) -> bool:
+    """Precompute the corpus embeddings. Call at app startup so the first real
+    user query doesn't pay the one-off encode. No-op without embeddings."""
+    if not _embeddings_available():
+        return False
+    _corpus_embeddings(cg, FactLibrary(cg))
+    return True
+
+
 # ── Candidate retrieval ──────────────────────────────────────────────────────────
 def _retrieve_candidates(
     question: str,
@@ -242,9 +283,8 @@ def _retrieve_candidates(
     if _embeddings_available():
         import numpy as np
         model = _get_embed_model()
-        corpus = [library.retrieval_text(c) for c in all_causes]
+        all_causes, c_emb = _corpus_embeddings(cg, library)
         q_emb = model.encode([question], normalize_embeddings=True)[0]
-        c_emb = model.encode(corpus, normalize_embeddings=True)
         sims = c_emb @ q_emb
         order = np.argsort(-sims)[: max(top_k, 1)]
         semantic = [all_causes[i] for i in order if sims[i] >= 0.18]
