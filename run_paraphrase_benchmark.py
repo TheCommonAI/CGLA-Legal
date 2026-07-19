@@ -21,6 +21,7 @@ import os
 import re
 import sys
 import time
+from datetime import datetime
 
 BENCH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "paraphrase_benchmark.json")
 DB_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "legal_graph.db")
@@ -111,6 +112,60 @@ def run_mode(items, mode, model, fail_only=False, quiet=False):
     }
 
 
+HISTORY = os.path.join(os.path.dirname(os.path.abspath(__file__)), "benchmark_history.jsonl")
+
+
+def _git_sha() -> str:
+    try:
+        import subprocess
+        return subprocess.check_output(
+            ["git", "rev-parse", "--short", "HEAD"],
+            cwd=os.path.dirname(os.path.abspath(__file__)),
+            stderr=subprocess.DEVNULL,
+        ).decode().strip()
+    except Exception:
+        return "unknown"
+
+
+def log_result(r, model: str, embeddings: bool, note: str = "") -> None:
+    """Append one run to benchmark_history.jsonl for tracking over time.
+
+    Records the config alongside the score, because a number is meaningless
+    without it — the same code scores 35/46 or 37/46 depending only on whether
+    embeddings were available, and 22/46 on the keyword path.
+    """
+    io, inn = r["in_scope"]
+    oo, on = r["out_of_scope"]
+    row = {
+        "date": datetime.now().isoformat(timespec="seconds"),
+        "git": _git_sha(),
+        "mode": r["mode"],
+        "model": model,
+        "embeddings": embeddings,
+        "overall": f"{r['passed']}/{r['total']}",
+        "recall": f"{io}/{inn}",
+        "out_of_scope": f"{oo}/{on}",
+        "seconds": round(r["seconds"], 1),
+        "note": note,
+    }
+    with open(HISTORY, "a") as f:
+        f.write(json.dumps(row) + "\n")
+    print(f"  logged → {os.path.basename(HISTORY)}")
+
+
+def show_history(limit: int = 20) -> None:
+    if not os.path.exists(HISTORY):
+        print("  no history yet — run with --log to start tracking")
+        return
+    rows = [json.loads(l) for l in open(HISTORY) if l.strip()]
+    print(f"\n  {'date':17s} {'git':9s} {'mode':11s} {'recall':8s} {'oos':6s} {'model':28s} note")
+    print("  " + "-" * 100)
+    for r in rows[-limit:]:
+        print(f"  {r['date'][:16]:17s} {r['git']:9s} {r['mode']:11s} "
+              f"{r['recall']:8s} {r['out_of_scope']:6s} {r['model'][:28]:28s} {r.get('note','')}")
+    print()
+
+
 def summarise(r):
     io, inn = r["in_scope"]
     oo, on = r["out_of_scope"]
@@ -127,10 +182,19 @@ def main():
     ap.add_argument("--fail-only", action="store_true")
     ap.add_argument("--no-embeddings", action="store_true",
                     help="simulate the slim production image")
+    ap.add_argument("--log", action="store_true",
+                    help="append the result to benchmark_history.jsonl")
+    ap.add_argument("--note", default="", help="label for this run in the history log")
+    ap.add_argument("--history", action="store_true",
+                    help="show tracked results over time and exit")
     args = ap.parse_args()
 
     if args.no_embeddings:
         os.environ["ENTAILMENT_NO_EMBEDDINGS"] = "1"
+
+    if args.history:
+        show_history()
+        return 0
 
     items = load()
     print(f"\nParaphrase benchmark — {len(items)} questions, model={args.model}")
@@ -149,6 +213,11 @@ def main():
     for r in results:
         print(summarise(r))
     print()
+
+    if args.log:
+        for r in results:
+            log_result(r, args.model, not args.no_embeddings, args.note)
+        print()
     return 0
 
 
