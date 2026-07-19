@@ -240,6 +240,81 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
         "desc": "The executor of an estate is obstructing a beneficiary's access to information or assets.",
         "eg": ["the executor won't tell me anything about the estate", "my sibling is executor and is blocking me"],
     },
+
+    # ── Areas added 2026-07 ─────────────────────────────────────────────────────
+    # These went in with no descriptions, so retrieval saw only the un-snake-cased
+    # node name ("employee required to work public holiday") and colloquial
+    # phrasings could not reach them. Every one of them failed the paraphrase
+    # benchmark for exactly that reason. Descriptions scale with the number of
+    # FACTS; keyword rules scale with the number of PHRASINGS — this is the
+    # cheaper list to maintain, and it is the one that generalises.
+    #
+    # IMPORTANT: examples here must NOT be copied from paraphrase_benchmark.json.
+    # These strings are embedded for retrieval, so pasting a benchmark question in
+    # trains on the test set and the score stops meaning anything. A first pass at
+    # this block did exactly that and produced a fake 100%. Write phrasings that
+    # cover the same ground differently; tests/test_no_benchmark_leakage.py fails
+    # the build if a benchmark question reappears here.
+    "employee_required_to_work_public_holiday": {
+        "desc": "The employee's employer is requiring or rostering them to work on a public holiday, and they want to know whether they can refuse.",
+        "eg": ["rostered on for australia day and i dont want to do it",
+               "they put me down for good friday without asking",
+               "am i able to knock back a shift on a gazetted holiday",
+               "work wants me in on anzac day, can i say no",
+               "is it compulsory to turn up on a public holiday"],
+    },
+    "employee_asks_about_long_service_leave_sa": {
+        "desc": "A long-serving employee is asking whether they qualify for long service leave — extra paid leave that accrues after many years with the same employer.",
+        "eg": ["been with the same mob a decade, am i owed extra holidays",
+               "whats the go with LSL",
+               "after how many years do you get that extra long leave",
+               "i hit 10 years next month, does that unlock anything",
+               "is long service leave a real entitlement or just a bonus"],
+    },
+    "driver_asks_whether_breath_or_drug_test_can_be_refused": {
+        "desc": "A driver is asking whether they can refuse a police breath test, roadside drug/saliva test, or breath analysis.",
+        "eg": ["do i have to blow in the bag if they stop me",
+               "police want a mouth swab can i knock it back",
+               "whats the penalty for not blowing",
+               "can i decline the roadside drug screen",
+               "am i obliged to do a breath analysis at the station"],
+    },
+    "person_asks_whether_they_must_answer_police_questions": {
+        "desc": "A person is asking whether they are legally obliged to answer questions from police, or whether they can stay silent.",
+        "eg": ["do i have to tell an officer where ive been",
+               "whats the right to silence actually mean here",
+               "police keep asking me things, must i reply",
+               "can i say no comment to everything",
+               "what am i legally required to tell an officer"],
+    },
+    "neighbour_tree_branches_overhang_boundary": {
+        "desc": "A neighbour's tree, hedge or branches overhang the boundary onto this person's property and they want to cut or trim them.",
+        "eg": ["branches from next door are over my side, can i lop them",
+               "the tree on the other side of the fence keeps dropping leaves on me",
+               "am i allowed to trim what grows onto my block",
+               "roots and limbs coming across the boundary line"],
+    },
+    "consumer_change_of_mind_refund_requested": {
+        "desc": "The customer wants to return a product simply because they changed their mind or no longer want it — the item is not faulty, damaged or misdescribed.",
+        "eg": ["nothing wrong with it i just decided against it, refund?",
+               "picked the wrong size, are they obliged to take it back",
+               "store says no returns unless faulty, is that allowed",
+               "decided i dont want it after all, can i get my money"],
+    },
+    "de_facto_relationship_duration_questioned": {
+        "desc": "Someone is asking how long they must live with a partner before the relationship counts as de facto (sometimes called common law).",
+        "eg": ["how long till we count as a couple legally",
+               "weve been under one roof two years, does that mean anything",
+               "whats the cutoff for being classed as partners",
+               "when does living together become official in the eyes of the law"],
+    },
+    "divorce_consent_not_required": {
+        "desc": "Someone wants a divorce but their spouse will not agree, consent or sign the papers.",
+        "eg": ["husband refuses to agree to it, am i stuck",
+               "do both people have to want the split",
+               "she wont cooperate with the paperwork",
+               "can one person end the marriage on their own"],
+    },
 }
 
 
