@@ -30,10 +30,16 @@ Question (+ user's state)
 
 ## Coverage
 
-14 domains: residential tenancy (SA), unfair dismissal, employment rights, general
+18 domains: residential tenancy (SA), unfair dismissal, employment rights, general
 protections, consumer rights (ACL), debt & hardship, family violence / intervention
 orders (SA), workers compensation (SA), equal opportunity (SA), wills & estates (SA),
-criminal (SA), legal aid (SA), social security, commercial leases (SA).
+criminal (SA), legal aid (SA), social security, commercial leases (SA), long service
+leave (SA), family law (federal), road traffic testing powers (SA), police
+questioning powers (SA), neighbour tree disputes (SA).
+
+Deliberately **out of scope**, and refused rather than guessed at: intellectual
+property, medical negligence, immigration, tax, defamation, traffic penalties, and
+motor-accident personal injury (a separate CTP scheme from workers compensation).
 
 State-specific matters are answered **for SA only** — the UI asks the user's state and
 the jurisdiction guard refuses to apply SA law to other states. Federal matters apply
@@ -79,11 +85,72 @@ Limits auto-disable in Flask `TESTING` mode so the benchmark suites keep passing
 
 ## Benchmarks
 
+Two suites, measuring different things. The distinction matters, so it is stated
+up front rather than buried.
+
+### Generalisation — the number that counts
+
+`run_paraphrase_benchmark.py` — 53 questions worded the way people actually type
+them ("am i allowed to say no to a breatho"), anchored to outcomes verified in
+the main benchmark, plus 7 out-of-scope negatives so recall gains cannot be
+bought with false positives.
+
+Measured on the deployed configuration — `llama-3.1-8b-instruct`, no embeddings:
+
+| extraction path | overall | in-scope recall (46) | out-of-scope refused (7) |
+|---|---|---|---|
+| keyword matching only | 29/53 (55%) | 22 | 7/7 |
+| **+ entailment (shipped)** | **42/53 (79%)** | **35** | **7/7** |
+
+Retrieval and model variants, same suite:
+
+| retrieval | model | overall | recall (46) | out-of-scope (7) |
+|---|---|---|---|---|
+| LLM router | llama-3.1-8b *(production)* | 42/53 (79%) | 35 | 7/7 |
+| embeddings | llama-3.1-8b | 44/53 (83%) | 37 | 7/7 |
+| LLM router | kimi-k2.7 | 47/53 (89%) | 40 | 7/7 |
+| embeddings | kimi-k2.7 | 49/53 (93%) | 42 | 7/7 |
+
+Embeddings are worth ~2 questions end-to-end: retrieval only has to place the
+right fact somewhere in the ~18-item shortlist, and the entailment stage does
+not care about its rank.
+
+**Every remaining failure is a refusal, not a wrong answer.** Out-of-scope
+precision held at 7/7 in every configuration tested, including deliberately
+weak models. For a legal tool that is the direction errors should fall.
+
+### Coverage — canonical phrasing
+
 | Suite | Score |
 |-------|-------|
-| Graph benchmark (82 Qs, 14 domains, incl. safety guards) | **82/82** |
-| Real-world colloquial suite (75 Qs) | **75/75** |
-| Claude Sonnet 4.5 raw, no graph (same core 68) | 57/68 |
-| Claude Haiku 4.5 raw, no graph (same core 68) | 45/68 |
+| Graph benchmark (90 Qs, 18 domains, incl. safety guards) | 90/90 |
+| Real-world colloquial suite (75 Qs) | 75/75 |
+
+These questions are phrased to match the keyword rules, so this measures
+coverage of the causal graph, **not** accuracy on unseen phrasing. Quote the
+generalisation table for that.
+
+### Comparison to raw LLMs
+
+| Model, no graph | Score (core 68) |
+|-------|-------|
+| Claude Sonnet 4.5 | 57/68 |
+| Claude Haiku 4.5 | 45/68 |
+
+Read with care: these models answered questions they were not tuned for, while
+the graph benchmark's phrasing suits the graph. The comparison shows that a
+curated causal graph supplies statute-level detail a general model does not
+reliably recall — it is not a like-for-like accuracy ranking, and the
+generalisation suite above is the fairer basis for judging the system.
+
+### Caveats
+
+- The entailment path is **not deterministic** despite `temperature=0.0`; the
+  same question can resolve differently between runs. Repeat a run before
+  treating a change as a regression.
+- 53 questions is a small suite. Differences of one or two are noise.
+- Legal reasoning itself *is* deterministic — BFS over the graph. The LLM only
+  extracts facts and phrases the answer; it never decides the law, and every
+  answer carries the statute citation the edge was seeded with.
 
 Contact: hello@commonai.com.au
