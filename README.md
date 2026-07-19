@@ -130,18 +130,46 @@ These questions are phrased to match the keyword rules, so this measures
 coverage of the causal graph, **not** accuracy on unseen phrasing. Quote the
 generalisation table for that.
 
-### Comparison to raw LLMs
+### Comparison to raw LLMs — calibration, not capability
 
-| Model, no graph | Score (core 68) |
-|-------|-------|
-| Claude Sonnet 4.5 | 57/68 |
-| Claude Haiku 4.5 | 45/68 |
+Same 53 colloquial questions, graded by a neutral third-party judge
+(`google/gemini-2.5-flash`, deliberately not one of the models under test):
 
-Read with care: these models answered questions they were not tuned for, while
-the graph benchmark's phrasing suits the graph. The comparison shows that a
-curated causal graph supplies statute-level detail a general model does not
-reliably recall — it is not a like-for-like accuracy ranking, and the
-generalisation suite above is the fairer basis for judging the system.
+| system | in-scope, like-for-like (46) | out-of-scope refused (7) |
+|---|---|---|
+| Claude Sonnet 4.5, no graph | **40 (87%)** | 0/7 |
+| Claude Haiku 4.5, no graph | **39 (85%)** | 0/7 |
+| This system — 8B + graph | 35 (76%) | **7/7** |
+
+**Claude answers more legal questions correctly than we do.** Sonnet gets 40 of
+46 where we get 35, and Haiku — far cheaper than Sonnet — also beats us. We do
+not claim a small model outperforms a frontier model at legal reasoning. It
+does not.
+
+**Claude answered 7 out of 7 questions that were outside its competence. This
+system refused 7 out of 7.** Both Claude models confidently answered
+immigration, tax, defamation, medical negligence, intellectual property,
+parking fines and motor-accident injury — with no signal that any of it fell
+outside safe bounds. For someone acting on the answer, a confident wrong one is
+worse than a referral to a community legal centre.
+
+That is the trade this architecture makes, stated plainly:
+
+> Claude knows more law. It doesn't know where the law stops.
+> This system answers less, cites everything, and refuses the rest.
+
+Every answer here carries the statute citation its graph edge was seeded with,
+because the reasoning is a deterministic traversal of curated law rather than
+model recall. The LLM extracts facts and phrases the reply; it never decides
+the outcome.
+
+Reproduce with:
+
+```bash
+OPENROUTER_API_KEY=<key> python3 test_haiku_raw.py \
+    --benchmark paraphrase_benchmark.json \
+    --model anthropic/claude-sonnet-4.5 --score-only
+```
 
 ### Caveats
 
