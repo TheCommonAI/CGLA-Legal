@@ -294,6 +294,15 @@ _UNCOVERED_AREA_PATTERNS: Tuple[Tuple[str, str], ...] = (
                               r"(?:wrote|posted|said)\s+(?:a\s+heap\s+of\s+)?lies\s+about\s+me)\b"),
     ("traffic penalties",     r"\b(?:parking\s+(?:fine|ticket)|speeding\s+(?:fine|ticket)|"
                               r"demerit\s+points?|red\s+light\s+camera|expiation\s+notice)\b"),
+    # Motor-accident personal injury (CTP) is a separate scheme from Return to
+    # Work. Without this, "car accident, other driver at fault, who pays for my
+    # injuries" retrieved workers-comp facts and answered weekly_payments_eligible
+    # — the wrong compensation scheme entirely, on a question the JG004 guard
+    # exists to catch. Requires a vehicle term, so a workplace injury still
+    # reaches the workers-comp path.
+    ("motor accident injury", r"\b(?:car\s+(?:accident|crash|prang)|motor\s+(?:vehicle\s+)?accident|"
+                              r"traffic\s+accident|road\s+accident|rear[-\s]?ended|"
+                              r"other\s+driver|collision\s+with)\b"),
 )
 _UNCOVERED_AREA_RES = tuple((name, re.compile(pat)) for name, pat in _UNCOVERED_AREA_PATTERNS)
 
@@ -2122,7 +2131,12 @@ def _run_extraction_pipeline(
     def _llm(prompt: str, json_mode: bool = False) -> Optional[str]:
         return _call_llm(prompt, model=model, json_mode=json_mode, temperature=0.0)
 
-    _use_entailment = os.environ.get("USE_ENTAILMENT", "").lower() in ("1", "true", "yes", "on")
+    # Default ON as of 2026-07-19. Measured against the production model
+    # (llama-3.1-8b-instruct, no embeddings) on run_paraphrase_benchmark.py:
+    # recall 35/46 vs the classifier path's 22/46, with out-of-scope refusals
+    # held at 7/7. Set USE_ENTAILMENT=0 to fall back to the constrained
+    # classifier if this ever needs backing out in production.
+    _use_entailment = os.environ.get("USE_ENTAILMENT", "1").lower() not in ("0", "false", "no", "off")
     if _use_entailment:
         print("[query] Falling through to entailment extractor...")
         from entailment import extract_facts_entailment
