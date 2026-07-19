@@ -1628,23 +1628,40 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
             print(f"[query] Anthropic fallback failed: {e} — trying Ollama")
 
     # ── 3. Ollama (local dev only) ────────────────────────────
+    # Ollama's constrained decoding (format=json) silently produces an EMPTY
+    # response on some models — ornith:9b returns "" with done_reason=stop,
+    # while the same prompt unconstrained returns a correct, markdown-fenced
+    # JSON object. Every caller here extracts JSON by scanning for the outermost
+    # braces, so a fenced reply parses fine and constrained decoding buys us
+    # nothing worth failing over.
+    #
+    # This masqueraded as a weak-model result for a whole benchmark round: the
+    # domain router returned [] for every question on a 9B, which read as "small
+    # models can't do this" when the model had in fact answered correctly and
+    # the transport threw it away. Retry unconstrained before giving up.
     if REQUESTS_AVAILABLE:
-        try:
-            payload_ollama = {
-                "model": model,
-                "prompt": prompt,
-                "stream": False,
-                "options": {"num_ctx": 2048, "temperature": temperature},
-            }
-            if json_mode:
-                payload_ollama["format"] = "json"
-            resp = requests.post(OLLAMA_URL, json=payload_ollama, timeout=timeout)
-            resp.raise_for_status()
-            result = resp.json().get("response", "")
-            if result:
-                return result
-        except Exception as e:
-            print(f"[query] Ollama also failed: {e}")
+        attempts = [True, False] if json_mode else [False]
+        for use_format_json in attempts:
+            try:
+                payload_ollama = {
+                    "model": model,
+                    "prompt": prompt,
+                    "stream": False,
+                    "options": {"num_ctx": 2048, "temperature": temperature},
+                }
+                if use_format_json:
+                    payload_ollama["format"] = "json"
+                resp = requests.post(OLLAMA_URL, json=payload_ollama, timeout=timeout)
+                resp.raise_for_status()
+                result = resp.json().get("response", "")
+                if result and result.strip():
+                    return result
+                if use_format_json:
+                    print("[query] Ollama returned empty under format=json — "
+                          "retrying unconstrained")
+            except Exception as e:
+                print(f"[query] Ollama also failed: {e}")
+                break
 
     return None
 
