@@ -175,22 +175,27 @@ Examples:
 - "I was sacked after 5 months at a small cafe" → {{"domains": ["employment"]}}
 - "Someone posted false comments about me online, can I sue for defamation?" → {{"domains": []}}   (defamation is NOT listed)
 - "My visa application was refused" → {{"domains": []}}   (immigration is NOT listed)
-- "I got a speeding fine, can I contest it?" → {{"domains": []}}   (traffic is NOT listed)
-- "My neighbour's tree roots are cracking my driveway, can I make them pay?" → {{"domains": []}}   (neighbour/boundary/nuisance disputes are NOT listed)
-- "My neighbour built a fence over the boundary line" → {{"domains": []}}   (boundary disputes are NOT listed)
+
+Judge every situation against the list above, which is generated from the live
+graph and grows over time. Do NOT rely on memory of what this system used to
+cover — if a domain is in the list it is in scope, even if you would once have
+answered otherwise.
 
 Situation: {question}
 
 Return JSON only: {{"domains": ["exact_domain_name", ...]}}"""
 
 
-def _llm_route_domains(question: str, call_llm_fn: Callable) -> List[str]:
+def _llm_route_domains(question: str, call_llm_fn: Callable, cg=None) -> List[str]:
     """Slim-image replacement for embedding retrieval: ask the LLM which legal
     domains the question belongs to. Domain classification is an easy task even
     for small models, and it sidesteps the keyword domain detector's blind spots
     on colloquial phrasing (the cause of the no-embeddings accuracy drop)."""
-    from classifier import _DOMAIN_TO_CONDITIONS
-    domains = sorted(_DOMAIN_TO_CONDITIONS.keys())
+    from classifier import _DOMAIN_TO_CONDITIONS, domain_conditions
+    # Derived from the live graph when available, so a new area in seed.py is
+    # routable the moment it is seeded — no second list to remember to update.
+    domains = sorted(domain_conditions(cg).keys() if cg is not None
+                     else _DOMAIN_TO_CONDITIONS.keys())
     prompt = _DOMAIN_ROUTER_PROMPT.format(
         domains="\n".join(f"  - {d}" for d in domains),
         question=question.strip()[:600],
@@ -252,7 +257,7 @@ def _retrieve_candidates(
     # No embeddings: LLM domain-router → union of routed domains' vocab.
     if call_llm_fn is not None:
         out = list(base)
-        for d in _llm_route_domains(question, call_llm_fn):
+        for d in _llm_route_domains(question, call_llm_fn, cg):
             for c in get_domain_vocab(d, cg):
                 if c not in out:
                     out.append(c)

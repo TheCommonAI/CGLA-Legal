@@ -118,6 +118,41 @@ _DOMAIN_TO_CONDITIONS: Dict[str, List[str]] = {
     ],
 }
 
+def domain_conditions(cg) -> Dict[str, List[str]]:
+    """Domain → graph conditions, with anything unmapped auto-derived from the graph.
+
+    _DOMAIN_TO_CONDITIONS above is a curated grouping (several conditions rolled
+    into one user-facing domain). It is NOT the source of truth for what the
+    system covers — the graph is. Any condition in the graph that no curated
+    domain claims becomes its own domain automatically.
+
+    This is load-bearing. Before this existed, adding an area to seed.py left it
+    reachable ONLY via a hand-written keyword string in _keyword_facts(): six
+    domains (road_traffic_sa, police_powers_sa, neighbour_disputes_sa, family_law,
+    long_service_leave_sa, public_holiday) were invisible to the LLM path because
+    nobody remembered to edit this dict. Adding law should mean editing seed.py
+    and nothing else.
+    """
+    mapping = {d: list(cs) for d, cs in _DOMAIN_TO_CONDITIONS.items()}
+    claimed = {c for cs in mapping.values() for c in cs}
+    for _u, _v, data in cg.graph.edges(data=True):
+        cond = data.get("condition")
+        if cond and cond not in claimed:
+            mapping.setdefault(cond, [cond])
+    return mapping
+
+
+def domain_jurisdiction(domain: str, cg) -> str:
+    """Jurisdiction for a domain, preferring the curated map, else read off the graph."""
+    if domain in _DOMAIN_JURISDICTION:
+        return _DOMAIN_JURISDICTION[domain]
+    conds = set(domain_conditions(cg).get(domain, []))
+    for _u, _v, data in cg.graph.edges(data=True):
+        if data.get("condition") in conds and data.get("jurisdiction"):
+            return data["jurisdiction"]
+    return "SA"
+
+
 _DOMAIN_JURISDICTION: Dict[str, str] = {
     "tenancy":          "SA",
     "family_violence":  "SA",
@@ -175,7 +210,7 @@ def get_domain_vocab(domain: str, cg, as_of: Optional[str] = None) -> List[str]:
     if as_of is None:
         from datetime import date
         as_of = date.today().isoformat()
-    conditions = set(_DOMAIN_TO_CONDITIONS.get(domain, []))
+    conditions = set(domain_conditions(cg).get(domain, []))
     nodes: set = set()
     for u, _v, data in cg.graph.edges(data=True):
         if data.get("condition") not in conditions:
@@ -209,15 +244,18 @@ def classify_facts_constrained(
     if call_llm_fn is None:
         return None
 
+    # The keyword domain detector is a hint, not a gate. It used to return None
+    # here and kill the whole LLM path, which meant a question had to match a
+    # hand-written trigger string before the model was even allowed to look at
+    # it — the opposite of why there is a model in the loop. On a miss we now
+    # offer the full cause vocabulary and let the LLM decide; it is constrained
+    # to exact node names either way, so a miss costs prompt size, not safety.
     domain = detect_domain(question)
-    if not domain:
-        return None
-
-    vocab = get_domain_vocab(domain, cg)
+    vocab = get_domain_vocab(domain, cg) if domain else sorted(cg.all_cause_nodes())
     if not vocab:
         return None
 
-    jurisdiction = _DOMAIN_JURISDICTION.get(domain, "SA")
+    jurisdiction = domain_jurisdiction(domain, cg) if domain else "SA"
     nc = arithmetic_facts or {}
     arith_str = json.dumps(nc) if nc else "none"
 
@@ -248,6 +286,22 @@ def classify_facts_constrained(
 
     if not facts:
         return None
+
+    # Domain miss → we had no curated jurisdiction to use. Read it off the edges
+    # the selected facts actually sit on rather than assuming SA: guessing SA on
+    # a federal matter (consumer, employment, credit, social security) would also
+    # arm the other-state fail-safe and turn a good answer into outside_scope.
+    if domain is None:
+        fact_set = set(facts)
+        seen = {
+            data["jurisdiction"]
+            for u, _v, data in cg.graph.edges(data=True)
+            if u in fact_set and data.get("jurisdiction")
+        }
+        if len(seen) == 1:
+            jurisdiction = seen.pop()
+        elif "federal" in seen:
+            jurisdiction = "federal"
 
     return {
         "jurisdiction": jurisdiction,
