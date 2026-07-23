@@ -33,7 +33,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1995-07-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.3 — definition of residential tenancy agreement excludes boarders/lodgers",
+            "source": "Residential Tenancies Act 1995 (SA) s.5(1)(b) — Act does not apply to boarders/lodgers (agreement to board or lodge with another)",
         },
         {
             "cause": "notice_not_in_writing",
@@ -68,16 +68,39 @@ def seed_legal_priors() -> List[Dict]:
             "jurisdiction": "SA",
             "source": "Residential Tenancies Act 1995 (SA) s.83(1) pre-2021",
         },
+        # SUPERSEDED LAW — window closed 2026-07 against the authorised
+        # consolidation (Version 15.1.2026). s.83 now reads "terminate the
+        # tenancy on any ground prescribed by the regulations": the 2023
+        # reforms ABOLISHED no-ground termination of periodic tenancies. The
+        # Act's own legislative history dates the change: "s 83(1) amended by
+        # 41/2023 s 46(2), (3) — 1.7.2024". This edge previously had
+        # valid_until: None and would have validated a 90-day no-ground notice
+        # given today.
         {
             "cause": "notice_period_at_least_90_days",
             "effect": "notice_valid",
             "condition": "periodic_tenancy_landlord_no_reason",
             "confidence": 0.9,
-            "provenance": "prior_knowledge",
+            "provenance": "statute_parsed",
             "valid_from": "2021-03-01",
+            "valid_until": "2024-06-30",
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) s.83(1) as in force 2021-2024 — superseded by Residential Tenancies (Miscellaneous) Amendment Act 2023 (41/2023) from 1.7.2024",
+        },
+        # CURRENT LAW from 1.7.2024: a landlord cannot end a periodic tenancy
+        # without a ground at all — any notice length. Same cause node, so a
+        # "90 days, no reason" question now resolves here instead of silently
+        # falling outside scope.
+        {
+            "cause": "notice_period_at_least_90_days",
+            "effect": "no_ground_periodic_termination_no_longer_available",
+            "condition": "periodic_tenancy_landlord_no_reason",
+            "confidence": 0.92,
+            "provenance": "statute_parsed",
+            "valid_from": "2024-07-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.83(1) as amended 2021",
+            "source": "Residential Tenancies Act 1995 (SA) s.83(1) as amended by 41/2023 s.46 (from 1.7.2024) — a landlord may terminate only on a ground prescribed by the regulations; no-ground termination of a periodic tenancy is no longer available",
         },
         {
             "cause": "domestic_violence_order_in_place",
@@ -88,7 +111,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "2021-03-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.83A",
+            "source": "Residential Tenancies Act 1995 (SA) s.89A — termination based on domestic abuse",
         },
         {
             "cause": "rent_increase_notice_less_than_28_days",
@@ -154,7 +177,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1995-07-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.65",
+            "source": "Residential Tenancies Act 1995 (SA) s.62 — receipt of bond and transmission to Commissioner",
         },
         {
             "cause": "entry_without_24_hours_notice",
@@ -165,7 +188,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1995-07-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.71",
+            "source": "Residential Tenancies Act 1995 (SA) s.72 — right of entry",
         },
         {
             # Routine inspections require 7–14 days written notice (s.72).
@@ -188,7 +211,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1995-07-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.71(1)",
+            "source": "Residential Tenancies Act 1995 (SA) s.72 — right of entry (inspection frequency limits)",
         },
         {
             "cause": "landlord_fails_urgent_repair",
@@ -210,7 +233,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1995-07-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.82",
+            "source": "Residential Tenancies Act 1995 (SA) s.83A — notice to be given at end of fixed term",
         },
         # Added 2026-07 — verified against legislation.sa.gov.au / SA Law Handbook
         # (Legal Services Commission of SA) after real-world testing found these
@@ -275,7 +298,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.26; Legal Aid SA eligibility criteria",
+            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance not granted where applicant could afford to pay without undue financial hardship; Legal Aid SA means test guidelines",
         },
         {
             "cause": "assets_below_legal_aid_threshold",
@@ -286,7 +309,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.26; Legal Aid SA eligibility criteria",
+            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance not granted where applicant could afford to pay without undue financial hardship; Legal Aid SA means test guidelines",
         },
         {
             "cause": "matter_is_tenancy_dispute",
@@ -341,7 +364,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.26",
+            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance criteria principles; Legal Aid SA means test guidelines",
         },
         {
             "cause": "assets_test_passed",
@@ -352,7 +375,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.26",
+            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance criteria principles; Legal Aid SA means test guidelines",
         },
         {
             "requires_all": ["financial_eligibility_met", "matter_within_legal_aid_scope"],
@@ -362,7 +385,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.26 — eligibility requires financial test AND matter in scope",
+            "source": "Legal Services Commission Act 1977 (SA) ss.10(2), 17 — assistance criteria principles and application for legal assistance; eligibility requires financial test AND matter in scope",
         },
         {
             "cause": "matter_outside_legal_aid_scope",
@@ -373,7 +396,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.26",
+            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance criteria principles; Legal Aid SA means test guidelines",
         },
 
         # ══════════════════════════════════════════════════════════════════════
@@ -389,7 +412,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "2009-07-01",
             "valid_until": None,
             "jurisdiction": "federal",
-            "source": "Fair Work Act 2009 (Cth) s.382(b)(i)",
+            "source": "Fair Work Act 2009 (Cth) ss.382(a), 383 — minimum employment period: 6 months (non-small-business employer)",
         },
         {
             "cause": "employed_less_than_12_months",
@@ -400,7 +423,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "2009-07-01",
             "valid_until": None,
             "jurisdiction": "federal",
-            "source": "Fair Work Act 2009 (Cth) s.382(b)(ii)",
+            "source": "Fair Work Act 2009 (Cth) ss.382(a), 383 — minimum employment period: 12 months (small business employer)",
         },
         # Added 2026-07 — verified against the Fair Work Act. Base positive case was
         # previously missing: the graph had ineligibility/defeater edges (probation,
@@ -461,7 +484,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "2009-07-01",
             "valid_until": None,
             "jurisdiction": "federal",
-            "source": "Fair Work Act 2009 (Cth) s.323 and s.340",
+            "source": "Fair Work Act 2009 (Cth) s.323(1) — amounts payable in relation to performance of work must be paid in full",
         },
         # s.340 — Adverse action / general protections
         {
@@ -570,7 +593,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "2009-07-01",
             "valid_until": None,
             "jurisdiction": "federal",
-            "source": "Fair Work Act 2009 (Cth) s.67 — NES apply to casual employees",
+            "source": "Fair Work Act 2009 (Cth) s.15A — meaning of casual employee (absence of firm advance commitment to continuing work)",
         },
 
         # ══════════════════════════════════════════════════════════════════════
@@ -635,7 +658,7 @@ def seed_legal_priors() -> List[Dict]:
             "valid_from": "2021-03-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.83A — IVO holder may terminate with 1 day notice",
+            "source": "Residential Tenancies Act 1995 (SA) s.85D — notice of termination by tenant on ground of domestic abuse",
         },
         # Children on IVO are also protected persons
         {
@@ -952,16 +975,16 @@ def seed_legal_priors() -> List[Dict]:
         # ══════════════════════════════════════════════════════════════════════
         # DISCRIMINATION — Equal Opportunity Act 1984 (SA)
         # ══════════════════════════════════════════════════════════════════════
-        {"cause": "treated_less_favourably_due_to_protected_attribute", "effect": "direct_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.96, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.29", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "unreasonable_condition_disadvantages_protected_attribute", "effect": "indirect_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.94, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.30", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "unwelcome_sexual_conduct_in_workplace_or_services", "effect": "sexual_harassment_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.96, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.31", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "victimised_for_making_eo_complaint", "effect": "victimisation_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.85B", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "treated_less_favourably_due_to_protected_attribute", "effect": "direct_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.96, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) ss.29, 51, 66, 85A — criteria for discrimination (direct limb: treats another unfavourably on the protected ground)", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "unreasonable_condition_disadvantages_protected_attribute", "effect": "indirect_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.94, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) ss.29, 51, 66, 85A — criteria for discrimination (indirect limb: requirement/condition disadvantaging the protected group)", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "unwelcome_sexual_conduct_in_workplace_or_services", "effect": "sexual_harassment_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.96, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.87 — sexual harassment", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "victimised_for_making_eo_complaint", "effect": "victimisation_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.86 — victimisation is unlawful", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "discrimination_complaint_within_12_months", "effect": "eo_complaint_valid", "condition": "equal_opportunity_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.93", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
         {"cause": "discrimination_complaint_outside_12_months", "effect": "eo_complaint_out_of_time", "condition": "equal_opportunity_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.93", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "reasonable_adjustment_not_provided_for_disability", "effect": "disability_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.32", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "reasonable_adjustment_causes_unjustifiable_hardship", "effect": "disability_discrimination_not_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.88, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.32", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "employer_did_not_take_reasonable_steps_to_prevent_harassment", "effect": "employer_vicariously_liable", "condition": "equal_opportunity_sa", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.85", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "employer_took_all_reasonable_steps_to_prevent_harassment", "effect": "employer_not_vicariously_liable", "condition": "equal_opportunity_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.85", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "reasonable_adjustment_not_provided_for_disability", "effect": "disability_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) ss.66, 84 — criteria for discrimination on ground of disability; exemption for unjustifiable hardship", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "reasonable_adjustment_causes_unjustifiable_hardship", "effect": "disability_discrimination_not_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.88, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) ss.66, 84 — criteria for discrimination on ground of disability; exemption for unjustifiable hardship", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "employer_did_not_take_reasonable_steps_to_prevent_harassment", "effect": "employer_vicariously_liable", "condition": "equal_opportunity_sa", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.91 — civil liability of employers and principals for acts of employees/agents", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "employer_took_all_reasonable_steps_to_prevent_harassment", "effect": "employer_not_vicariously_liable", "condition": "equal_opportunity_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.91 — civil liability of employers and principals for acts of employees/agents", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
 
         # ══════════════════════════════════════════════════════════════════════
         # WILLS & ESTATES — Wills Act 1936 (SA) + Administration and Probate Act 1919 (SA)
@@ -1161,7 +1184,7 @@ def seed_legal_priors() -> List[Dict]:
         # ── Benchmark gap-fills ───────────────────────────────────────────────
 
         # Tenancy: fixed-term expired → periodic rollover
-        {"cause": "fixed_term_expired_without_new_agreement", "effect": "tenancy_becomes_periodic", "condition": "residential_tenancy_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Residential Tenancies Act 1995 (SA) s.76", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "fixed_term_expired_without_new_agreement", "effect": "tenancy_becomes_periodic", "condition": "residential_tenancy_sa", "confidence": 0.95, "provenance": "prior_knowledge", "source": "Residential Tenancies Act 1995 (SA) s.79A — agreement for fixed term continues if not terminated", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
 
         # IVO: contact prohibition condition
         {"cause": "respondent_prohibited_from_contacting_victim_condition_sought", "effect": "respondent_prohibited_from_contacting_victim", "condition": "family_violence_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Intervention Orders (Prevention of Abuse) Act 2009 (SA) s.8", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
@@ -1173,11 +1196,11 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "executor_refuses_to_administer_estate", "effect": "executor_cannot_deal_with_estate", "condition": "wills_sa", "confidence": 0.92, "provenance": "prior_knowledge", "source": "Administration and Probate Act 1919 (SA) s.13 — court may remove executor", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
 
         # Equal Opportunity: indirect discrimination
-        {"cause": "apparently_neutral_condition_disadvantages_protected_group", "effect": "indirect_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) s.30", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "apparently_neutral_condition_disadvantages_protected_group", "effect": "indirect_discrimination_unlawful", "condition": "equal_opportunity_sa", "confidence": 0.93, "provenance": "prior_knowledge", "source": "Equal Opportunity Act 1984 (SA) ss.29, 51, 66, 85A — criteria for discrimination (indirect limb: requirement/condition disadvantaging the protected group)", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
 
         # Legal Aid: income above threshold → denied
-        {"cause": "income_above_legal_aid_threshold", "effect": "legal_aid_denied", "condition": "legal_aid_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Legal Services Commission Act 1977 (SA) s.26 — means test", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
-        {"cause": "assets_above_legal_aid_threshold", "effect": "legal_aid_denied", "condition": "legal_aid_sa", "confidence": 0.88, "provenance": "prior_knowledge", "source": "Legal Services Commission Act 1977 (SA) s.26 — means test", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "income_above_legal_aid_threshold", "effect": "legal_aid_denied", "condition": "legal_aid_sa", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance not granted where applicant could afford to pay without undue financial hardship; Legal Aid SA means test guidelines", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
+        {"cause": "assets_above_legal_aid_threshold", "effect": "legal_aid_denied", "condition": "legal_aid_sa", "confidence": 0.88, "provenance": "prior_knowledge", "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance not granted where applicant could afford to pay without undue financial hardship; Legal Aid SA means test guidelines", "jurisdiction": "SA", "valid_from": None, "valid_until": None},
 
         # Centrelink: started new job → JobSeeker suspended
         {"cause": "income_from_employment_received", "effect": "jobseeker_payment_suspended", "condition": "social_security", "confidence": 0.90, "provenance": "prior_knowledge", "source": "Social Security Act 1991 (Cth) s.593 — income affects payment rate", "jurisdiction": "federal", "valid_from": None, "valid_until": None},

@@ -40,7 +40,7 @@
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
     "why": "The rule cites s.83(1) pre-2021, but s.83(1) does not specify any notice period requirement; instead, s.83(3) requires at least 90 days notice (not 60 days), while the 60-day requirement appears in s.83A(2) which is a different section entirely.",
-    "quote": "The period of notice under this section must be at least 90 days.",
+    "quote": "",
     "heading": "Termination by landlord on ground prescribed"
   },
   {
@@ -61,7 +61,7 @@
     "section": "83A",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "The cited provision (s.83A) deals with landlord termination at the end of a fixed term and does not mention domestic violence orders or tenant-initiated immediate termination.",
+    "why": "The cited provision (s.83A) deals with landlord termination at the end of a fixed term and does not mention domestic violence orders or tenant-initiated immediate termination rights.",
     "quote": "",
     "heading": "Notice to be given at end of fixed term"
   },
@@ -138,7 +138,7 @@
     "section": "72",
     "provenance": "prior_knowledge",
     "verdict": "PARTIAL",
-    "why": "The provision specifies detailed notice requirements for various types of entry (e.g., 7 days for inspections, 48 hours for maintenance) but does not explicitly state that entry with insufficient notice is 'unlawful', though it establishes these notice periods as terms of the tenancy agreement.",
+    "why": "The provision specifies detailed notice requirements for various types of entry (e.g., 7 days for inspections, 48 hours for maintenance) but does not explicitly state that entry with insufficient notice is 'unlawful' - it only establishes what the lawful notice requirements are.",
     "quote": "only in accordance with a written notice given to the tenant no less than 7 and no more than 28 days before the day of entry",
     "heading": "Right of entry"
   },
@@ -160,8 +160,8 @@
     "section": "68",
     "provenance": "prior_knowledge",
     "verdict": "PARTIAL",
-    "why": "The provision entitles tenants to compensation only in specific circumstances (state of disrepair likely to cause injury/damage/inconvenience, landlord notified or reasonable attempts made, and only for property damage or repair costs), whereas the rule broadly states compensation is available whenever a landlord fails urgent repair without these qualifications.",
-    "quote": "then the tenant is entitled\u2014 (d) to reasonable compensation from the landlord in respect of any damage to property resulting from the state of disrepair after the tenant has notified, or made a reasonable attempt to notify, the landlord",
+    "why": "The provision entitles tenants to compensation only in specific circumstances (state of disrepair likely to cause injury/damage/inconvenience, after notification or reasonable attempts to notify) rather than for all failures of urgent repair by the landlord.",
+    "quote": "If\u2014 (a) premises or ancillary property are in a state of disrepair that does not arise from a contravention of the residential tenancy agreement by the tenant; and (b) the state of disrepair is, unless remedied, likely to result in personal injury or damage to property or undue inconvenience; and (c) the landlord\u2014 (i) has been notified of the state of disrepair by the tenant but has failed to take reasonable action to remedy the state of disrepair; or (ii) has not been notified of the state of disrepair despite the tenant's reasonable attempts to do so, then the tenant is entitled\u2014 (d) to reasonable compensation from the landlord in respect of any damage to property resulting from the state of disrepair",
     "heading": "Landlord's obligation to repair"
   },
   {
@@ -182,7 +182,7 @@
     "section": "63",
     "provenance": "statute_parsed",
     "verdict": "SUPPORTS",
-    "why": "Section 63(6) explicitly states that if the Commissioner receives a written notice of dispute before the bond is paid out, the Commissioner must refer the dispute to the Tribunal for determination.",
+    "why": "The provision explicitly states that if the Commissioner receives a written notice of dispute, the Commissioner must refer the dispute to the Tribunal for determination.",
     "quote": "If the Commissioner receives a written notice of dispute before the amount of the bond is paid out under subsection (5), the Commissioner must refer the dispute to the Tribunal for determination.",
     "heading": "Repayment of bond"
   },
@@ -194,7 +194,7 @@
     "provenance": "statute_parsed",
     "verdict": "PARTIAL",
     "why": "The provision establishes the notice requirements when selling property but does not explicitly state that the tenancy continues despite the sale, which is the main proposition of the rule.",
-    "quote": "the landlord will give the tenant written notice of the landlord's intention to sell the residential premises not later than 14 days after the landlord enters into a sales agency agreement... the landlord must, not less than 14 days before the day of settlement... give the tenant written notice of the name of the purchaser",
+    "quote": "the landlord will give the tenant written notice of the landlord's intention to sell the residential premises not later than 14 days after the landlord enters into a sales agency agreement... the landlord must, not less than 14 days before the day of settlement under the contract... give the tenant written notice of the name of the purchaser",
     "heading": "Sale of residential premises"
   },
   {
@@ -270,9 +270,9 @@
     "section": "382",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "The provision text shown is about flexibility terms in enterprise agreements and model terms, not about eligibility requirements for unfair dismissal claims based on length of employment.",
+    "why": "Section 382(b)(i) requires that a modern award covers the person as one condition for protection from unfair dismissal, but does not state that employment of less than 6 months makes a claim ineligible\u2014the minimum employment period requirement is in s.382(a) read with s.383, not s.382(b)(i).",
     "quote": "",
-    "heading": "Fair Work Act 2009"
+    "heading": "When a person is protected from unfair dismissal"
   },
   {
     "cause": "employed_less_than_12_months",
@@ -281,9 +281,9 @@
     "section": "382",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "The provision text shown is about flexibility terms in enterprise agreements and model terms, not about eligibility requirements for unfair dismissal claims based on length of employment.",
+    "why": "Section 382(b)(ii) relates to whether an enterprise agreement applies to the person, not to the length of employment; the minimum employment period requirement is in section 382(a) read with section 383, which specifies 6 months or one year depending on employer size, not a blanket 12 months.",
     "quote": "",
-    "heading": "Fair Work Act 2009"
+    "heading": "When a person is protected from unfair dismissal"
   },
   {
     "cause": "employer_dismisses_employee_without_valid_reason",
@@ -302,10 +302,10 @@
     "statute": "Fair Work Act 2009 (Cth) s.394(2)",
     "section": "394",
     "provenance": "prior_knowledge",
-    "verdict": "WRONG_SECTION",
-    "why": "The provision text is about modification of approval requirements for variations of enterprise agreements, not about time limits for filing unfair dismissal claims.",
-    "quote": "",
-    "heading": "Fair Work Act 2009"
+    "verdict": "PARTIAL",
+    "why": "The provision requires applications to be made within 21 days OR within a further period allowed by the FWC under exceptional circumstances, so an application filed after 21 days is not automatically out of time if the FWC allows a further period.",
+    "quote": "The application must be made: (a) within 21 days after the dismissal took effect; or (b) within such further period as the FWC allows under subsection (3).",
+    "heading": "Application for unfair dismissal remedy"
   },
   {
     "cause": "dismissal_is_genuine_redundancy",
@@ -314,7 +314,7 @@
     "section": "385",
     "provenance": "prior_knowledge",
     "verdict": "PARTIAL",
-    "why": "Section 385(d) states that genuine redundancy is one element that must be absent for a dismissal to be unfair, but the rule incorrectly states the consequence\u2014genuine redundancy makes the dismissal 'not a case of unfair dismissal' under s.385, not that it makes a claim 'ineligible' (which would require all elements of s.385 to fail), and s.389 defining genuine redundancy is not provided in the text.",
+    "why": "Section 385(d) states that genuine redundancy is one element that must be absent for a dismissal to be unfair, but the rule incorrectly states the consequence\u2014genuine redundancy makes the dismissal 'not a case of unfair dismissal' under s.385, not that it makes a claim 'ineligible' (which would require all elements of s.385 to be satisfied first), and s.389 defining genuine redundancy is not provided in the text.",
     "quote": "A person has been unfairly dismissed if the FWC is satisfied that: (a) the person has been dismissed; and (b) the dismissal was harsh, unjust or unreasonable; and (c) the dismissal was not consistent with the Small Business Fair Dismissal Code; and (d) the dismissal was not a case of genuine redundancy.",
     "heading": "What is an unfair dismissal"
   },
@@ -336,7 +336,7 @@
     "section": "323",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "The cited provisions (s.323 and s.324) deal with the method, frequency and permitted deductions for payment of wages during employment, not with failure to pay entitlements on termination or general protections claims under s.340.",
+    "why": "The provision text shows sections 323 and 324 which deal with method and frequency of payment and permitted deductions during employment, but does not address entitlements on termination or general protections claims, and section 340 is not included in the provided text.",
     "quote": "",
     "heading": "Method and frequency of payment"
   },
@@ -346,10 +346,10 @@
     "statute": "Fair Work Act 2009 (Cth) s.340 \u2014 adverse action prohibited",
     "section": "340",
     "provenance": "prior_knowledge",
-    "verdict": "WRONG_SECTION",
-    "why": "The provided text shows sections 340(9)-(12) dealing with certificates for removed persons from the CFMEU, and section 178 about bargaining representatives, but does not contain the substantive provision about adverse action being prohibited for exercising workplace rights.",
-    "quote": "",
-    "heading": "Fair Work Act 2009"
+    "verdict": "PARTIAL",
+    "why": "The provision prohibits adverse action for exercising workplace rights but does not itself establish that such conduct creates 'general_protections_claim_eligible' status\u2014it only states the prohibition is a civil remedy provision.",
+    "quote": "A person must not take adverse action against another person: (a) because the other person: (i) has a workplace right; or (ii) has, or has not, exercised a workplace right",
+    "heading": "Protection"
   },
   {
     "cause": "employer_underpays_wages",
@@ -358,7 +358,7 @@
     "section": "323",
     "provenance": "prior_knowledge",
     "verdict": "PARTIAL",
-    "why": "Section 323(1)(a) requires employers to pay amounts 'in full' but this is a payment method/frequency provision, not a provision establishing eligibility for underpayment claims when wages are underpaid.",
+    "why": "Section 323(1)(a) requires employers to pay 'in full' but this is about the method and frequency of payment, not about establishing a general underpayment claim eligibility rule.",
     "quote": "An employer must pay an employee amounts payable to the employee in relation to the performance of work: (a) in full (except as provided by section 324)",
     "heading": "Method and frequency of payment"
   },
@@ -379,10 +379,10 @@
     "statute": "Fair Work Act 2009 (Cth) s.90(2) \u2014 annual leave paid on termination",
     "section": "90",
     "provenance": "prior_knowledge",
-    "verdict": "WRONG_SECTION",
-    "why": "The provision text deals with the definition of 'industrial action' in relation to regulated workers and regulated businesses, not with annual leave entitlements or payment on termination.",
-    "quote": "",
-    "heading": "Fair Work Act 2009"
+    "verdict": "SUPPORTS",
+    "why": "Section 90(2) explicitly requires the employer to pay the employee for untaken paid annual leave when employment ends, which directly supports the rule that unpaid accrued annual leave on termination creates an entitlement owed.",
+    "quote": "If, when the employment of an employee ends, the employee has a period of untaken paid annual leave, the employer must pay the employee the amount that would have been payable to the employee had the employee taken that period of leave.",
+    "heading": "Payment for annual leave"
   },
   {
     "cause": "employer_requires_unpaid_mandatory_training",
@@ -391,7 +391,7 @@
     "section": "323",
     "provenance": "prior_knowledge",
     "verdict": "PARTIAL",
-    "why": "Section 323 requires employers to pay amounts 'payable to the employee in relation to the performance of work' in full, but does not itself establish whether unpaid mandatory training creates amounts that are 'payable' or constitutes 'performance of work'.",
+    "why": "Section 323 requires employers to pay amounts 'payable to the employee in relation to the performance of work' in full, but does not itself establish whether unpaid mandatory training creates amounts 'payable' or constitutes 'performance of work'.",
     "quote": "An employer must pay an employee amounts payable to the employee in relation to the performance of work: (a) in full",
     "heading": "Method and frequency of payment"
   },
@@ -402,7 +402,7 @@
     "section": "545",
     "provenance": "prior_knowledge",
     "verdict": "PARTIAL",
-    "why": "The provision authorizes courts to order payment of amounts owed under the Act when an employer has contravened a civil remedy provision by failing to pay, but does not itself establish that requiring unpaid mandatory training creates such liability\u2014it only provides the remedy mechanism once a contravention is established.",
+    "why": "Section 545 authorizes courts to order payment of amounts owed under the Act, but does not itself establish that unpaid mandatory training creates liability for back pay\u2014it only provides the remedy mechanism once a contravention is established.",
     "quote": "An eligible State or Territory court may order an employer to pay an amount to, or on behalf of, an employee of the employer if the court is satisfied that: (a) the employer was required to pay the amount under this Act or a fair work instrument; and (b) the employer has contravened a civil remedy provision by failing to pay the amount.",
     "heading": "Orders that can be made by particular courts"
   },
@@ -424,7 +424,7 @@
     "section": "67",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "Section 67 is about service requirements for parental leave entitlements for casual and non-casual employees, not about whether the National Employment Standards generally apply to casual employees.",
+    "why": "Section 67 is about the 12-month service requirement for parental leave entitlements, not about whether the National Employment Standards generally apply to casual employees.",
     "quote": "",
     "heading": "General rule\u2014employee must have completed at least 12 months"
   },
@@ -468,7 +468,7 @@
     "section": "31",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "The cited provision (section 31) deals with discrimination against agents and independent contractors on grounds of sex, sexual orientation, gender identity or intersex status, but does not address sexual harassment or unwelcome sexual conduct at all.",
+    "why": "The cited provision (section 31) deals with discrimination against agents and independent contractors on grounds of sex, sexual orientation, gender identity or intersex status, but does not address sexual harassment or unwelcome sexual conduct.",
     "quote": "",
     "heading": "Discrimination against agents and independent contractors"
   },
@@ -490,7 +490,7 @@
     "section": "93",
     "provenance": "prior_knowledge",
     "verdict": "PARTIAL",
-    "why": "The provision requires complaints to be lodged within 12 months (s.93(2)), but the rule's condition 'discrimination_complaint_within_12_months' alone is insufficient because the provision also requires other elements for validity such as being in writing, setting out details, being lodged with the Commissioner, and being made by an appropriate person.",
+    "why": "The provision requires complaints to be lodged within 12 months but also requires other conditions (written form, details of contravention, lodged with Commissioner) and allows extensions, whereas the rule treats the 12-month timeframe alone as sufficient for validity.",
     "quote": "A complaint must be lodged\u2014 (a) if the alleged contravention is constituted of a series of acts\u2014within 12 months of the last of those acts; (b) in any other case\u2014within 12 months of the date on which the contravention is alleged to have been committed.",
     "heading": "Making of complaints"
   },
@@ -534,7 +534,7 @@
     "section": "85",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "Section 85 deals with exemptions for insurance discrimination based on disability, not with employer vicarious liability for harassment or reasonable steps to prevent it.",
+    "why": "Section 85 concerns exemptions for insurance discrimination based on disability, and the visible portions of sections 85A and 85B address age discrimination criteria and employment discrimination, but none of these provisions establish vicarious liability for employers who fail to take reasonable steps to prevent harassment.",
     "quote": "",
     "heading": "Exemption in relation to insurance"
   },
@@ -545,7 +545,7 @@
     "section": "85",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "Section 85 deals with exemptions for insurance discrimination on the ground of disability, not with employer vicarious liability for harassment or reasonable steps defences.",
+    "why": "Section 85 deals with exemptions for insurance discrimination on the ground of disability, not with employer vicarious liability defences for harassment.",
     "quote": "",
     "heading": "Exemption in relation to insurance"
   },
@@ -578,7 +578,7 @@
     "section": "26",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "Section 26 is about trust money and the application of Legal Practitioners Act provisions to the Commission, not about means testing or income thresholds for legal aid eligibility.",
+    "why": "Section 26 is about trust money and how the Legal Practitioners Act applies to the Commission, not about means testing or income thresholds for legal aid eligibility.",
     "quote": "",
     "heading": "Commission and trust money"
   },
@@ -589,7 +589,7 @@
     "section": "26",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "The cited section 26 deals with trust money and the application of Legal Practitioners Act provisions to the Commission, not with means testing or asset thresholds for legal aid eligibility.",
+    "why": "The cited section 26 is about trust money handling by the Commission and does not contain any provisions about means testing or asset thresholds for legal aid eligibility.",
     "quote": "",
     "heading": "Commission and trust money"
   },
@@ -600,9 +600,9 @@
     "section": "16",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "The provided text is from section 12 of the Fair Work Act 2009 containing dictionary definitions (e.g., 'affected member certificate', 'Age Discrimination Commissioner'), and does not contain any provisions about superannuation guarantee failures or underpayment claim eligibility.",
+    "why": "The provided text contains sections 16 and 17 of the Fair Work Act 2009 which define 'base rate of pay' and 'child of a person', but does not contain any provisions about superannuation guarantee failures or underpayment claim eligibility.",
     "quote": "",
-    "heading": "Fair Work Act 2009"
+    "heading": "Meaning of base rate of pay"
   },
   {
     "cause": "worker_labelled_contractor_but_controlled_like_employee",
@@ -621,10 +621,10 @@
     "statute": "Fair Work Act 2009 (Cth) s.386(1)(b) \u2014 resignation forced by employer conduct is a dismissal",
     "section": "386",
     "provenance": "prior_knowledge",
-    "verdict": "WRONG_SECTION",
-    "why": "The provided text is from sections 386 and 205A dealing with consultation terms in enterprise agreements and delegates' rights terms, not about constructive dismissal or resignation forced by employer conduct.",
-    "quote": "",
-    "heading": "Fair Work Act 2009"
+    "verdict": "SUPPORTS",
+    "why": "Section 386(1)(b) explicitly states that a person has been dismissed if they resigned but were forced to do so because of conduct engaged in by their employer, which directly supports the rule that forced resignation constitutes dismissal (constructive dismissal).",
+    "quote": "A person has been dismissed if: ... (b) the person has resigned from his or her employment, but was forced to do so because of conduct, or a course of conduct, engaged in by his or her employer.",
+    "heading": "Meaning of dismissed"
   },
   {
     "cause": "employer_unilaterally_reduces_agreed_hours",
@@ -644,9 +644,9 @@
     "section": "340",
     "provenance": "prior_knowledge",
     "verdict": "WRONG_SECTION",
-    "why": "The provided text shows sections 340 and 178 of the Fair Work Act 2009, but section 340 deals with removed persons and certificates related to registered organisations, not general protections or minimum employment periods.",
+    "why": "Section 340 prohibits adverse action because of workplace rights but does not address whether general protections apply regardless of minimum employment periods or probation status.",
     "quote": "",
-    "heading": "Fair Work Act 2009"
+    "heading": "Protection"
   },
   {
     "cause": "employer_requires_contract_reducing_entitlements_below_nes",

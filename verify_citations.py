@@ -111,6 +111,20 @@ def _is_toc(heading: str, body: str) -> bool:
     return letters < len(head) * 0.45
 
 
+def _is_page_header(body: str) -> bool:
+    """True if this match is a PAGE NUMBER followed by the running header, not a
+    section. In the federal compilations every page carries a header, so page
+    386 extracts as "386 Fair Work Act 2009 Compilation No. 72 ..." — which the
+    section pattern matches whenever a page number collides with a section
+    number being searched. This is what made s.386, s.382, s.394 and s.340 all
+    report their "heading" as the Act's name in the first verification run.
+    SA consolidations have the same shape with a different header line."""
+    head = body[:160]
+    return ("Compilation No." in head
+            or "Compilation date" in head
+            or "Published under the Legislation Revision" in head)
+
+
 def extract_section(text: str, num: str, window: int = 2600) -> Tuple[Optional[str], Optional[str]]:
     """Return (heading, body) for a section, skipping table-of-contents decoys."""
     candidates = []
@@ -119,7 +133,7 @@ def extract_section(text: str, num: str, window: int = 2600) -> Tuple[Optional[s
         for m in re.finditer(pat, text, re.M):
             heading = m.group(1).strip()
             body = text[m.start():m.start() + window]
-            if _is_toc(heading, body):
+            if _is_toc(heading, body) or _is_page_header(body):
                 continue
             candidates.append((heading, body, len(body)))
     if not candidates:
