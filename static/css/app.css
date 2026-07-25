@@ -964,6 +964,9 @@
       margin-top: 0.2rem;
       flex-shrink: 0;
       cursor: pointer;
+      /* Without this, browsers paint their default blue — jarring against the
+         paper/ink palette (spotted in the wild on someone else's laptop). */
+      accent-color: var(--ink-charcoal-deep);
     }
 
     .confirm-actions {

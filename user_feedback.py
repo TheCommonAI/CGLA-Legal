@@ -61,6 +61,13 @@ class FeedbackStore:
             for col, definition in [
                 ("expected_outcome", "TEXT DEFAULT ''"),
                 ("original_state",   "TEXT DEFAULT '{}'"),
+                # Answer context captured with the flag, so a reviewer can see
+                # exactly what the user saw without having to reproduce it (the
+                # entailment path is non-deterministic, so reproduction is not
+                # guaranteed to show the same answer).
+                ("causal_path",      "TEXT DEFAULT '[]'"),
+                ("as_of",            "TEXT DEFAULT ''"),
+                ("app_version",      "TEXT DEFAULT ''"),
             ]:
                 try:
                     conn.execute(f"ALTER TABLE user_feedback ADD COLUMN {col} {definition}")
@@ -81,14 +88,17 @@ class FeedbackStore:
         expected_outcome: str = "",
         raw_facts: Optional[List[str]] = None,
         jurisdiction: str = "SA",
+        causal_path: Optional[List[Dict]] = None,
+        as_of: str = "",
+        app_version: str = "",
     ) -> int:
         with sqlite3.connect(self.db_path) as conn:
             cur = conn.execute(
                 """
                 INSERT INTO user_feedback
                     (question, outcome, feedback_type, expected, expected_outcome,
-                     raw_facts, jurisdiction)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                     raw_facts, jurisdiction, causal_path, as_of, app_version)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
                 (
                     question,
@@ -98,6 +108,9 @@ class FeedbackStore:
                     expected_outcome or "",
                     json.dumps(raw_facts or []),
                     jurisdiction,
+                    json.dumps(causal_path or []),
+                    as_of or "",
+                    app_version or "",
                 ),
             )
             conn.commit()
@@ -113,7 +126,8 @@ class FeedbackStore:
                 """
                 SELECT id, question, outcome, feedback_type, expected,
                        expected_outcome, raw_facts, jurisdiction,
-                       original_state, applied, created_at
+                       original_state, applied, created_at,
+                       causal_path, as_of, app_version
                 FROM user_feedback
                 ORDER BY created_at DESC
                 LIMIT ?
@@ -134,6 +148,9 @@ class FeedbackStore:
                 "original_state":   json.loads(r[8] or "{}"),
                 "applied":          bool(r[9]),
                 "created_at":       r[10],
+                "causal_path":      json.loads(r[11] or "[]"),
+                "as_of":            r[12] or "",
+                "app_version":      r[13] or "",
                 "type_label":       FEEDBACK_TYPES.get(r[3], r[3]),
             }
             for r in rows

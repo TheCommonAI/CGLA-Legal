@@ -81,6 +81,10 @@
       expected_outcome: expected,
       raw_facts:        store.rawFacts || [],
       jurisdiction:     store.jurisdiction || 'SA',
+      // Full answer context: the reviewer sees exactly what this user saw,
+      // citations included, without needing to reproduce the query.
+      causal_path:      store.causalPath || [],
+      as_of:            store.asOf || null,
     }));
   }
 
@@ -195,8 +199,8 @@
       + '<div class="feedback-form-label">What should the outcome have been? (e.g. notice_invalid, eligible)</div>'
       + '<input type="text" id="fexpected-' + fid + '" class="feedback-select" placeholder="e.g. notice_invalid" style="font-style:italic"/>'
       + '</div>'
-      + '<div class="feedback-form-label">Additional detail (optional)</div>'
-      + '<textarea id="ftext-' + fid + '" class="feedback-textarea" placeholder="What did you expect?"></textarea>'
+      + '<div class="feedback-form-label">Comments — what\'s wrong, or what did you expect?</div>'
+      + '<textarea id="ftext-' + fid + '" class="feedback-textarea" placeholder="e.g. the correct section is s.62, not s.65 — bond lodgement sits in Division 2"></textarea>'
       + '<button class="feedback-submit" id="fbtn-' + fid + '" onclick="submitFeedback(' + fid + ')">Submit feedback</button>'
       + '<div id="fconfirm-' + fid + '" class="feedback-confirm"></div>'
       + '</div></div></div>';

@@ -112,12 +112,18 @@
     <span class="domain-item">Criminal basics (SA)</span>
     <span class="domain-item">Commercial leases (SA)</span>
     <span class="domain-item">Legal aid eligibility (SA)</span>
+    <span class="domain-item">Long service leave (SA)</span>
+    <span class="domain-item">De facto &amp; divorce basics (federal)</span>
+    <span class="domain-item">Breath &amp; drug testing (SA)</span>
+    <span class="domain-item">Police questioning (SA)</span>
+    <span class="domain-item">Neighbour trees (SA)</span>
   </div>
+  <p style="font-size:0.85em;opacity:0.75">Coverage depth varies: tenancy and employment are modelled across dozens of rules; the last five areas above currently answer one common question each. Anything not modelled returns "outside scope" rather than a guess.</p>
 
   <h2>What it cannot do</h2>
   <ul>
     <li>It cannot give advice on strategy, litigation tactics, or what to say in court.</li>
-    <li>It does not cover areas outside its 13 domains — immigration, family law property settlements, tax, and many others are not in scope.</li>
+    <li>It does not cover areas outside the domains above. Some are refused by design because a confident wrong answer is worse than a referral: immigration, tax, defamation, intellectual property, medical negligence, traffic fines, and motor-accident injury (a separate compensation scheme from workers comp).</li>
     <li>It cannot account for individual facts that change the legal outcome but aren't in your description.</li>
     <li>Statute law changes. While the graph is updated regularly, it may not reflect the most recent amendments. Always check the current version of an Act before relying on a citation.</li>
     <li>It cannot tell you whether you will win. It can tell you what the law says, not how a court or tribunal will apply it to your specific facts.</li>
@@ -138,8 +144,16 @@
     <li>Dates matter in law. The graph applies temporal filters (e.g. the 2021 SA tenancy notice period change) but complex retrospective questions may not be handled correctly.</li>
   </ul>
 
+  <h2>Privacy — where your question goes</h2>
+  <ul>
+    <li><strong>Your questions are not stored.</strong> No accounts, no question history, no analytics scripts. The only exception is a short-lived working record used while the "did I understand this correctly?" step is open — it is deleted the moment you confirm, or automatically within 2 hours.</li>
+    <li><strong>Two things are stored, both at your explicit request:</strong> answers you share via a share link, and answers you flag as feedback. A feedback flag saves your question, the answer, its citations, and your comment so a reviewer can see exactly what you saw.</li>
+    <li><strong>Some questions are processed by a third-party AI provider.</strong> Most questions are answered entirely by our own rule graph. When a question needs the language-model fallback to interpret it, the question text is sent to our LLM provider (currently via OpenRouter) for processing under their privacy terms. Don't include names or details you wouldn't put in a search engine.</li>
+    <li>Standard web-server logs (IP address, request path, timestamp) exist for operations and abuse prevention, as on any website. They do not contain question text.</li>
+  </ul>
+
   <h2>Feedback</h2>
-  <p>Every answer has a "Flag this answer" button. If the system gets something wrong, please use it. Wrong answers are logged and used to improve the graph. You can also email <a href="mailto:hello@commonai.com.au" class="contact">hello@commonai.com.au</a> with feedback.</p>
+  <p>Every answer has a "Flag this answer" button. If the system gets something wrong, please use it — that is the single most valuable thing a legally-trained tester can do here. A flag saves the full answer context (question, outcome, causal path, citations, app version) for review. You can also email <a href="mailto:hello@commonai.com.au" class="contact">hello@commonai.com.au</a>.</p>
 
   <h2>Built by</h2>
   <p>CGLA-Legal is a research project by the Common. Team. It is not affiliated with or endorsed by Legal Aid SA, any Community Legal Centre, or any government body.</p>

@@ -43,9 +43,57 @@ os.makedirs(_DATA_DIR, exist_ok=True)
 DB_PATH = os.path.join(_DATA_DIR, "legal_graph.db")
 MODEL = os.environ.get("LLM_MODEL", "qwen2.5-coder:7b")
 
+def _seed_fingerprint() -> str:
+    """Content hash of seed.py's edge list. Stored in the DB at seed time so a
+    changed seed triggers a reseed on the next boot."""
+    import hashlib
+    payload = json.dumps(seed_legal_priors(), sort_keys=True, default=str)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def _stored_fingerprint(db_path: str) -> str:
+    try:
+        con = sqlite3.connect(db_path)
+        row = con.execute(
+            "SELECT data FROM graph_store WHERE name = 'seed_fingerprint'"
+        ).fetchone()
+        con.close()
+        return row[0] if row else ""
+    except sqlite3.Error:
+        return ""
+
+
+def _store_fingerprint(db_path: str, fp: str) -> None:
+    con = sqlite3.connect(db_path)
+    con.execute(
+        "CREATE UNIQUE INDEX IF NOT EXISTS idx_graph_store_name ON graph_store(name)"
+    )
+    con.execute(
+        "INSERT OR REPLACE INTO graph_store (name, data) VALUES (?, ?)",
+        ("seed_fingerprint", fp),
+    )
+    con.commit()
+    con.close()
+
+
 _cg = LegalCausalGraph(db_path=DB_PATH)
-if _cg.edge_count == 0:
+# Reseed when the DB is empty OR seed.py has changed since the DB was seeded.
+# The edge_count==0 check alone is a trap once DATA_DIR sits on a persistent
+# volume: the graph would freeze at whatever seed.py said on the day the volume
+# was attached, and every later law correction would silently never deploy.
+# Reseeding rebuilds the graph tables only — feedback, shares and pending
+# confirmations live in separate tables and are untouched. (Confidence
+# adjustments applied by past feedback are intentionally reset: a new seed is
+# a new statement of the law.)
+_current_fp = _seed_fingerprint()
+if _cg.edge_count == 0 or _stored_fingerprint(DB_PATH) != _current_fp:
+    if _cg.edge_count:
+        app.logger.warning("seed.py changed since DB was seeded — reseeding graph")
+        _cg.graph.clear()
+        _cg._conjunction_gates = []
     _cg.seed(seed_legal_priors())
+    _cg.save()
+    _store_fingerprint(DB_PATH, _current_fp)
 
 _feedback = FeedbackStore(db_path=DB_PATH)
 
@@ -496,6 +544,8 @@ def feedback():
     expected_outcome = (data.get("expected_outcome") or "").strip()
     raw_facts        = data.get("raw_facts") or []
     jurisdiction     = (data.get("jurisdiction") or "SA").strip()
+    causal_path      = data.get("causal_path") or []
+    as_of            = (data.get("as_of") or "").strip()
 
     if not question:
         return jsonify({"saved": False, "error": "question required"}), 400
@@ -508,6 +558,12 @@ def feedback():
         expected_outcome=expected_outcome,
         raw_facts=raw_facts,
         jurisdiction=jurisdiction,
+        causal_path=causal_path if isinstance(causal_path, list) else [],
+        as_of=as_of,
+        # Railway injects the deployed commit sha; ties every flag to the exact
+        # code + graph that produced the answer (the LLM path is
+        # non-deterministic, so re-running is not guaranteed to reproduce it).
+        app_version=os.environ.get("RAILWAY_GIT_COMMIT_SHA", "")[:10] or "dev",
     )
 
     return jsonify({"saved": True, "id": fid, "changes": [], "summary": "Stored for review."})
@@ -788,9 +844,13 @@ def export_feedback():
             "question":         item["question"],
             "model_outcome":    outcome,
             "expected_outcome": expected or None,
+            "comment":          item["expected"] or None,
             "feedback_type":    item["type_label"],
             "jurisdiction":     item["jurisdiction"],
             "facts_extracted":  raw_facts,
+            "causal_path":      item.get("causal_path") or [],
+            "as_of":            item.get("as_of") or None,
+            "app_version":      item.get("app_version") or None,
             "diagnosis":        diagnosis,
             "suggested_action": suggested,
             "applied":          item["applied"],

@@ -74,11 +74,22 @@
     <tr class="{{ 'applied' if f.applied else 'pending' }}">
       <td style="opacity:0.5;font-size:0.72rem">{{ f.id }}</td>
       <td style="white-space:nowrap;font-size:0.72rem;opacity:0.7">{{ f.created_at[:16] }}</td>
-      <td class="q" style="font-size:0.8rem">{{ f.question[:100] }}{% if f.question|length > 100 %}&hellip;{% endif %}</td>
+      <td class="q" style="font-size:0.8rem">{{ f.question[:100] }}{% if f.question|length > 100 %}&hellip;{% endif %}
+        {% if f.causal_path %}
+        <details style="margin-top:4px">
+          <summary style="cursor:pointer;font-size:0.68rem;opacity:0.55">answer context ({{ f.causal_path|length }} edge{{ 's' if f.causal_path|length != 1 }}{% if f.app_version %} &middot; {{ f.app_version }}{% endif %}{% if f.as_of %} &middot; as of {{ f.as_of }}{% endif %})</summary>
+          <ul style="font-size:0.68rem;opacity:0.75;margin:4px 0 0 14px;padding:0">
+            {% for step in f.causal_path %}
+            <li>{{ step.cause }} &rarr; {{ step.effect }}<br><em style="opacity:0.7">{{ (step.statute or '')[:110] }}</em></li>
+            {% endfor %}
+          </ul>
+        </details>
+        {% endif %}
+      </td>
       <td style="font-size:0.75rem;opacity:0.8">{{ f.outcome.replace('_',' ') }}</td>
       <td class="q" style="font-size:0.78rem">
         {% if f.expected_outcome %}<strong>{{ f.expected_outcome }}</strong>{% endif %}
-        {% if f.expected %}<br><span style="opacity:0.6">{{ f.expected[:80] }}</span>{% endif %}
+        {% if f.expected %}<br><span style="opacity:0.6">{{ f.expected }}</span>{% endif %}
         {% if not f.expected_outcome and not f.expected %}<span class="none">&mdash;</span>{% endif %}
       </td>
       <td>
