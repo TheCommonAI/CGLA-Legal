@@ -191,15 +191,18 @@ class LegalCausalGraph:
         key = condition or "none"
         # Accept either 'statute' or legacy 'source' for the statute reference
         statute_ref = statute or source
-        if verified is None:
-            if provenance in ("prior_knowledge", "trial_verified"):
-                verified_val = True
-            elif provenance == "statute_parsed" and statute_ref is not None:
-                verified_val = True
-            else:
-                verified_val = False
-        else:
-            verified_val = verified
+        # "verified" drives the "statute-verified path" vs "indicative" badge
+        # shown on every answer — it must mean an edge was individually
+        # checked against real legislation text (verify_citations.py, or a
+        # human), never inferred from provenance/statute-presence alone.
+        # It used to default True for ANY prior_knowledge edge and for any
+        # statute_parsed edge with a citation string attached — i.e. for
+        # essentially every edge in the graph, including ones later found to
+        # cite the wrong section entirely (Legal Services Commission Act
+        # s.26, the Equal Opportunity Act mis-citations). Those were showing
+        # the green checkmark the whole time they were wrong. Now False
+        # unless explicitly passed True by the caller.
+        verified_val = bool(verified) if verified is not None else False
         if not self.graph.has_edge(cause, effect, key=key):
             self.graph.add_edge(
                 cause,
@@ -245,16 +248,17 @@ class LegalCausalGraph:
             data["last_updated"] = datetime.now().isoformat()
 
     def migrate_verified_field(self) -> int:
-        """Set the verified field on all existing edges based on provenance. Returns edge count."""
+        """Ensure every edge has an explicit verified field, defaulting to
+        False. Not called anywhere in the current codebase — kept only so a
+        future caller doesn't have to write this from scratch. Deliberately
+        does NOT infer True from provenance/statute-presence: that was the
+        exact bug in add_edge()'s old default, which made ~127 unverified
+        edges display the "statute-verified" badge. Only mark_verified()
+        (an individual, per-edge check) should ever set True.
+        """
         count = 0
         for u, v, key, data in self.graph.edges(keys=True, data=True):
-            prov = data.get("provenance", "")
-            statute_ref = data.get("statute")
-            if prov in ("prior_knowledge", "trial_verified"):
-                data["verified"] = True
-            elif prov == "statute_parsed" and statute_ref:
-                data["verified"] = True
-            else:
+            if "verified" not in data:
                 data["verified"] = False
             count += 1
         self.save()

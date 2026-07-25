@@ -40,7 +40,8 @@ def seed_legal_priors() -> List[Dict]:
             "effect": "notice_invalid",
             "condition": "tenancy_termination",
             "confidence": 0.95,
-            "provenance": "prior_knowledge",
+            "provenance": "statute_parsed",
+            "verified": True,  # confirmed against authorised text, verify_citations.py, 2026-07
             "valid_from": "1995-07-01",
             "valid_until": None,
             "jurisdiction": "SA",
@@ -51,7 +52,8 @@ def seed_legal_priors() -> List[Dict]:
             "effect": "notice_invalid",
             "condition": "periodic_tenancy_landlord_no_reason",
             "confidence": 0.92,
-            "provenance": "prior_knowledge",
+            "provenance": "statute_parsed",
+            "verified": True,  # confirmed against authorised text, verify_citations.py, 2026-07
             "valid_from": "2021-03-01",
             "valid_until": None,
             "jurisdiction": "SA",
@@ -245,6 +247,7 @@ def seed_legal_priors() -> List[Dict]:
             "condition": "bond_lodgement",
             "confidence": 0.88,
             "provenance": "statute_parsed",
+            "verified": True,  # confirmed against authorised text, verify_citations.py, 2026-07
             "valid_from": "1995-07-01",
             "valid_until": None,
             "jurisdiction": "SA",
@@ -539,7 +542,8 @@ def seed_legal_priors() -> List[Dict]:
             "effect": "unpaid_leave_entitlement_owed",
             "condition": "employment_termination",
             "confidence": 0.92,
-            "provenance": "prior_knowledge",
+            "provenance": "statute_parsed",
+            "verified": True,  # confirmed against authorised text, verify_citations.py, 2026-07
             "valid_from": "2009-07-01",
             "valid_until": None,
             "jurisdiction": "federal",
@@ -1233,7 +1237,7 @@ def seed_legal_priors() -> List[Dict]:
         # Constructive dismissal: forced resignation is a "dismissal" under s.386(1)(b).
         # A resignation compelled by the employer's conduct (e.g. sustained bullying)
         # is treated as a dismissal, opening an unfair-dismissal / general-protections claim.
-        {"cause": "employee_forced_to_resign_by_employer_conduct", "effect": "constructive_dismissal_claim_eligible", "condition": "employment_termination", "confidence": 0.82, "provenance": "prior_knowledge", "source": "Fair Work Act 2009 (Cth) s.386(1)(b) — resignation forced by employer conduct is a dismissal", "jurisdiction": "federal", "valid_from": "2009-07-01", "valid_until": None},
+        {"cause": "employee_forced_to_resign_by_employer_conduct", "effect": "constructive_dismissal_claim_eligible", "condition": "employment_termination", "confidence": 0.82, "provenance": "statute_parsed", "verified": True, "source": "Fair Work Act 2009 (Cth) s.386(1)(b) — resignation forced by employer conduct is a dismissal", "jurisdiction": "federal", "valid_from": "2009-07-01", "valid_until": None},
 
         # Unilateral reduction of agreed hours: an employer cannot unilaterally cut a
         # permanent employee's contracted ordinary hours without agreement — doing so
