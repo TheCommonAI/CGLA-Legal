@@ -167,7 +167,16 @@ def _compute_legal_arithmetic(facts: list, nc: dict) -> dict:
             computed["limitation_years"] = 6
             computed["years_over_limit"] = max(0, years_elapsed - 6)
 
-    # Legal aid income (SA threshold ~$900/week gross for most matters)
+    # Legal Aid SA's own eligibility page (lsc.sa.gov.au) publishes NO fixed
+    # weekly-income figure — the real means test is DISPOSABLE income (gross
+    # less tax, housing costs, childcare, maintenance) assessed against a
+    # poverty-line-based minimum-contribution scale, plus a separate merits
+    # test this tool does not model at all. $900 gross/week is a rough
+    # heuristic for the keyword pre-pass only, not a cited legal threshold —
+    # confirmed 2026-07 after a tester's feedback flagged the earlier comment
+    # ("~$900/week gross for most matters") as an invented-sounding number.
+    # Every legal_aid_eligible answer must read as provisional; see the
+    # confidence and statute text on that edge in seed.py.
     LEGAL_AID_THRESHOLD = 900
     if any(f in fact_set for f in ("legal_aid_eligible", "legal_aid_income_below_threshold",
                                     "person_meets_legal_aid_means_test")):

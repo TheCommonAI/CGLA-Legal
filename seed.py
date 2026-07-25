@@ -289,27 +289,30 @@ def seed_legal_priors() -> List[Dict]:
         # LEGAL AID SA (Legal Services Commission Act 1977 SA)
         # ══════════════════════════════════════════════════════════════════════
 
+        # CORRECTED 2026-07 after tester feedback (via a pasted ChatGPT critique
+        # of our own answer — checked on its merits, not taken on trust; its
+        # specific claim of an "s.71/s.72" citation did not reproduce against
+        # this system's actual output, but its underlying point was right).
+        # Legal Aid SA's own eligibility page publishes NO fixed weekly-income
+        # figure. The real means test is DISPOSABLE income (gross less tax,
+        # housing, childcare, maintenance) against a poverty-line-based
+        # contribution scale, and there is a separate MERITS test ("no
+        # reasonable prospects of success" is refused outright) that this
+        # graph does not model at all. A flat income/assets pass can only ever
+        # be a provisional screen, never a final answer — confidence and
+        # wording below reflect that; the terminal edge is intentionally
+        # unverified and lower-confidence so it cannot present as settled.
         {
             "cause": "income_below_legal_aid_threshold",
             "effect": "income_test_passed",
             "condition": "legal_aid_application",
-            "confidence": 0.9,
+            "confidence": 0.65,
             "provenance": "prior_knowledge",
+            "verified": False,
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance not granted where applicant could afford to pay without undue financial hardship; Legal Aid SA means test guidelines",
-        },
-        {
-            "cause": "assets_below_legal_aid_threshold",
-            "effect": "assets_test_passed",
-            "condition": "legal_aid_application",
-            "confidence": 0.9,
-            "provenance": "prior_knowledge",
-            "valid_from": "1977-01-01",
-            "valid_until": None,
-            "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance not granted where applicant could afford to pay without undue financial hardship; Legal Aid SA means test guidelines",
+            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) (assistance criteria principles); Legal Aid SA publishes no fixed income figure — the real test is DISPOSABLE income (after tax, housing, childcare, maintenance) against a poverty-line scale, which this tool approximates only roughly from a stated weekly amount",
         },
         {
             "cause": "matter_is_tenancy_dispute",
@@ -359,33 +362,41 @@ def seed_legal_priors() -> List[Dict]:
             "cause": "income_test_passed",
             "effect": "financial_eligibility_met",
             "condition": "legal_aid_application",
-            "confidence": 0.88,
+            "confidence": 0.65,
             "provenance": "prior_knowledge",
+            "verified": False,
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance criteria principles; Legal Aid SA means test guidelines",
+            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) (assistance criteria principles); a rough weekly-income screen only, not Legal Aid SA's real disposable-income test",
         },
         {
             "cause": "assets_test_passed",
             "effect": "financial_eligibility_met",
             "condition": "legal_aid_application",
-            "confidence": 0.88,
+            "confidence": 0.65,
             "provenance": "prior_knowledge",
+            "verified": False,
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) — assistance criteria principles; Legal Aid SA means test guidelines",
+            "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) (assistance criteria principles); a rough asset screen only, not Legal Aid SA's real means test",
         },
         {
             "requires_all": ["financial_eligibility_met", "matter_within_legal_aid_scope"],
             "effect": "legal_aid_eligible",
-            "confidence": 0.92,
+            "confidence": 0.55,
             "provenance": "prior_knowledge",
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Legal Services Commission Act 1977 (SA) ss.10(2), 17 — assistance criteria principles and application for legal assistance; eligibility requires financial test AND matter in scope",
+            # Deliberately low confidence: this outcome asserts eligibility from
+            # a rough income/asset screen alone. Legal Aid SA also applies a
+            # MERITS test ("no reasonable prospects of success" is refused
+            # outright) that this graph does not model, so "eligible" here can
+            # only ever mean "meets the financial and scope screen" — never a
+            # final answer. See income_test_passed / assets_test_passed above.
+            "source": "Legal Services Commission Act 1977 (SA) ss.10(2), 17 (assistance criteria and application) — this outcome reflects the financial + scope screen only; Legal Aid SA also applies a merits test this tool does not assess, so treat as provisional and call 1300 366 424 to confirm",
         },
         {
             "cause": "matter_outside_legal_aid_scope",
