@@ -263,6 +263,20 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
                "work wants me in on anzac day, can i say no",
                "is it compulsory to turn up on a public holiday"],
     },
+    "employee_asks_if_paid_for_public_holiday_not_worked": {
+        "desc": "An employee who NORMALLY works on the day of the week the public holiday fell on is asking whether they still get paid for it despite not working — this is the case where payment IS owed, because the day is one of their ordinary rostered/scheduled hours.",
+        "eg": ["do i still get my normal wage for a day i had off for the holiday, i was rostered on that day",
+               "does the business have to pay me for good friday even though i wasnt in, i usually work fridays",
+               "my regular shift is boxing day every year, do i lose that days money by not working it",
+               "whats owed to me for a gazetted day i didnt end up working, its normally one of my rostered days"],
+    },
+    "employee_has_no_ordinary_hours_on_public_holiday": {
+        "desc": "The public holiday fell on a day this employee would NOT have worked anyway, regardless of the holiday — e.g. a casual with no shift rostered that day, or a part-timer whose fixed work days simply don't include that day of the week. This is the opposite case from being paid for the day: because they have no ordinary hours falling on the holiday at all, NO payment is owed for it.",
+        "eg": ["im casual and simply wasnt on the roster that day at all, do they owe me anything",
+               "my part time days dont include mondays, and easter monday landed on a monday this year",
+               "casual staff werent called in that week, holiday or not, is that a problem",
+               "i never work fridays as a part timer, and the holiday happened to fall on a friday"],
+    },
     "employee_asks_about_long_service_leave_sa": {
         "desc": "A long-serving employee is asking whether they qualify for long service leave — extra paid leave that accrues after many years with the same employer.",
         "eg": ["been with the same mob a decade, am i owed extra holidays",

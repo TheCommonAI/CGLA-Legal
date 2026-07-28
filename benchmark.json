@@ -194,7 +194,23 @@
     "question": "Can my boss make me work on a public holiday?",
     "expected_outcome": "public_holiday_work_request_may_be_reasonable",
     "expected_jurisdiction": "federal",
-    "notes": "FWA NES ss.114-115 — employer may request/require public holiday work if reasonable; employee may refuse if unreasonable"
+    "notes": "FWA NES s.114(2)-(4) — employer may request/require public holiday work if reasonable; employee may refuse if unreasonable"
+  },
+  {
+    "id": "E008",
+    "domain": "employment_rights",
+    "question": "I had Labour Day off and didn't work. Do I still get paid for it?",
+    "expected_outcome": "public_holiday_absence_pay_owed",
+    "expected_jurisdiction": "federal",
+    "notes": "FWA NES s.116 — paid at base rate for ordinary hours on the public holiday even though absent"
+  },
+  {
+    "id": "E009",
+    "domain": "employment_rights",
+    "question": "I'm a casual and wasn't rostered on for the public holiday. Am I owed anything for it?",
+    "expected_outcome": "public_holiday_pay_not_owed",
+    "expected_jurisdiction": "federal",
+    "notes": "FWA NES s.116 note — no entitlement where the employee has no ordinary hours on the public holiday (e.g. casual not rostered on)"
   },
 
   // ── CONSUMER RIGHTS (FEDERAL / ACL) ─────────────────────────────────────────

@@ -58,7 +58,7 @@ general coverage of the area. Treat them as stubs:
 |---|---|---|
 | family law (federal) | 2 | de facto duration; divorce without consent |
 | long service leave (SA) | 1 | do I qualify? |
-| public holidays (federal) | 1 | can my employer make me work one? |
+| public holidays (federal) | 3 | can my employer make me work one? am I paid for it if I don't work? am I owed anything if I have no ordinary hours that day (e.g. casual not rostered)? |
 | road traffic testing (SA) | 1 | can I refuse a breath/drug test? |
 | police questioning (SA) | 1 | must I answer police questions? |
 | neighbour trees (SA) | 1 | can I cut overhanging branches? |
@@ -153,7 +153,7 @@ weak models. For a legal tool that is the direction errors should fall.
 
 | Suite | Score |
 |-------|-------|
-| Graph benchmark (90 Qs, 18 domains, incl. safety guards) | 90/90 |
+| Graph benchmark (92 Qs, 18 domains, incl. safety guards) | 92/92 |
 | Real-world colloquial suite (75 Qs) | 75/75 |
 
 These questions are phrased to match the keyword rules, so this measures

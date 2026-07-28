@@ -211,6 +211,8 @@ RULES:
    - employer_requires_unpaid_mandatory_training
    - casual_employee_status
    - employee_required_to_work_public_holiday
+   - employee_asks_if_paid_for_public_holiday_not_worked
+   - employee_has_no_ordinary_hours_on_public_holiday
    - employee_asks_about_long_service_leave_sa
    - consumer_change_of_mind_refund_requested
    - de_facto_relationship_duration_questioned
@@ -766,10 +768,30 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if any(w in tl for w in ("overtime", "extra hours", "after hours", "weekend", "public holiday",
                                    "penalty rate")):
             facts.append("employer_fails_to_pay_overtime_rates")
+        # Public holiday PAY question ("do I get paid if I don't work it") is a
+        # different question from being REQUIRED to work one — both mention
+        # "public holiday" plus words like "work"/"roster", so this must be
+        # detected and appended first (FWA NES s.116, more specific) and the
+        # "required to work" trigger below must be gated on NOT matching this,
+        # or "am I paid if I don't work the public holiday" would wrongly also
+        # fire the reasonableness-of-being-required-to-work fact.
+        _public_holiday_pay_question = any(w in tl for w in ("public holiday", "public holidays")) and \
+            any(w in tl for w in ("paid", "pay", "get paid", "owed", "owe me", "entitled")) and \
+            any(w in tl for w in ("don't work", "dont work", "not work", "not working",
+                                    "day off", "not rostered", "off work", "not scheduled",
+                                    "no shift", "didn't work", "did not work", "wasn't rostered",
+                                    "wasnt rostered", "not on the roster"))
+        if _public_holiday_pay_question:
+            if any(w in tl for w in ("casual", "part time", "part-time")):
+                facts.append("employee_has_no_ordinary_hours_on_public_holiday")
+            else:
+                facts.append("employee_asks_if_paid_for_public_holiday_not_worked")
         # Public holiday work: employer may require it if reasonable; employee
-        # may refuse if unreasonable (FWA NES s.114-115). Detect this separately
-        # from general overtime so the answer addresses the specific question.
-        if any(w in tl for w in ("public holiday", "public holidays")) and \
+        # may refuse if unreasonable (FWA NES s.114(2)-(4)). Detect this
+        # separately from general overtime so the answer addresses the
+        # specific question.
+        if not _public_holiday_pay_question and \
+           any(w in tl for w in ("public holiday", "public holidays")) and \
            any(w in tl for w in ("work", "make me", "require", "rostered", "roster", "shift", "do i have to")):
             facts.append("employee_required_to_work_public_holiday")
         if any(w in tl for w in ("superannuation", "super not paid", "super", "retirement")):

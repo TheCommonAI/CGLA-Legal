@@ -549,18 +549,54 @@ def seed_legal_priors() -> List[Dict]:
             "jurisdiction": "federal",
             "source": "Fair Work Act 2009 (Cth) s.90(2) — annual leave paid on termination",
         },
-        # Public holidays: employer may request/require work if reasonable; employee
-        # may refuse if unreasonable (FWA NES s.114-115).
+        # Public holidays — Fair Work Act 2009 (Cth) Part 2-2 Division 10.
+        # s.114(2)-(4): employer may request work on a public holiday if
+        # reasonable; employee may refuse if the request is unreasonable OR
+        # the refusal itself is reasonable, weighed against listed factors.
+        # s.115 only DEFINES which days count as public holidays — it is not
+        # part of the reasonableness test. The previous "ss.114-115" citation
+        # was wrong on that point; corrected 2026-07 after reading the actual
+        # Act text in sources/fair_work_act_2009_cth.txt.
         {
             "cause": "employee_required_to_work_public_holiday",
             "effect": "public_holiday_work_request_may_be_reasonable",
             "condition": "public_holiday",
             "confidence": 0.88,
             "provenance": "statute_parsed",
+            "verified": True,  # confirmed against authorised text 2026-07
             "valid_from": "2009-07-01",
             "valid_until": None,
             "jurisdiction": "federal",
-            "source": "Fair Work Act 2009 (Cth) ss.114-115 — public holiday work must be reasonable; employee may refuse unreasonable requests",
+            "source": "Fair Work Act 2009 (Cth) s.114(2)-(4) — employer may request work on a public holiday if reasonable; employee may refuse if the request is unreasonable or the refusal is reasonable, weighed against factors including workplace needs, the employee's personal circumstances, notice given, and compensation for the day",
+        },
+        # s.116: an employee absent on a public holiday under this Division
+        # must be paid their base rate of pay for their ordinary hours that day.
+        {
+            "cause": "employee_asks_if_paid_for_public_holiday_not_worked",
+            "effect": "public_holiday_absence_pay_owed",
+            "condition": "public_holiday",
+            "confidence": 0.95,
+            "provenance": "statute_parsed",
+            "verified": True,
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Fair Work Act 2009 (Cth) s.116 — an employee absent from employment on a public holiday under this Division must be paid at their base rate of pay for their ordinary hours of work on that day",
+        },
+        # s.116, note: no entitlement if the employee has no ordinary hours
+        # that day at all — e.g. a casual not rostered on, or a part-timer
+        # whose rostered days don't include the holiday.
+        {
+            "cause": "employee_has_no_ordinary_hours_on_public_holiday",
+            "effect": "public_holiday_pay_not_owed",
+            "condition": "public_holiday",
+            "confidence": 0.9,
+            "provenance": "statute_parsed",
+            "verified": True,
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Fair Work Act 2009 (Cth) s.116, note — no payment is owed under s.116 if the employee has no ordinary hours of work on the public holiday, e.g. a casual employee not rostered on, or a part-time employee whose part-time hours don't fall on that day",
         },
 
         # Mandatory unpaid training / induction modules — wage theft
