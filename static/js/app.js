@@ -518,6 +518,37 @@
     }
   }
 
+  // Show the "new data page" notice once per browser, never again after dismissal.
+  (function initDataNotice() {
+    var FLAG = 'cgla_seen_data_notice_v1';
+    var overlay = document.getElementById('noticeOverlay');
+    if (!overlay) return;
+
+    function dismiss() {
+      overlay.classList.remove('is-visible');
+      try { localStorage.setItem(FLAG, '1'); } catch (e) {}
+    }
+
+    var alreadySeen = false;
+    try { alreadySeen = !!localStorage.getItem(FLAG); } catch (e) {}
+    if (!alreadySeen) {
+      overlay.classList.add('is-visible');
+    }
+
+    var closeBtn = document.getElementById('noticeClose');
+    var dismissBtn = document.getElementById('noticeDismissBtn');
+    var viewBtn = document.getElementById('noticeViewBtn');
+    if (closeBtn) closeBtn.addEventListener('click', dismiss);
+    if (dismissBtn) dismissBtn.addEventListener('click', dismiss);
+    if (viewBtn) viewBtn.addEventListener('click', dismiss);
+    overlay.addEventListener('click', function (e) {
+      if (e.target === overlay) dismiss();
+    });
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && overlay.classList.contains('is-visible')) dismiss();
+    });
+  })();
+
   // Restore a previously chosen state so returning users aren't asked again.
   (function restoreState() {
     try {

@@ -9,7 +9,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23282624'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' fill='%23EDE9E1' text-anchor='middle'%3E%C2%A7%3C/text%3E%3C/svg%3E">
   <link rel="preload" href="/static/fonts/WildPinesPark-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/NotemakersMark-Regular.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="/static/css/app.css?v=7">
+  <link rel="stylesheet" href="/static/css/app.css?v=8">
 </head>
 <body>
 
@@ -21,10 +21,27 @@
     <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
   </span>
   <div class="nav-links">
+    <a href="/data" class="nav-status-link" id="navDataLink">Coverage &amp; Benchmarks</a>
     <a href="https://common-cgla-uptime.up.railway.app/status/uptime" class="nav-status-link" target="_blank" rel="noopener">Status</a>
     <a href="/about" class="nav-about-link">About &amp; Limitations</a>
   </div>
 </header>
+
+<div class="notice-overlay" id="noticeOverlay" role="dialog" aria-modal="true" aria-labelledby="noticeTitle">
+  <div class="notice-card paper-card" id="noticeCard">
+    <button class="notice-close" id="noticeClose" aria-label="Dismiss">&times;</button>
+    <p class="notice-kicker">New</p>
+    <h2 class="notice-title" id="noticeTitle">There's now a data page.</h2>
+    <p class="notice-body">
+      Coverage tables, benchmark results, and how this compares to raw Claude/GPT answers —
+      all in one place, pulled from the project's technical README.
+    </p>
+    <div class="notice-actions">
+      <a href="/data" class="notice-primary-btn" id="noticeViewBtn">View the data page</a>
+      <button class="notice-dismiss-btn" id="noticeDismissBtn">Maybe later</button>
+    </div>
+  </div>
+</div>
 
 <main class="main-content">
 <div class="chat-wrap" id="chatWrap">
@@ -95,7 +112,7 @@
 </div>
 </main>
 
-<script src="/static/js/app.js?v=7"></script>
+<script src="/static/js/app.js?v=8"></script>
 
 </body>
 </html>

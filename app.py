@@ -889,6 +889,11 @@ def about():
     return render_template("about.html")
 
 
+@app.route("/data")
+def data_page():
+    return render_template("data.html")
+
+
 @app.route("/status")
 def status_redirect():
     """Redirect to the public uptime/status page."""

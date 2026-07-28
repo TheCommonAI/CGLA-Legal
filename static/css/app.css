@@ -1081,3 +1081,95 @@
       font-size: 0.72rem;
       color: #6dae8a;
     }
+
+    /* ── "New data page" notice modal (shown once per browser) ── */
+    .notice-overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      align-items: center;
+      justify-content: center;
+      padding: 1.5rem;
+      background: rgba(20,18,16,0.6);
+      backdrop-filter: blur(2px);
+    }
+    .notice-overlay.is-visible { display: flex; }
+
+    .notice-card {
+      position: relative;
+      max-width: 420px;
+      width: 100%;
+      padding: 1.75rem 1.85rem;
+      border-radius: 6px;
+      animation: msg-in 0.28s cubic-bezier(0.22,1,0.36,1) both;
+    }
+    .notice-close {
+      position: absolute;
+      top: 0.6rem;
+      right: 0.7rem;
+      background: none;
+      border: none;
+      font-size: 1.3rem;
+      line-height: 1;
+      color: rgba(31,29,27,0.4);
+      cursor: pointer;
+      padding: 0.2rem 0.4rem;
+    }
+    .notice-close:hover { color: var(--ink-charcoal-deep); }
+    .notice-kicker {
+      font-family: var(--font-body);
+      font-size: 0.7rem;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--accent-blue);
+      margin-bottom: 0.5rem;
+    }
+    .notice-title {
+      font-family: var(--font-display);
+      font-size: 1.35rem;
+      font-weight: 400;
+      letter-spacing: -0.01em;
+      color: var(--ink-charcoal-deep);
+      margin-bottom: 0.6rem;
+      line-height: 1.25;
+    }
+    .notice-body {
+      font-family: var(--font-body);
+      font-size: 0.9rem;
+      line-height: 1.6;
+      color: rgba(31,29,27,0.75);
+      margin-bottom: 1.4rem;
+    }
+    .notice-actions {
+      display: flex;
+      align-items: center;
+      gap: 1rem;
+      flex-wrap: wrap;
+    }
+    .notice-primary-btn {
+      font-family: var(--font-body);
+      font-size: 0.85rem;
+      letter-spacing: 0.02em;
+      color: var(--ink-charcoal-deep);
+      background: var(--accent-blue);
+      text-decoration: none;
+      padding: 0.55rem 1.1rem;
+      border-radius: 3px;
+      box-shadow: 2px 3px 8px rgba(0,0,0,0.18);
+      transition: transform 150ms ease-out, box-shadow 150ms ease-out;
+    }
+    .notice-primary-btn:hover { transform: translateY(-1px); box-shadow: 3px 5px 12px rgba(0,0,0,0.22); }
+    .notice-dismiss-btn {
+      font-family: var(--font-body);
+      font-size: 0.82rem;
+      color: rgba(31,29,27,0.45);
+      background: none;
+      border: none;
+      cursor: pointer;
+      text-decoration: underline;
+      text-underline-offset: 3px;
+      text-decoration-color: rgba(31,29,27,0.25);
+      padding: 0;
+    }
+    .notice-dismiss-btn:hover { color: var(--ink-charcoal-deep); }
