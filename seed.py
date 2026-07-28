@@ -1005,22 +1005,68 @@ def seed_legal_priors() -> List[Dict]:
         {"cause": "worker_asks_about_claim_deadline", "effect": "workers_comp_claim_deadline_rule_explained", "condition": "workers_comp_sa", "confidence": 0.9, "provenance": "statute_parsed", "source": "Return to Work Act 2014 (SA) s.30 — claim must generally be made within 6 months of the entitlement arising; notify employer as soon as practicable", "jurisdiction": "SA", "valid_from": "2015-07-01", "valid_until": None},
 
         # ══════════════════════════════════════════════════════════════════════
-        # LONG SERVICE LEAVE — Long Service Leave Act 1955 (SA)
+        # LONG SERVICE LEAVE — Long Service Leave Act 1987 (SA)
         # ══════════════════════════════════════════════════════════════════════
-        # General rule-of-thumb answer for information questions: ordinary
-        # employees accrue long service leave after 10 years' continuous service
-        # with one employer (or 7 years in some industries/collective
-        # instruments). Kept high-level because exact thresholds vary by award/EA.
+        # CORRECTED 2026-07: previously cited "Long Service Leave Act 1955
+        # (SA)" throughout this block — that Act was repealed and replaced by
+        # the 1987 Act, confirmed via lawhandbook.sa.gov.au and SafeWork SA's
+        # Guide to Long Service Leave (safework.sa.gov.au); legislation.sa.gov.au
+        # itself returns 403 to automated fetches so the primary Act text
+        # could not be read directly — these edges are "statute_parsed" from a
+        # secondary government/legal-handbook source, not text-grounded like
+        # verify_citations.py's checks, so verified stays False pending
+        # someone supplying the actual Act PDF.
         {
             "cause": "employee_asks_about_long_service_leave_sa",
             "effect": "long_service_leave_potentially_eligible",
             "condition": "long_service_leave_sa",
             "confidence": 0.85,
             "provenance": "statute_parsed",
-            "valid_from": "1955-01-01",
+            "valid_from": "1987-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Long Service Leave Act 1955 (SA) — long service leave generally accrues after 10 years' continuous service (or earlier under applicable awards/enterprise agreements); exact entitlement depends on the employee's coverage",
+            "source": "Long Service Leave Act 1987 (SA) s.5 — long service leave generally accrues after 10 years' continuous service (or earlier under applicable awards/enterprise agreements); exact entitlement depends on the employee's coverage",
+        },
+        # s.5: 13 weeks on full pay after 10 years' continuous service, plus a
+        # further 1.3 weeks for each completed year beyond 10.
+        {
+            "cause": "employee_has_10_years_continuous_service_sa",
+            "effect": "long_service_leave_entitled",
+            "condition": "long_service_leave_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "verified": False,
+            "valid_from": "1987-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Long Service Leave Act 1987 (SA) s.5 (per lawhandbook.sa.gov.au and SafeWork SA's Guide to Long Service Leave) — after 10 years' continuous service an employee is entitled to long service leave on full pay of 13 weeks, plus a further 1.3 weeks for each completed year of service beyond 10 years",
+        },
+        # Leaving after 7+ years (but before 10) generally still gets a
+        # pro-rata payment, proportional to years served.
+        {
+            "cause": "employee_leaves_after_7_years_continuous_service_sa",
+            "effect": "long_service_leave_pro_rata_owed",
+            "condition": "long_service_leave_sa",
+            "confidence": 0.75,
+            "provenance": "statute_parsed",
+            "verified": False,
+            "valid_from": "1987-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Long Service Leave Act 1987 (SA) (per lawhandbook.sa.gov.au and SafeWork SA's Guide to Long Service Leave — the exact subsection was not independently confirmed against the primary Act text) — an employee who leaves after at least 7 years' continuous service is generally entitled to a pro-rata payment of accrued long service leave, proportional to years served, unless dismissed without notice for serious misconduct",
+        },
+        # Serious-misconduct exception to the pro-rata rule above.
+        {
+            "cause": "employee_dismissed_for_serious_misconduct_before_10_years_lsl_sa",
+            "effect": "long_service_leave_pro_rata_denied",
+            "condition": "long_service_leave_sa",
+            "confidence": 0.7,
+            "provenance": "statute_parsed",
+            "verified": False,
+            "valid_from": "1987-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Long Service Leave Act 1987 (SA) (per lawhandbook.sa.gov.au) — an employee dismissed without notice for serious misconduct before reaching 10 years' service may lose their pro-rata long service leave entitlement",
         },
 
         # ══════════════════════════════════════════════════════════════════════

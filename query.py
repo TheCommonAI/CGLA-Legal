@@ -214,6 +214,8 @@ RULES:
    - employee_asks_if_paid_for_public_holiday_not_worked
    - employee_has_no_ordinary_hours_on_public_holiday
    - employee_asks_about_long_service_leave_sa
+   - employee_has_10_years_continuous_service_sa
+   - employee_leaves_after_7_years_continuous_service_sa
    - consumer_change_of_mind_refund_requested
    - de_facto_relationship_duration_questioned
    - divorce_consent_not_required
@@ -855,12 +857,46 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                 # No explicit duration but clearly long-term/regular language present.
                 facts.append("casual_employed_12_months_with_regular_pattern")
 
-    # ── Long service leave (SA) ───────────────────────────────
+    # ── Long service leave (SA) ─────────────────────────────────
+    # Long Service Leave Act 1987 (SA) s.5: full 13-week entitlement at 10
+    # years; pro-rata on leaving after 7+ years; misconduct dismissal can
+    # forfeit the pro-rata payment. Branch on a stated year count so a
+    # specific "I've done 8 years" question gets the specific answer rather
+    # than the generic "how does this work" fallback.
     if any(w in tl for w in ("long service leave", "longservice leave", "long-service leave",
                                "long service entitlement", "entitled to long service")):
         area = "long_service_leave_sa"
         jurisdiction = "SA"
-        facts.append("employee_asks_about_long_service_leave_sa")
+        _lsl_years_m = _re.search(r'(\d+)\s*years?', tl)
+        if _lsl_years_m:
+            _lsl_years = int(_lsl_years_m.group(1))
+        else:
+            # Spelled-out year counts ("eleven years") don't match the digit
+            # regex above and were silently falling through to entailment,
+            # which repeatedly picked the wrong 7-9-year band for an 11-year
+            # scenario in testing — worth a small word map rather than
+            # trusting the LLM with a number this concrete and consequential.
+            _LSL_WORD_YEARS = {
+                "eleven": 11, "twelve": 12, "thirteen": 13, "fourteen": 14,
+                "fifteen": 15, "sixteen": 16, "seventeen": 17, "eighteen": 18,
+                "nineteen": 19, "twenty": 20, "ten": 10, "nine": 9, "eight": 8,
+                "seven": 7, "six": 6, "five": 5, "four": 4, "three": 3,
+            }
+            _lsl_years = next(
+                (n for w, n in _LSL_WORD_YEARS.items() if _re.search(r'\b' + w + r'\b', tl)),
+                None,
+            )
+        _lsl_misconduct = any(w in tl for w in ("serious misconduct", "gross misconduct",
+                                                   "sacked for misconduct", "fired for misconduct",
+                                                   "dismissed without notice"))
+        if _lsl_misconduct and _lsl_years is not None and 7 <= _lsl_years < 10:
+            facts.append("employee_dismissed_for_serious_misconduct_before_10_years_lsl_sa")
+        elif _lsl_years is not None and _lsl_years >= 10:
+            facts.append("employee_has_10_years_continuous_service_sa")
+        elif _lsl_years is not None and 7 <= _lsl_years < 10:
+            facts.append("employee_leaves_after_7_years_continuous_service_sa")
+        else:
+            facts.append("employee_asks_about_long_service_leave_sa")
 
     # ── Family violence / IVO ─────────────────────────────────
     if any(w in tl for w in ("intervention order", "ivo", "restraining order", "family violence",

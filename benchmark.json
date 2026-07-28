@@ -356,7 +356,23 @@
     "question": "Am I legally entitled to long service leave in South Australia?",
     "expected_outcome": "long_service_leave_potentially_eligible",
     "expected_jurisdiction": "SA",
-    "notes": "Long Service Leave Act 1955 (SA) — generally 10 years' continuous service"
+    "notes": "Long Service Leave Act 1987 (SA) s.5 — generally 10 years' continuous service"
+  },
+  {
+    "id": "LSL002",
+    "domain": "long_service_leave",
+    "question": "I've done 12 years continuous service with my employer. What long service leave am I entitled to?",
+    "expected_outcome": "long_service_leave_entitled",
+    "expected_jurisdiction": "SA",
+    "notes": "LSL Act 1987 (SA) s.5 — 13 weeks after 10 years, +1.3 weeks per further completed year"
+  },
+  {
+    "id": "LSL003",
+    "domain": "long_service_leave",
+    "question": "I'm resigning after 8 years continuous service. Am I owed anything for long service leave?",
+    "expected_outcome": "long_service_leave_pro_rata_owed",
+    "expected_jurisdiction": "SA",
+    "notes": "LSL Act 1987 (SA) — pro-rata payment generally available after 7 years on leaving"
   },
 
   // ── EQUAL OPPORTUNITY / DISCRIMINATION ──────────────────────────────────────
