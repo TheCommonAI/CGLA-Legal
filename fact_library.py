@@ -271,7 +271,7 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
                "whats owed to me for a gazetted day i didnt end up working, its normally one of my rostered days"],
     },
     "employee_has_no_ordinary_hours_on_public_holiday": {
-        "desc": "The public holiday fell on a day this employee would NOT have worked anyway, regardless of the holiday — e.g. a casual with no shift rostered that day, or a part-timer whose fixed work days simply don't include that day of the week. This is the opposite case from being paid for the day: because they have no ordinary hours falling on the holiday at all, NO payment is owed for it.",
+        "desc": "The public holiday fell on a day this employee would NOT have worked anyway, regardless of the holiday — e.g. a casual who explicitly says they weren't rostered that day, or a part-timer who explicitly says their fixed work days don't include that day of the week. Select this ONLY if the user explicitly states they are casual/part-time AND explicitly states they were not rostered or don't work that day of the week. If the user just says they had the day off / didn't work it, WITHOUT stating why or their employment pattern, that is NOT this fact — use employee_asks_if_paid_for_public_holiday_not_worked instead, since the default NES position is that payment is owed.",
         "eg": ["im casual and simply wasnt on the roster that day at all, do they owe me anything",
                "my part time days dont include mondays, and easter monday landed on a monday this year",
                "casual staff werent called in that week, holiday or not, is that a problem",
