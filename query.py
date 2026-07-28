@@ -167,6 +167,23 @@ def _compute_legal_arithmetic(facts: list, nc: dict) -> dict:
             computed["limitation_years"] = 6
             computed["years_over_limit"] = max(0, years_elapsed - 6)
 
+    # Long service leave (SA) years arithmetic — give the explain LLM the
+    # exact year math instead of asking it to compare e.g. "11" against "10"
+    # itself. Testing found the narration step got this backwards 2 times
+    # out of 3 for an 11-year scenario, flatly contradicting the correct
+    # graph outcome sitting right next to it in the same response.
+    if any(f in fact_set for f in ("employee_has_10_years_continuous_service_sa",
+                                     "employee_leaves_after_7_years_continuous_service_sa")):
+        months = nc.get("months_employed")
+        if months is not None:
+            years = round(months / 12, 1)
+            computed["years_employed"] = years
+            computed["lsl_full_entitlement_years"] = 10
+            if years >= 10:
+                computed["lsl_years_beyond_10"] = round(years - 10, 1)
+            elif years >= 7:
+                computed["lsl_years_short_of_10"] = round(10 - years, 1)
+
     # Legal Aid SA's own eligibility page (lsc.sa.gov.au) publishes NO fixed
     # weekly-income figure — the real means test is DISPOSABLE income (gross
     # less tax, housing costs, childcare, maintenance) assessed against a
@@ -886,15 +903,26 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                 (n for w, n in _LSL_WORD_YEARS.items() if _re.search(r'\b' + w + r'\b', tl)),
                 None,
             )
-        _lsl_misconduct = any(w in tl for w in ("serious misconduct", "gross misconduct",
-                                                   "sacked for misconduct", "fired for misconduct",
-                                                   "dismissed without notice"))
+        # Broadened after finding "sacked on the spot for stealing" didn't
+        # match any of the narrower phrases below, which meant the keyword
+        # layer (which wins outright over entailment when it fires) silently
+        # resolved this to the plain pro-rata fact instead of the misconduct
+        # carve-out — even though the entailment path alone got it right.
+        _lsl_misconduct = any(w in tl for w in (
+            "serious misconduct", "gross misconduct", "sacked for misconduct",
+            "fired for misconduct", "dismissed without notice", "sacked on the spot",
+            "fired on the spot", "instant dismissal", "summarily dismissed",
+            "summary dismissal", "escorted out", "walked out the door",
+            "stealing", "theft", "stole", "fraud", "gross insubordination",
+            "assaulted a coworker", "punched a coworker", "violence at work"))
         if _lsl_misconduct and _lsl_years is not None and 7 <= _lsl_years < 10:
             facts.append("employee_dismissed_for_serious_misconduct_before_10_years_lsl_sa")
         elif _lsl_years is not None and _lsl_years >= 10:
             facts.append("employee_has_10_years_continuous_service_sa")
+            _nc["months_employed"] = _lsl_years * 12
         elif _lsl_years is not None and 7 <= _lsl_years < 10:
             facts.append("employee_leaves_after_7_years_continuous_service_sa")
+            _nc["months_employed"] = _lsl_years * 12
         else:
             facts.append("employee_asks_about_long_service_leave_sa")
 
@@ -1857,6 +1885,23 @@ def explain_outcome(
             f"  Bond asked: ${computed['bond_asked']}",
             f"  Overage (bond asked minus legal maximum): ${computed['overage']}",
         ]
+    if computed.get("years_employed") is not None and "lsl_full_entitlement_years" in computed:
+        computed_lines += [
+            f"Pre-computed figures (use these exactly, do not recalculate):",
+            f"  Years of continuous service: {computed['years_employed']}",
+        ]
+        if "lsl_years_beyond_10" in computed:
+            computed_lines.append(
+                f"  This is {computed['lsl_years_beyond_10']} year(s) MORE than the 10-year "
+                f"threshold, so the FULL entitlement applies. Do NOT say they are 'not yet "
+                f"entitled' or need to wait longer — they have already passed the threshold."
+            )
+        elif "lsl_years_short_of_10" in computed:
+            computed_lines.append(
+                f"  This is {computed['lsl_years_short_of_10']} year(s) short of the 10-year "
+                f"full-entitlement threshold, but at or above the 7-year pro-rata threshold — "
+                f"the PRO-RATA entitlement applies, not the full 13-week one."
+            )
     computed_block = "\n".join(computed_lines)
 
     # ── Cache: keyed on outcome + facts + computed + user_input hash ───────────
