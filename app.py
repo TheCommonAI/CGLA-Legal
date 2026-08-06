@@ -643,11 +643,11 @@ def admin_apply_feedback(feedback_id: int):
     )
 
 
-@app.route("/admin/feedback/reverse/<int:feedback_id>", methods=["POST"])
+@app.route("/admin/feedback/delete/<int:feedback_id>", methods=["POST"])
 @require_admin
-def admin_reverse_feedback(feedback_id: int):
-    result  = _feedback.reverse_feedback(feedback_id, _cg)
-    summary = result.get("summary", "Reversed.")
+def admin_delete_feedback(feedback_id: int):
+    result  = _feedback.delete_feedback(feedback_id, _cg)
+    summary = result.get("summary", "Deleted.")
     items   = _feedback.get_all(limit=200)
     pending = sum(1 for i in items if not i["applied"])
     return render_template(

@@ -283,6 +283,31 @@ class FeedbackStore:
         return {"applied": True, "changes": changes, "summary": summary}
 
     # ------------------------------------------------------------------
+    # Delete a feedback item
+    # ------------------------------------------------------------------
+
+    def delete_feedback(self, feedback_id: int, cg) -> Dict[str, Any]:
+        """Delete a feedback item from the store.
+
+        If it had been applied, reverse it first so the graph is not left in a
+        feedback-driven state for a record that no longer exists.
+        """
+        item = self.get_by_id(feedback_id)
+        if not item:
+            return {"deleted": False, "summary": "Feedback not found."}
+
+        if item["applied"]:
+            reverse_result = self.reverse_feedback(feedback_id, cg)
+            if not reverse_result.get("reversed"):
+                return {"deleted": False, "summary": f"Could not reverse before delete: {reverse_result.get('summary', '')}"}
+
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("DELETE FROM user_feedback WHERE id = ?", (feedback_id,))
+            conn.commit()
+
+        return {"deleted": True, "summary": "Feedback deleted."}
+
+    # ------------------------------------------------------------------
     # Reverse a previously applied feedback item
     # ------------------------------------------------------------------
 

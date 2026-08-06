@@ -100,15 +100,10 @@
       </td>
       <td style="font-size:0.75rem">{{ 'Applied' if f.applied else 'Pending' }}</td>
       <td style="white-space:nowrap">
-        {% if not f.applied %}
-        <form method="POST" action="/admin/feedback/apply/{{ f.id }}" style="display:inline">
-          <button class="act-btn" type="submit">Apply</button>
+        <form method="POST" action="/admin/feedback/delete/{{ f.id }}" style="display:inline"
+              onsubmit="return confirm('Delete this feedback entry?')">
+          <button class="act-btn danger" type="submit">Delete</button>
         </form>
-        {% else %}
-        <form method="POST" action="/admin/feedback/reverse/{{ f.id }}" style="display:inline">
-          <button class="act-btn danger" type="submit">Reverse</button>
-        </form>
-        {% endif %}
       </td>
     </tr>
     {% endfor %}
