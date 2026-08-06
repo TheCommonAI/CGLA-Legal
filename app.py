@@ -899,10 +899,12 @@ BENCHMARK = {
     "out_of_scope_total": 7,
     "out_of_scope_correct": 7,
     "held_out_correct": 43,  # = in_scope_correct + out_of_scope_correct
-    # Same 53 questions, no graph, neutral judge. Sonnet is slightly AHEAD on
-    # in-scope recall — stated plainly on the page, because the honest comparison
-    # is more persuasive than a cherry-picked one and survives scrutiny.
+    # Same 53 questions, no graph, neutral judge. Overall this system wins
+    # (43/53 vs 40/53) because it refuses the 7 out-of-scope questions while
+    # Sonnet answers all 7 wrongly. Sonnet is slightly ahead on in-scope recall
+    # (40/46 vs 36/46). Both facts are stated plainly on the page.
     "rival_name": "Claude Sonnet",
+    "sonnet_correct": 40,
     "rival_in_scope": 40,
     "rival_out_of_scope": 0,
     # The product argument is NOT "small model punches above its weight".

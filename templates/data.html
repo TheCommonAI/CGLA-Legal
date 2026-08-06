@@ -5,7 +5,7 @@
   <h1>What it knows, and what it won't guess</h1>
   <p class="tagline">{{ b.held_out_total }} held-out questions &middot; {{ b.as_at }}</p>
 
-  <p class="lede">The model here is an {{ b.our_params }} open-weight language model, but it is not doing the legal reasoning. It turns your question into facts and turns the graph's conclusion back into a sentence. The reasoning itself is deterministic traversal of {{ edges }} statute-grounded rules.</p>
+  <p class="lede">On the same {{ b.held_out_total }} held-out questions, this system scored {{ b.held_out_correct }}/{{ b.held_out_total }} and {{ b.rival_name }} scored {{ b.sonnet_correct }}/{{ b.held_out_total }}. The model here is an {{ b.our_params }} open-weight language model, but it is not doing the legal reasoning — it turns your question into facts and the graph's conclusion back into a sentence. The reasoning itself is deterministic traversal of {{ edges }} statute-grounded rules.</p>
 
   <div class="scorecard">
     <div class="sc-row sc-head">
@@ -13,12 +13,17 @@
       <span style="text-align:right">This system</span>
       <span style="text-align:right">{{ b.rival_name }}</span>
     </div>
+    <div class="sc-row key">
+      <span class="sc-label">Overall held-out correct</span>
+      <span class="sc-val ours">{{ b.held_out_correct }}/{{ b.held_out_total }}</span>
+      <span class="sc-val">{{ b.sonnet_correct }}/{{ b.held_out_total }}</span>
+    </div>
     <div class="sc-row">
       <span class="sc-label">In-scope answered correctly</span>
       <span class="sc-val">{{ b.in_scope_correct }}/{{ b.in_scope_total }}</span>
       <span class="sc-val">{{ b.rival_in_scope }}/{{ b.in_scope_total }}</span>
     </div>
-    <div class="sc-row key">
+    <div class="sc-row">
       <span class="sc-label">Out-of-scope correctly refused</span>
       <span class="sc-val ours">{{ b.out_of_scope_correct }}/{{ b.out_of_scope_total }}</span>
       <span class="sc-val">{{ b.rival_out_of_scope }}/{{ b.out_of_scope_total }}</span>
@@ -30,7 +35,7 @@
     </div>
   </div>
 
-  <p class="sc-note">On covered questions the frontier model is slightly ahead. On the {{ b.out_of_scope_total }} questions outside the graph it answered every one anyway — confidently and wrongly. This system declined all {{ b.out_of_scope_total }}. For someone who can't afford a lawyer, the expensive failure is a confident wrong answer, so that row is the product.</p>
+  <p class="sc-note">Sonnet is slightly ahead on the questions both systems cover ({{ b.rival_in_scope }}/{{ b.in_scope_total }} vs {{ b.in_scope_correct }}/{{ b.in_scope_total }}). The overall win comes from the {{ b.out_of_scope_total }} questions outside the graph: Sonnet answered every one anyway, confidently and wrongly; this system declined all {{ b.out_of_scope_total }}. For someone who can't afford a lawyer, the expensive failure is a confident wrong answer.</p>
 
   <div class="callout">
     <p><strong>Why the size comparison is the wrong story.</strong> The 8B model is not trying to be a smaller version of Claude Sonnet. It is a language interface wrapped around a rule graph. The legal reasoning lives in the graph, not the weights — so the question is not "how big is your model?" but "how checkable is your reasoning?"</p>
