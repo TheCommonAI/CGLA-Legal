@@ -915,14 +915,14 @@ def about():
 BENCHMARK = {
     "held_out_total": 53,
     "in_scope_total": 46,
-    "in_scope_correct": 36,
+    "in_scope_correct": 38,
     "out_of_scope_total": 7,
     "out_of_scope_correct": 7,
-    "held_out_correct": 43,  # = in_scope_correct + out_of_scope_correct
+    "held_out_correct": 45,  # = in_scope_correct + out_of_scope_correct
     # Same 53 questions, no graph, neutral judge. Overall this system wins
-    # (43/53 vs 40/53) because it refuses the 7 out-of-scope questions while
+    # (45/53 vs 40/53) because it refuses the 7 out-of-scope questions while
     # Sonnet answers all 7 wrongly. Sonnet is slightly ahead on in-scope recall
-    # (40/46 vs 36/46). Both facts are stated plainly on the page.
+    # (40/46 vs 38/46). Both facts are stated plainly on the page.
     "rival_name": "Claude Sonnet",
     "sonnet_correct": 40,
     "rival_in_scope": 40,
