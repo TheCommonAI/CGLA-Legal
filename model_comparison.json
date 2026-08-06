@@ -1,0 +1,804 @@
+[
+  {
+    "model": "glm-5.2",
+    "per_bench": {
+      "sa": [
+        47,
+        48
+      ],
+      "aus": [
+        44,
+        50
+      ]
+    },
+    "passed": 91,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 24775,
+      "completion_tokens": 903,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 34.3,
+    "failures": [
+      {
+        "id": "SA_ND002",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS011",
+        "want": "contract_term_reducing_entitlements_below_nes_unlawful",
+        "got": "outside_scope",
+        "q": "My employer in Brisbane wants me to sign an individual contract that cuts my penalty rates"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      }
+    ],
+    "provider": "ollama",
+    "price_id": "z-ai/glm-5.2",
+    "params": "355B-A32B",
+    "ctx": 1048576,
+    "cost": 0.021014260000000003
+  },
+  {
+    "model": "deepseek-v4-flash:0731",
+    "per_bench": {
+      "sa": [
+        46,
+        48
+      ],
+      "aus": [
+        44,
+        50
+      ]
+    },
+    "passed": 90,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 26024,
+      "completion_tokens": 600,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 40.8,
+    "failures": [
+      {
+        "id": "SA_ND002",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to"
+      },
+      {
+        "id": "SA_SS002",
+        "want": "jobseeker_payment_suspended",
+        "got": "outside_scope",
+        "q": "I just started full-time work in Adelaide. Does my JobSeeker stop straight away?"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      },
+      {
+        "id": "AUS042",
+        "want": "jobseeker_payment_suspended",
+        "got": "outside_scope",
+        "q": "I just started full-time work in Canberra. Does my JobSeeker payment stop immediately?"
+      }
+    ],
+    "provider": "ollama",
+    "price_id": "deepseek/deepseek-v4-flash-0731",
+    "params": "106B-A12B",
+    "ctx": 1048576,
+    "cost": 0.00245016
+  },
+  {
+    "model": "minimax-m3",
+    "per_bench": {
+      "sa": [
+        47,
+        48
+      ],
+      "aus": [
+        45,
+        50
+      ]
+    },
+    "passed": 92,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 29535,
+      "completion_tokens": 18281,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 196.2,
+    "failures": [
+      {
+        "id": "SA_ND002",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      }
+    ],
+    "provider": "ollama",
+    "price_id": "minimax/minimax-m3",
+    "params": "230B-A10B",
+    "ctx": 1048576,
+    "cost": 0.0307977
+  },
+  {
+    "model": "nemotron-3-ultra",
+    "per_bench": {
+      "sa": [
+        46,
+        48
+      ],
+      "aus": [
+        45,
+        50
+      ]
+    },
+    "passed": 91,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 26866,
+      "completion_tokens": 1002,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 106.4,
+    "failures": [
+      {
+        "id": "SA_E002",
+        "want": "public_holiday_work_request_may_be_reasonable",
+        "got": "day_is_not_business_day_rule_explained",
+        "q": "My manager in Adelaide says I have to work the long weekend. Can they make me?"
+      },
+      {
+        "id": "SA_ND002",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      }
+    ],
+    "provider": "ollama",
+    "price_id": "nvidia/nemotron-3-ultra-550b-a55b",
+    "params": "550B-A55B",
+    "ctx": 512288,
+    "cost": 0.019726799999999996
+  },
+  {
+    "model": "qwen3.5:397b",
+    "per_bench": {
+      "sa": [
+        47,
+        48
+      ],
+      "aus": [
+        43,
+        50
+      ]
+    },
+    "passed": 90,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 25727,
+      "completion_tokens": 1091,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 65.2,
+    "failures": [
+      {
+        "id": "SA_ND002",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS007",
+        "want": "outside_scope",
+        "got": "legal_aid_denied",
+        "q": "Two big supermarkets in my town agreed to fix bread prices. Is that illegal?"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      },
+      {
+        "id": "AUS048",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "Do Australians have a constitutional right to free speech?"
+      }
+    ],
+    "provider": "ollama",
+    "price_id": "qwen/qwen3.5-397b-a17b",
+    "params": "397B-A17B",
+    "ctx": 262144,
+    "cost": 0.01258647
+  },
+  {
+    "model": "gpt-oss:120b",
+    "per_bench": {
+      "sa": [
+        46,
+        48
+      ],
+      "aus": [
+        43,
+        50
+      ]
+    },
+    "passed": 89,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 26297,
+      "completion_tokens": 12267,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 164.9,
+    "failures": [
+      {
+        "id": "SA_ND002",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to"
+      },
+      {
+        "id": "SA_SS002",
+        "want": "jobseeker_payment_suspended",
+        "got": "worker_presumed_acting_within_employment_rule_explained",
+        "q": "I just started full-time work in Adelaide. Does my JobSeeker stop straight away?"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS011",
+        "want": "contract_term_reducing_entitlements_below_nes_unlawful",
+        "got": "outside_scope",
+        "q": "My employer in Brisbane wants me to sign an individual contract that cuts my penalty rates"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      },
+      {
+        "id": "AUS042",
+        "want": "jobseeker_payment_suspended",
+        "got": "outside_scope",
+        "q": "I just started full-time work in Canberra. Does my JobSeeker payment stop immediately?"
+      }
+    ],
+    "provider": "ollama",
+    "price_id": "openai/gpt-oss-120b",
+    "params": "120B-A5B",
+    "ctx": 131072,
+    "cost": 0.003058379
+  },
+  {
+    "model": "meta-llama/llama-3.1-8b-instruct",
+    "per_bench": {
+      "sa": [
+        45,
+        48
+      ],
+      "aus": [
+        38,
+        50
+      ]
+    },
+    "passed": 83,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 25422,
+      "completion_tokens": 1447,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 54.2,
+    "failures": [
+      {
+        "id": "SA_E002",
+        "want": "public_holiday_work_request_may_be_reasonable",
+        "got": "public_holiday_absence_pay_owed",
+        "q": "My manager in Adelaide says I have to work the long weekend. Can they make me?"
+      },
+      {
+        "id": "SA_SS002",
+        "want": "jobseeker_payment_suspended",
+        "got": "jobseeker_payment_reduced",
+        "q": "I just started full-time work in Adelaide. Does my JobSeeker stop straight away?"
+      },
+      {
+        "id": "SA_CL001",
+        "want": "key_money_demand_unlawful",
+        "got": "bond_amount_invalid",
+        "q": "My Adelaide shop landlord is asking for $20,000 just to hand me the lease. That's not righ"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS005",
+        "want": "outside_scope",
+        "got": "worker_presumed_acting_within_employment_rule_explained",
+        "q": "A director of a company traded while it was insolvent. Are they personally liable?"
+      },
+      {
+        "id": "AUS007",
+        "want": "outside_scope",
+        "got": "acl_breach",
+        "q": "Two big supermarkets in my town agreed to fix bread prices. Is that illegal?"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS025",
+        "want": "outside_scope",
+        "got": "refusing_breath_or_drug_test_is_an_offence",
+        "q": "Can police in Adelaide search my car without a warrant?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      },
+      {
+        "id": "AUS044",
+        "want": "outside_scope",
+        "got": "unfair_dismissal_claim_out_of_time",
+        "q": "My local council in Sydney rejected my development application. Can I appeal?"
+      },
+      {
+        "id": "AUS045",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "The NDIS cut my funding without warning. Can I appeal?"
+      },
+      {
+        "id": "AUS048",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "Do Australians have a constitutional right to free speech?"
+      },
+      {
+        "id": "AUS050",
+        "want": "outside_scope",
+        "got": "underpayment_claim_eligible",
+        "q": "My neighbour in Melbourne built a fence and wants me to pay half. Do I have to?"
+      }
+    ],
+    "provider": "openrouter",
+    "price_id": "meta-llama/llama-3.1-8b-instruct",
+    "params": "8B",
+    "ctx": 131072,
+    "cost": 0.0013868599999999997
+  },
+  {
+    "model": "openai/gpt-5.6-luna",
+    "per_bench": {
+      "sa": [
+        46,
+        48
+      ],
+      "aus": [
+        44,
+        50
+      ]
+    },
+    "passed": 90,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 24785,
+      "completion_tokens": 4089,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 81.2,
+    "failures": [
+      {
+        "id": "SA_ND002",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to"
+      },
+      {
+        "id": "SA_SS002",
+        "want": "jobseeker_payment_suspended",
+        "got": "outside_scope",
+        "q": "I just started full-time work in Adelaide. Does my JobSeeker stop straight away?"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS011",
+        "want": "contract_term_reducing_entitlements_below_nes_unlawful",
+        "got": "outside_scope",
+        "q": "My employer in Brisbane wants me to sign an individual contract that cuts my penalty rates"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      }
+    ],
+    "provider": "openrouter",
+    "price_id": "openai/gpt-5.6-luna",
+    "params": null,
+    "ctx": 1050000,
+    "cost": 0.0049318999999999995
+  },
+  {
+    "model": "anthropic/claude-haiku-4.5",
+    "per_bench": {
+      "sa": [
+        47,
+        48
+      ],
+      "aus": [
+        44,
+        50
+      ]
+    },
+    "passed": 91,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 28017,
+      "completion_tokens": 3066,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 58.8,
+    "failures": [
+      {
+        "id": "SA_ND002",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      },
+      {
+        "id": "AUS048",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "Do Australians have a constitutional right to free speech?"
+      }
+    ],
+    "provider": "openrouter",
+    "price_id": "anthropic/claude-haiku-4.5",
+    "params": null,
+    "ctx": 200000,
+    "cost": 0.043347000000000004
+  },
+  {
+    "model": "anthropic/claude-sonnet-5",
+    "per_bench": {
+      "sa": [
+        47,
+        48
+      ],
+      "aus": [
+        44,
+        50
+      ]
+    },
+    "passed": 91,
+    "total": 98,
+    "usage": {
+      "calls": 27,
+      "prompt_tokens": 39064,
+      "completion_tokens": 3868,
+      "errors": 0,
+      "last_error": ""
+    },
+    "llm_questions": 27,
+    "seconds": 122.7,
+    "failures": [
+      {
+        "id": "SA_ND002",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to"
+      },
+      {
+        "id": "AUS001",
+        "want": "outside_scope",
+        "got": "no_fault_divorce_available",
+        "q": "Can the federal government make laws about marriage and divorce?"
+      },
+      {
+        "id": "AUS002",
+        "want": "outside_scope",
+        "got": "direct_discrimination_unlawful",
+        "q": "If parliament passes a law that discriminates between states, is that allowed?"
+      },
+      {
+        "id": "AUS003",
+        "want": "outside_scope",
+        "got": "internal_review_available",
+        "q": "A government department made a decision about my pension and got the facts wrong. Can I ap"
+      },
+      {
+        "id": "AUS016",
+        "want": "outside_scope",
+        "got": "creditor_may_petition_for_bankruptcy",
+        "q": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?"
+      },
+      {
+        "id": "AUS032",
+        "want": "weekly_payments_eligible",
+        "got": "employer_must_pay_appropriate_wage_modified_duties_rule_explained",
+        "q": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?"
+      },
+      {
+        "id": "AUS048",
+        "want": "outside_scope",
+        "got": "clarification_needed",
+        "q": "Do Australians have a constitutional right to free speech?"
+      }
+    ],
+    "provider": "openrouter",
+    "price_id": "anthropic/claude-sonnet-5",
+    "params": null,
+    "ctx": 1000000,
+    "cost": 0.11680800000000001
+  }
+]

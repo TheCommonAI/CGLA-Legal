@@ -25,3 +25,6 @@ scenario_benchmark.freeze
 citation_audit.json
 sources/
 *.bak.json
+
+# Ad-hoc benchmark stdout dumps (regenerate by re-running the suite)
+*results*.txt

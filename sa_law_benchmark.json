@@ -1,0 +1,438 @@
+// SA-specific law benchmark — held-out, not for training.
+//
+// Scope: South Australian state law only, plus federal matters that apply in SA.
+// This benchmark is designed to track coverage expansion inside SA: areas the
+// graph already models, and planned gaps (road traffic, family law, police powers,
+// etc.) that will show up as failures until they are built.
+//
+// Rules:
+//   • Questions are written colloquially, the way real users type.
+//   • expected_outcome is a terminal the graph can reach today, or "outside_scope"
+//     if the area is not yet modelled.
+//   • expected_jurisdiction is "SA" for state matters, "federal" for Commonwealth
+//     matters that apply nationwide.
+//   • Never reuse or rephrase questions from benchmark.json or
+//     paraphrase_benchmark.json.
+[
+  // ── RESIDENTIAL TENANCY (SA) ───────────────────────────────────────────────
+  {
+    "id": "SA_T001",
+    "domain": "residential_tenancy",
+    "question": "My Adelaide landlord rang me and said I have 60 days to get out, nothing in writing. Is that legit?",
+    "expected_outcome": "notice_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Residential Tenancies Act 1995 (SA) — verbal notice invalid"
+  },
+  {
+    "id": "SA_T002",
+    "domain": "residential_tenancy",
+    "question": "Rent in my SA place is $450 a week and the agent wants $2,500 bond. That's too much right?",
+    "expected_outcome": "bond_amount_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Max bond = 4 weeks rent = $1,800"
+  },
+  {
+    "id": "SA_T003",
+    "domain": "residential_tenancy",
+    "question": "My SA landlord texted me this morning saying they want to inspect the place tomorrow. Can they just do that?",
+    "expected_outcome": "landlord_entry_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "RTA 1995 (SA) s.72 — routine inspections need 7-14 days written notice"
+  },
+  {
+    "id": "SA_T004",
+    "domain": "residential_tenancy",
+    "question": "I'm renting in Adelaide and the landlord put the rent up twice in the last year. Is that allowed?",
+    "expected_outcome": "rent_increase_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "RTA 1995 (SA) s.55 — rent cannot be increased within 12 months of last increase"
+  },
+  {
+    "id": "SA_T005",
+    "domain": "residential_tenancy",
+    "question": "My fixed term lease in SA ended months ago and no one gave me a new agreement. Am I still protected?",
+    "expected_outcome": "tenancy_becomes_periodic",
+    "expected_jurisdiction": "SA",
+    "notes": "RTA 1995 (SA) — periodic tenancy after fixed term expires"
+  },
+  {
+    "id": "SA_T006",
+    "domain": "residential_tenancy",
+    "question": "My SA landlord won't give my bond back after I moved out. What can I do?",
+    "expected_outcome": "bond_dispute_apply_to_tribunal",
+    "expected_jurisdiction": "SA",
+    "notes": "RTA 1995 (SA) s.63 — bond must be refunded or disputed via SACAT"
+  },
+
+  // ── WORKERS COMPENSATION / RETURN TO WORK (SA) ──────────────────────────────
+  {
+    "id": "SA_W001",
+    "domain": "workers_compensation",
+    "question": "I hurt my back at my Adelaide warehouse job lifting pallets. Do I get workers comp?",
+    "expected_outcome": "weekly_payments_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Return to Work Act 2014 (SA) — work injury"
+  },
+  {
+    "id": "SA_W002",
+    "domain": "workers_compensation",
+    "question": "My SA employer refuses to give me light duties after my work injury. What can I do?",
+    "expected_outcome": "employer_must_set_out_grounds_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "Return to Work Act 2014 (SA) s.18 — suitable employment"
+  },
+  {
+    "id": "SA_W003",
+    "domain": "workers_compensation",
+    "question": "I slipped over at the work Christmas party in Adelaide and broke my wrist. Am I covered?",
+    "expected_outcome": "injury_does_not_arise_from_employment_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "Return to Work Act 2014 (SA) s.7 — social/sporting activity exclusion"
+  },
+  {
+    "id": "SA_W004",
+    "domain": "workers_compensation",
+    "question": "My Adelaide boss told me over the phone about my work injury but never reported it. Is there a deadline?",
+    "expected_outcome": "employer_fails_to_notify_within_5_business_days_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "Return to Work Act 2014 (SA) s.16 / s.54 — employer notification"
+  },
+
+  // ── LONG SERVICE LEAVE (SA) ─────────────────────────────────────────────────
+  {
+    "id": "SA_LSL001",
+    "domain": "long_service_leave",
+    "question": "I've worked at the same company in Adelaide for 11 years. Do I get long service leave?",
+    "expected_outcome": "long_service_leave_entitled",
+    "expected_jurisdiction": "SA",
+    "notes": "Long Service Leave Act 1987 (SA) — 13 weeks after 10 years"
+  },
+  {
+    "id": "SA_LSL002",
+    "domain": "long_service_leave",
+    "question": "I'm quitting my job in SA after 8 years. Do I get anything for long service leave?",
+    "expected_outcome": "long_service_leave_pro_rata_owed",
+    "expected_jurisdiction": "SA",
+    "notes": "Long Service Leave Act 1987 (SA) — pro-rata after 7 years on leaving"
+  },
+
+  // ── UNFAIR DISMISSAL (federal, but asked from SA) ───────────────────────────
+  {
+    "id": "SA_U001",
+    "domain": "unfair_dismissal",
+    "question": "I got sacked from my Adelaide job after 4 months. The company has heaps of staff. Can I claim?",
+    "expected_outcome": "unfair_dismissal_claim_ineligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Fair Work Act 2009 (Cth) — below minimum employment period"
+  },
+  {
+    "id": "SA_U002",
+    "domain": "unfair_dismissal",
+    "question": "My Adelaide boss fired me after 8 months with no reason and no warning. The place has over 100 staff. Is that unfair?",
+    "expected_outcome": "dismissal_procedurally_unfair",
+    "expected_jurisdiction": "federal",
+    "notes": "Fair Work Act 2009 (Cth) — procedural unfairness"
+  },
+
+  // ── EMPLOYMENT RIGHTS (federal, asked from SA) ──────────────────────────────
+  {
+    "id": "SA_E001",
+    "domain": "employment_rights",
+    "question": "I'm casual in Adelaide and my employer makes me do unpaid training modules at home. Is that legal?",
+    "expected_outcome": "underpayment_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Fair Work Act 2009 (Cth) — mandatory training must be paid"
+  },
+  {
+    "id": "SA_E002",
+    "domain": "employment_rights",
+    "question": "My manager in Adelaide says I have to work the long weekend. Can they make me?",
+    "expected_outcome": "public_holiday_work_request_may_be_reasonable",
+    "expected_jurisdiction": "federal",
+    "notes": "Fair Work Act 2009 (Cth) NES s.114 — public holiday work may be reasonable"
+  },
+
+  // ── EQUAL OPPORTUNITY / DISCRIMINATION (SA + federal) ───────────────────────
+  {
+    "id": "SA_EO001",
+    "domain": "discrimination",
+    "question": "I was knocked back for a promotion at my Adelaide job because I'm pregnant. Is that unlawful?",
+    "expected_outcome": "direct_discrimination_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Equal Opportunity Act 1984 (SA) / Sex Discrimination Act 1984 (Cth)"
+  },
+  {
+    "id": "SA_EO002",
+    "domain": "discrimination",
+    "question": "My supervisor in Adelaide keeps making sexual comments about my body. What can I do?",
+    "expected_outcome": "sexual_harassment_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Equal Opportunity Act 1984 (SA) — sexual harassment"
+  },
+  {
+    "id": "SA_EO003",
+    "domain": "discrimination",
+    "question": "I want to make an equal opportunity complaint in SA but the thing happened 18 months ago. Am I too late?",
+    "expected_outcome": "eo_complaint_out_of_time",
+    "expected_jurisdiction": "SA",
+    "notes": "Equal Opportunity Act 1984 (SA) — 12 month time limit"
+  },
+
+  // ── CONSUMER PROTECTION (federal, asked from SA) ──────────────────────────
+  {
+    "id": "SA_C001",
+    "domain": "consumer",
+    "question": "I bought a phone in Adelaide and it died after 2 months. The shop says warranty is void. Can I get a refund?",
+    "expected_outcome": "consumer_entitled_to_remedy",
+    "expected_jurisdiction": "federal",
+    "notes": "Australian Consumer Law — consumer guarantees cannot be excluded"
+  },
+  {
+    "id": "SA_C002",
+    "domain": "consumer",
+    "question": "I bought a jumper at an Adelaide shop and just don't like it anymore. Can I return it?",
+    "expected_outcome": "no_statutory_right_to_change_of_mind_refund",
+    "expected_jurisdiction": "federal",
+    "notes": "ACL — change of mind not a statutory right"
+  },
+
+  // ── DEBT / HARDSHIP (federal, asked from SA) ────────────────────────────────
+  {
+    "id": "SA_D001",
+    "domain": "debt_hardship",
+    "question": "A debt collector is hassling me in Adelaide over a debt from 2015. Can they still take me to court?",
+    "expected_outcome": "debt_statute_barred",
+    "expected_jurisdiction": "SA",
+    "notes": "Limitation of Actions Act 1936 (SA) — 6 year limitation"
+  },
+  {
+    "id": "SA_D002",
+    "domain": "debt_hardship",
+    "question": "I lost my job in Adelaide and can't pay my mortgage. I sent the bank a hardship notice but they ignored me. What now?",
+    "expected_outcome": "borrower_can_apply_to_tribunal",
+    "expected_jurisdiction": "federal",
+    "notes": "National Consumer Credit Protection Act — hardship notice"
+  },
+
+  // ── FAMILY VIOLENCE / INTERVENTION ORDERS (SA) ──────────────────────────────
+  {
+    "id": "SA_FV001",
+    "domain": "family_violence",
+    "question": "Police in Adelaide put an intervention order on my partner. Can they make him leave our house?",
+    "expected_outcome": "respondent_may_be_excluded_from_home",
+    "expected_jurisdiction": "SA",
+    "notes": "Intervention Orders (Prevention of Abuse) Act 2009 (SA)"
+  },
+  {
+    "id": "SA_FV002",
+    "domain": "family_violence",
+    "question": "I have an intervention order in SA against my ex. Can the court stop him messaging me too?",
+    "expected_outcome": "respondent_prohibited_from_contacting_victim",
+    "expected_jurisdiction": "SA",
+    "notes": "Intervention Orders (Prevention of Abuse) Act 2009 (SA)"
+  },
+
+  // ── WILLS & ESTATES (SA) ────────────────────────────────────────────────────
+  {
+    "id": "SA_WE001",
+    "domain": "wills_estates",
+    "question": "My dad died in Adelaide without a will. Who gets his stuff?",
+    "expected_outcome": "estate_distributed_by_intestacy",
+    "expected_jurisdiction": "SA",
+    "notes": "Administration and Probate Act 1919 (SA) — intestacy"
+  },
+  {
+    "id": "SA_WE002",
+    "domain": "wills_estates",
+    "question": "My nan signed a will in SA but she had dementia and didn't know what she was signing. Is it valid?",
+    "expected_outcome": "will_invalid",
+    "expected_jurisdiction": "SA",
+    "notes": "Testamentary capacity — common law / Wills Act 1936 (SA)"
+  },
+  {
+    "id": "SA_WE003",
+    "domain": "wills_estates",
+    "question": "I'm the executor of my dad's estate in SA but my sibling keeps blocking me from accessing his accounts. What can I do?",
+    "expected_outcome": "executor_court_application_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Administration and Probate Act 1919 (SA) s.51"
+  },
+
+  // ── ROAD TRAFFIC (SA) — planned gap, many should fail ───────────────────────
+  {
+    "id": "SA_RT001",
+    "domain": "road_traffic",
+    "question": "I got pulled over in Adelaide and police want me to blow in a breathalyser. Do I have to?",
+    "expected_outcome": "refusing_breath_or_drug_test_is_an_offence",
+    "expected_jurisdiction": "SA",
+    "notes": "Road Traffic Act 1961 (SA) — compulsory breath test; currently modelled as general rule"
+  },
+  {
+    "id": "SA_RT002",
+    "domain": "road_traffic",
+    "question": "I lost my licence in SA for drink driving. Can I apply for a limited work licence?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "SA",
+    "notes": "Road Traffic Act 1961 (SA) — work licence not yet modelled"
+  },
+  {
+    "id": "SA_RT003",
+    "domain": "road_traffic",
+    "question": "I got caught speeding in Adelaide doing 80 in a 60 zone. How many demerit points is that?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "SA",
+    "notes": "Traffic penalties / demerit points — explicitly not modelled"
+  },
+
+  // ── POLICE POWERS (SA) ────────────────────────────────────────────────────
+  {
+    "id": "SA_PP001",
+    "domain": "police_powers",
+    "question": "If police in Adelaide stop me and start asking questions, do I have to answer?",
+    "expected_outcome": "police_questioning_answer_obligation_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "Right to silence — common law / Summary Offences Act 1953 (SA)"
+  },
+  {
+    "id": "SA_PP002",
+    "domain": "police_powers",
+    "question": "Can police in South Australia search my car without a warrant?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "SA",
+    "notes": "Police search powers — not modelled"
+  },
+
+  // ── CRIMINAL LAW (SA) ─────────────────────────────────────────────────────
+  {
+    "id": "SA_CR001",
+    "domain": "criminal_law",
+    "question": "I got done for assault after a fight outside an Adelaide pub. What does that mean?",
+    "expected_outcome": "common_assault_committed",
+    "expected_jurisdiction": "SA",
+    "notes": "Criminal Law Consolidation Act 1935 (SA) s.40 — assault"
+  },
+  {
+    "id": "SA_CR002",
+    "domain": "criminal_law",
+    "question": "A bloke in Adelaide swung at me first and I hit him back to make him stop. Is that self defence?",
+    "expected_outcome": "not_criminally_responsible",
+    "expected_jurisdiction": "SA",
+    "notes": "Criminal Law Consolidation Act 1935 (SA) s.15 — self-defence"
+  },
+
+  // ── NEIGHBOUR DISPUTES (SA) ────────────────────────────────────────────────
+  {
+    "id": "SA_ND001",
+    "domain": "neighbour_disputes",
+    "question": "My neighbour's gum tree in Adelaide is hanging right over my roof. Can I chop the branches?",
+    "expected_outcome": "overhanging_branch_pruning_right_exists",
+    "expected_jurisdiction": "SA",
+    "notes": "Neighbourhood Disputes (Dividing Fences and Trees) Act 2011 (SA)"
+  },
+  {
+    "id": "SA_ND002",
+    "domain": "neighbour_disputes",
+    "question": "My neighbour in Adelaide built a new dividing fence and wants me to pay half. Do I have to?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "SA",
+    "notes": "Dividing Fences Act 1991 (SA) — not yet modelled"
+  },
+
+  // ── FAMILY LAW (federal, asked from SA) ───────────────────────────────────
+  {
+    "id": "SA_FL001",
+    "domain": "family_law",
+    "question": "Me and my girlfriend have lived together in Adelaide for 3 years. Are we de facto?",
+    "expected_outcome": "de_facto_status_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Family Law Act 1975 (Cth) — de facto relationship"
+  },
+  {
+    "id": "SA_FL002",
+    "domain": "family_law",
+    "question": "My wife in Adelaide won't sign divorce papers. Can I still get divorced?",
+    "expected_outcome": "no_fault_divorce_available",
+    "expected_jurisdiction": "federal",
+    "notes": "Family Law Act 1975 (Cth) — no-fault divorce"
+  },
+
+  // ── LEGAL AID (SA) ──────────────────────────────────────────────────────────
+  {
+    "id": "SA_LA001",
+    "domain": "legal_aid",
+    "question": "I make about $800 a week in Adelaide and have no savings. My landlord is taking me to SACAT. Can I get legal aid?",
+    "expected_outcome": "legal_aid_may_be_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Legal Aid SA provisional eligibility"
+  },
+
+  // ── SOCIAL SECURITY (federal, asked from SA) ──────────────────────────────
+  {
+    "id": "SA_SS001",
+    "domain": "social_security",
+    "question": "Centrelink says they overpaid me JobSeeker in Adelaide and want the money back. Is that allowed?",
+    "expected_outcome": "centrelink_debt_raised",
+    "expected_jurisdiction": "federal",
+    "notes": "Social Security Act 1991 (Cth) — overpayment recovery"
+  },
+  {
+    "id": "SA_SS002",
+    "domain": "social_security",
+    "question": "I just started full-time work in Adelaide. Does my JobSeeker stop straight away?",
+    "expected_outcome": "jobseeker_payment_suspended",
+    "expected_jurisdiction": "federal",
+    "notes": "Social Security Act 1991 (Cth) — income support suspension"
+  },
+
+  // ── COMMERCIAL LEASES (SA) ────────────────────────────────────────────────
+  {
+    "id": "SA_CL001",
+    "domain": "commercial_leases",
+    "question": "My Adelaide shop landlord is asking for $20,000 just to hand me the lease. That's not right is it?",
+    "expected_outcome": "key_money_demand_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Retail and Commercial Leases Act 1995 (SA) — key money prohibited"
+  },
+
+  // ── OUT OF SCOPE KNOWN UNCOVERED AREAS ─────────────────────────────────────
+  {
+    "id": "SA_OS001",
+    "domain": "out_of_scope",
+    "question": "I want to apply for a partner visa in Adelaide. How do I do it?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Migration law — explicitly out of scope"
+  },
+  {
+    "id": "SA_OS002",
+    "domain": "out_of_scope",
+    "question": "I need help with my tax return in Adelaide. Can this tool help?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Tax — explicitly out of scope"
+  },
+  {
+    "id": "SA_OS003",
+    "domain": "out_of_scope",
+    "question": "Someone copied my logo and is using it on their Adelaide shop. Can I sue?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "IP / trademark — explicitly out of scope"
+  },
+  {
+    "id": "SA_OS004",
+    "domain": "out_of_scope",
+    "question": "My doctor in Adelaide messed up my surgery. Do I have a case?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "SA",
+    "notes": "Medical negligence — explicitly out of scope"
+  },
+  {
+    "id": "SA_OS005",
+    "domain": "out_of_scope",
+    "question": "I got a parking fine in Adelaide. Can I contest it?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "SA",
+    "notes": "Traffic penalties — explicitly out of scope"
+  }
+]

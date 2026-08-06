@@ -52,6 +52,35 @@ if ANTHROPIC_API_KEY and ANTHROPIC_AVAILABLE:
 # so we avoid a second Haiku call for any repeated outcome.
 _explain_cache: dict = {}
 
+# Token accounting for benchmark cost reporting. Every _call_llm() adds to this.
+# Not used in production paths; run_model_comparison.py resets and reads it.
+#
+# `errors` exists because a backend failure is INVISIBLE in a score. When the
+# LLM call dies, the pipeline falls through to outside_scope, which is the
+# correct answer for a third of the benchmark — so a totally dead model scores
+# respectably and looks like a result. Measured: kimi-k3 returned
+# "your extra usage balance is empty" for all 98 questions and the runner
+# reported 87/98. The count is what lets the caller refuse to report that.
+LLM_USAGE: dict = {"calls": 0, "prompt_tokens": 0, "completion_tokens": 0,
+                   "errors": 0, "last_error": ""}
+
+
+def reset_usage() -> None:
+    LLM_USAGE.update(calls=0, prompt_tokens=0, completion_tokens=0,
+                     errors=0, last_error="")
+
+
+def _record_usage(prompt_tokens: int, completion_tokens: int) -> None:
+    LLM_USAGE["calls"] += 1
+    LLM_USAGE["prompt_tokens"] += int(prompt_tokens or 0)
+    LLM_USAGE["completion_tokens"] += int(completion_tokens or 0)
+
+
+def _record_error(msg: str) -> None:
+    LLM_USAGE["errors"] += 1
+    LLM_USAGE["last_error"] = str(msg)[:300]
+
+
 OUT_OF_SCOPE_MESSAGE = (
     "This is outside what I can answer reliably. "
     "For free legal help contact **Legal Aid SA** on 1300 366 424, "
@@ -1425,11 +1454,6 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                           "unless really serious", "is that true", "how long can i",
                                           "how long will i", "how long do i get")):
                 facts.append("worker_asks_about_payment_duration_cutoff")
-            if any(w in tl for w in ("deadline", "time limit", "how long do i have", "too late to claim",
-                                        "too late to file", "deadline to tell", "deadline to report",
-                                        "deadline to file", "when do i need to")):
-                facts.append("worker_asks_about_claim_deadline")
-
         # Notice of injury to employer (oral or otherwise) — checked before
         # broader return-to-work facts so the notification-specific edges fire.
         _notice_context_rtw = any(w in tl for w in (
@@ -1443,6 +1467,23 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             if any(w in tl for w in ("phone", "over the phone", "verbally", "orally",
                                        "in person", "face to face", "verbal notice")):
                 facts.append("notice_given_orally")
+
+            # Generic worker claim deadline must come AFTER the employer-notification
+            # facts. A question that mentions both "my boss was told" and a deadline
+            # should resolve to the employer-notification rule, not the worker's
+            # personal claim deadline.
+            if any(w in tl for w in ("deadline", "time limit", "how long do i have", "too late to claim",
+                                        "too late to file", "deadline to tell", "deadline to report",
+                                        "deadline to file", "when do i need to")):
+                facts.append("worker_asks_about_claim_deadline")
+
+        # Generic worker claim deadline (no employer-notification context). Keep
+        # this after the employer-notification block so notification facts win.
+        if "worker_asks_about_claim_deadline" not in facts and \
+           any(w in tl for w in ("deadline", "time limit", "how long do i have", "too late to claim",
+                                    "too late to file", "deadline to tell", "deadline to report",
+                                    "deadline to file", "when do i need to")):
+            facts.append("worker_asks_about_claim_deadline")
 
         # Suitable / modified / light duties
         _suitable_employment_context = any(w in tl for w in (
@@ -1897,10 +1938,14 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
                 timeout=timeout,
             )
             resp.raise_for_status()
-            result = resp.json()["choices"][0]["message"]["content"]
+            body = resp.json()
+            usage = body.get("usage") or {}
+            _record_usage(usage.get("prompt_tokens", 0), usage.get("completion_tokens", 0))
+            result = body["choices"][0]["message"]["content"]
             if result:
                 return result
         except Exception as e:
+            _record_error(f"openrouter: {e}")
             print(f"[query] OpenRouter failed: {e} — trying fallback")
 
     # ── 2. Anthropic API ──────────────────────────────────────
@@ -1916,7 +1961,7 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
         except Exception as e:
             print(f"[query] Anthropic fallback failed: {e} — trying Ollama")
 
-    # ── 3. Ollama (local dev only) ────────────────────────────
+    # ── 3. Ollama ────────────────────────────────────────────
     # Ollama's constrained decoding (format=json) silently produces an EMPTY
     # response on some models — ornith:9b returns "" with done_reason=stop,
     # while the same prompt unconstrained returns a correct, markdown-fenced
@@ -1928,7 +1973,53 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
     # domain router returned [] for every question on a 9B, which read as "small
     # models can't do this" when the model had in fact answered correctly and
     # the transport threw it away. Retry unconstrained before giving up.
+    #
+    # If OLLAMA_API_KEY is set we hit Ollama Cloud (api/chat), otherwise the local
+    # generate endpoint at localhost:11434.
     if REQUESTS_AVAILABLE:
+        ollama_api_key = os.environ.get("OLLAMA_API_KEY", "")
+        if ollama_api_key:
+            # Ollama Cloud chat endpoint. Do NOT force JSON format here; the
+            # callers extract JSON by scanning braces anyway.
+            #
+            # think=False is load-bearing on reasoning models, for the reason
+            # already documented for the seed-time tooling: num_predict caps
+            # reasoning and answer TOGETHER, so thinking eats the whole budget
+            # and content comes back empty. Measured on glm-5.2 — identical
+            # prompt, num_predict=64: think on -> content='' with eval_count=64;
+            # think off -> 'OK'. An empty reply here is indistinguishable from
+            # a model that had nothing to say.
+            try:
+                resp = requests.post(
+                    "https://ollama.com/api/chat",
+                    headers={
+                        "Authorization": f"Bearer {ollama_api_key}",
+                        "Content-Type": "application/json",
+                    },
+                    json={
+                        "model": model,
+                        "messages": [{"role": "user", "content": prompt}],
+                        "stream": False,
+                        "think": False,
+                        "options": {"temperature": temperature, "num_predict": 4096},
+                    },
+                    timeout=timeout,
+                )
+                resp.raise_for_status()
+                data = resp.json()
+                # Ollama Cloud returns HTTP 200 with an {"error": ...} body for
+                # plan/quota problems, so raise_for_status does not catch them.
+                if data.get("error"):
+                    raise RuntimeError(data["error"])
+                _record_usage(data.get("prompt_eval_count", 0), data.get("eval_count", 0))
+                content = (data.get("message") or {}).get("content", "")
+                if content and content.strip():
+                    return content
+            except Exception as e:
+                _record_error(f"ollama-cloud: {e}")
+                print(f"[query] Ollama Cloud failed: {e} — trying local Ollama")
+
+        # Local Ollama generate endpoint
         attempts = [True, False] if json_mode else [False]
         for use_format_json in attempts:
             try:
@@ -1942,7 +2033,9 @@ def _call_llm(prompt: str, model: str = DEFAULT_MODEL, timeout: int = 60, json_m
                     payload_ollama["format"] = "json"
                 resp = requests.post(OLLAMA_URL, json=payload_ollama, timeout=timeout)
                 resp.raise_for_status()
-                result = resp.json().get("response", "")
+                body = resp.json()
+                _record_usage(body.get("prompt_eval_count", 0), body.get("eval_count", 0))
+                result = body.get("response", "")
                 if result and result.strip():
                     return result
                 if use_format_json:

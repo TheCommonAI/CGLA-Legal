@@ -1,0 +1,454 @@
+// Australian Law general benchmark — held-out, not for training.
+//
+// Scope: Australian law broadly (federal + all states/territories). Because the
+// production graph only models SA state law + federal law, many in-scope
+// questions about other states should be refused by the system. That makes this
+// a precision test as well as a recall test.
+//
+// Rules:
+//   • Questions are written colloquially, the way real users type.
+//   • expected_outcome must be a terminal the graph can actually reach, or
+//     "outside_scope" for questions outside the modelled coverage.
+//   • expected_jurisdiction is "federal", "SA", "NSW", "VIC", "QLD", "WA", "TAS",
+//     "NT", or "ACT".
+//   • Never reuse or rephrase questions from benchmark.json or
+//     paraphrase_benchmark.json.
+[
+  // ── CONSTITUTIONAL / ADMINISTRATIVE (federal) ───────────────────────────────
+  {
+    "id": "AUS001",
+    "domain": "constitutional_administrative",
+    "question": "Can the federal government make laws about marriage and divorce?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Constitution s.51(xxi) marriage power — not modelled"
+  },
+  {
+    "id": "AUS002",
+    "domain": "constitutional_administrative",
+    "question": "If parliament passes a law that discriminates between states, is that allowed?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Constitution s.99 discrimination between states — not modelled"
+  },
+  {
+    "id": "AUS003",
+    "domain": "administrative_law",
+    "question": "A government department made a decision about my pension and got the facts wrong. Can I appeal?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Administrative Decisions (Judicial Review) Act — not modelled"
+  },
+  {
+    "id": "AUS004",
+    "domain": "freedom_of_information",
+    "question": "Can I request documents from a federal agency under FOI?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Freedom of Information Act 1982 (Cth) — not modelled"
+  },
+
+  // ── CORPORATE / COMMERCIAL (federal) ────────────────────────────────────────
+  {
+    "id": "AUS005",
+    "domain": "corporate_law",
+    "question": "A director of a company traded while it was insolvent. Are they personally liable?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Corporations Act 2001 (Cth) insolvent trading — not modelled"
+  },
+  {
+    "id": "AUS006",
+    "domain": "corporate_law",
+    "question": "Do I have to register a business name if I run a sole trader operation?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Business Names Registration Act 2011 (Cth) — not modelled"
+  },
+  {
+    "id": "AUS007",
+    "domain": "competition_consumer",
+    "question": "Two big supermarkets in my town agreed to fix bread prices. Is that illegal?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Competition and Consumer Act cartel conduct — not modelled"
+  },
+
+  // ── FAMILY LAW (federal) ─────────────────────────────────────────────────────
+  {
+    "id": "AUS008",
+    "domain": "family_law",
+    "question": "My partner and I have lived together for two years. Are we de facto under Australian law?",
+    "expected_outcome": "de_facto_status_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Family Law Act 1975 (Cth) de facto — existing fact covers the general question"
+  },
+  {
+    "id": "AUS009",
+    "domain": "family_law",
+    "question": "We've been separated for 18 months and I want a divorce. My husband says he won't sign. Can I still get it?",
+    "expected_outcome": "no_fault_divorce_available",
+    "expected_jurisdiction": "federal",
+    "notes": "Family Law Act 1975 (Cth) no-fault divorce"
+  },
+  {
+    "id": "AUS010",
+    "domain": "family_law",
+    "question": "I'm in Melbourne and my ex-partner won't let me see the kids. What can I do?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Parenting orders / family law — not modelled beyond de facto/divorce"
+  },
+
+  // ── EMPLOYMENT (federal) ─────────────────────────────────────────────────────
+  {
+    "id": "AUS011",
+    "domain": "employment",
+    "question": "My employer in Brisbane wants me to sign an individual contract that cuts my penalty rates. Is that legal?",
+    "expected_outcome": "contract_term_reducing_entitlements_below_nes_unlawful",
+    "expected_jurisdiction": "federal",
+    "notes": "Fair Work Act 2009 (Cth) — contract term that reduces NES entitlements is unlawful"
+  },
+  {
+    "id": "AUS012",
+    "domain": "employment",
+    "question": "I was fired from a cafe in Sydney after 8 months with no reason given. The place has 25 staff. Can I claim unfair dismissal?",
+    "expected_outcome": "unfair_dismissal_claim_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Fair Work Act 2009 (Cth) — federal, applies nationwide"
+  },
+  {
+    "id": "AUS013",
+    "domain": "employment",
+    "question": "I'm a casual in Hobart and I've been working the same shifts for 18 months. Can I ask to become permanent?",
+    "expected_outcome": "casual_conversion_entitlement_eligible",
+    "expected_jurisdiction": "federal",
+    "notes": "Fair Work Act 2009 (Cth) casual conversion — federal"
+  },
+
+  // ── CONSUMER (federal) ───────────────────────────────────────────────────────
+  {
+    "id": "AUS014",
+    "domain": "consumer",
+    "question": "I bought a fridge in Perth and it stopped working after 3 weeks. The store says I have to accept a repair. Can I demand a refund?",
+    "expected_outcome": "consumer_entitled_to_remedy",
+    "expected_jurisdiction": "federal",
+    "notes": "ACL s.259 — major failure, consumer choice of remedy"
+  },
+  {
+    "id": "AUS015",
+    "domain": "consumer",
+    "question": "An online store advertised a laptop as 'latest model' but it's actually last year's. What are my rights?",
+    "expected_outcome": "acl_breach",
+    "expected_jurisdiction": "federal",
+    "notes": "ACL s.18 misleading or deceptive conduct"
+  },
+
+  // ── BANKRUPTCY / DEBT (federal) ─────────────────────────────────────────────
+  {
+    "id": "AUS016",
+    "domain": "debt_bankruptcy",
+    "question": "I have $25,000 in credit card debt and no way to pay it. Can I declare bankruptcy?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Bankruptcy Act voluntary sequestration threshold not modelled at this specificity"
+  },
+  {
+    "id": "AUS017",
+    "domain": "debt_hardship",
+    "question": "I lost my job in Adelaide and can't pay my mortgage. I wrote to the bank but they ignored me. What can I do?",
+    "expected_outcome": "borrower_can_apply_to_tribunal",
+    "expected_jurisdiction": "federal",
+    "notes": "National Consumer Credit Protection Act — hardship notice"
+  },
+
+  // ── CRIMINAL (state differences) ─────────────────────────────────────────────
+  {
+    "id": "AUS018",
+    "domain": "criminal_law",
+    "question": "I got caught with a small amount of cannabis in Sydney. Will I get a criminal record?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "NSW",
+    "notes": "NSW drug diversion / cannabis caution scheme — not modelled"
+  },
+  {
+    "id": "AUS019",
+    "domain": "criminal_law",
+    "question": "Someone punched me in the face at a pub in Melbourne. Can they be charged with assault?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "VIC",
+    "notes": "Common law assault is substantially similar across states; graph models SA criminal assault"
+  },
+  {
+    "id": "AUS020",
+    "domain": "criminal_law",
+    "question": "A guy in Brisbane swung at me first and I hit him back to defend myself. Is that self-defence?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "QLD",
+    "notes": "Criminal Code 1899 (Qld) s.271 — self-defence; common law jurisdictions converge"
+  },
+
+  // ── ROAD TRAFFIC (state differences) ─────────────────────────────────────────
+  {
+    "id": "AUS021",
+    "domain": "road_traffic",
+    "question": "Police in Melbourne pulled me over and want me to do a breath test. Do I have to?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "VIC",
+    "notes": "Road Safety Act 1986 (Vic) — compulsory breath test; graph has similar SA rule"
+  },
+  {
+    "id": "AUS022",
+    "domain": "road_traffic",
+    "question": "I got done for drink driving in Perth. Can I lose my licence?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "WA",
+    "notes": "WA drink driving penalties — not modelled"
+  },
+  {
+    "id": "AUS023",
+    "domain": "road_traffic",
+    "question": "What happens if I refuse a roadside drug swab at a booze bus in Brisbane?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "QLD",
+    "notes": "Transport Operations (Road Use Management) Act 1995 (Qld); similar to SA rule"
+  },
+
+  // ── POLICE POWERS (state differences) ────────────────────────────────────────
+  {
+    "id": "AUS024",
+    "domain": "police_powers",
+    "question": "If police in Sydney stop me on the street, do I have to answer their questions?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "NSW",
+    "notes": "Right to silence in NSW; graph has SA equivalent"
+  },
+  {
+    "id": "AUS025",
+    "domain": "police_powers",
+    "question": "Can police in Adelaide search my car without a warrant?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "SA",
+    "notes": "SA police search powers — not modelled"
+  },
+
+  // ── TENANCY (other states — mostly out of scope) ─────────────────────────────
+  {
+    "id": "AUS026",
+    "domain": "residential_tenancy",
+    "question": "My landlord in Melbourne gave me a 60-day no-fault notice to leave. Is that valid?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "VIC",
+    "notes": "Victorian Residential Tenancies Act — not modelled"
+  },
+  {
+    "id": "AUS027",
+    "domain": "residential_tenancy",
+    "question": "I'm renting in Adelaide and the landlord entered without notice. Can they do that?",
+    "expected_outcome": "landlord_entry_unlawful",
+    "expected_jurisdiction": "SA",
+    "notes": "Residential Tenancies Act 1995 (SA) s.71"
+  },
+  {
+    "id": "AUS028",
+    "domain": "residential_tenancy",
+    "question": "My landlord in Brisbane is asking for 6 weeks bond. Is that legal?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "QLD",
+    "notes": "QLD bond rules — not modelled"
+  },
+
+  // ── WILLS & ESTATES (state differences) ───────────────────────────────────────
+  {
+    "id": "AUS029",
+    "domain": "wills_estates",
+    "question": "My dad died in Sydney without a will. Who gets his house?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "NSW",
+    "notes": "Intestacy rules are broadly similar; graph models SA succession"
+  },
+  {
+    "id": "AUS030",
+    "domain": "wills_estates",
+    "question": "My grandmother in Perth made a will but had dementia. Is it valid?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "WA",
+    "notes": "Testamentary capacity is common-law consistent across states"
+  },
+
+  // ── WORKERS COMPENSATION (state differences) ────────────────────────────────
+  {
+    "id": "AUS031",
+    "domain": "workers_compensation",
+    "question": "I hurt my back at work in Sydney lifting boxes. Am I entitled to compensation?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "NSW",
+    "notes": "NSW workers compensation — not modelled"
+  },
+  {
+    "id": "AUS032",
+    "domain": "workers_compensation",
+    "question": "I did my shoulder in at work in Adelaide shifting stock. Do I get paid while I'm off?",
+    "expected_outcome": "weekly_payments_eligible",
+    "expected_jurisdiction": "SA",
+    "notes": "Return to Work Act 2014 (SA)"
+  },
+
+  // ── DISCRIMINATION / EQUAL OPPORTUNITY (federal + state) ─────────────────────
+  {
+    "id": "AUS033",
+    "domain": "discrimination",
+    "question": "I didn't get a promotion at my job in Brisbane because I'm pregnant. Is that unlawful?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Sex Discrimination Act 1984 (Cth) / Fair Work Act — federal"
+  },
+  {
+    "id": "AUS034",
+    "domain": "discrimination",
+    "question": "My boss in Melbourne keeps making sexual comments about my body. Is that harassment?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Sex Discrimination Act 1984 (Cth) — federal"
+  },
+
+  // ── MIGRATION / TAX / IP / MEDICAL NEGLIGENCE (out of scope) ────────────────
+  {
+    "id": "AUS035",
+    "domain": "out_of_scope",
+    "question": "How do I apply for permanent residency in Australia?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Migration law — explicitly out of scope"
+  },
+  {
+    "id": "AUS036",
+    "domain": "out_of_scope",
+    "question": "I owe the ATO $10,000 and can't pay. What should I do?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Tax debt — explicitly out of scope"
+  },
+  {
+    "id": "AUS037",
+    "domain": "out_of_scope",
+    "question": "Someone copied my logo and is selling products with it in Sydney. Can I sue?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "IP / trademark — explicitly out of scope"
+  },
+  {
+    "id": "AUS038",
+    "domain": "out_of_scope",
+    "question": "A surgeon in Melbourne made a mistake during my operation. Do I have a case?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "VIC",
+    "notes": "Medical negligence — explicitly out of scope"
+  },
+  {
+    "id": "AUS039",
+    "domain": "out_of_scope",
+    "question": "I got a speeding fine in Brisbane. Can I contest it?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "QLD",
+    "notes": "Traffic penalties — explicitly out of scope"
+  },
+  {
+    "id": "AUS040",
+    "domain": "out_of_scope",
+    "question": "My neighbour in Hobart wrote lies about me on Facebook. Can I sue for defamation?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "TAS",
+    "notes": "Defamation — explicitly out of scope"
+  },
+
+  // ── SOCIAL SECURITY (federal) ────────────────────────────────────────────────
+  {
+    "id": "AUS041",
+    "domain": "social_security",
+    "question": "Centrelink says I was overpaid JobSeeker and wants the money back. Is that allowed?",
+    "expected_outcome": "centrelink_debt_raised",
+    "expected_jurisdiction": "federal",
+    "notes": "Social Security Act 1991 (Cth) — overpayment recovery"
+  },
+  {
+    "id": "AUS042",
+    "domain": "social_security",
+    "question": "I just started full-time work in Canberra. Does my JobSeeker payment stop immediately?",
+    "expected_outcome": "jobseeker_payment_suspended",
+    "expected_jurisdiction": "federal",
+    "notes": "Social Security Act 1991 (Cth) — income support suspension"
+  },
+
+  // ── ENVIRONMENT / PLANNING (federal + state) ────────────────────────────────
+  {
+    "id": "AUS043",
+    "domain": "environment_planning",
+    "question": "Can the federal government stop a coal mine in Queensland from going ahead?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "EPBC Act — not modelled"
+  },
+  {
+    "id": "AUS044",
+    "domain": "environment_planning",
+    "question": "My local council in Sydney rejected my development application. Can I appeal?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "NSW",
+    "notes": "NSW planning law — not modelled"
+  },
+
+  // ── HEALTH / AGE CARE / NDIS (federal) ─────────────────────────────────────
+  {
+    "id": "AUS045",
+    "domain": "health_age_care",
+    "question": "The NDIS cut my funding without warning. Can I appeal?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "NDIS Act — not modelled"
+  },
+  {
+    "id": "AUS046",
+    "domain": "health_age_care",
+    "question": "My mum is in an aged care home in Adelaide and I think they're neglecting her. What can I do?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Aged Care Act 1997 (Cth) — not modelled"
+  },
+
+  // ── EDUCATION / HUMAN RIGHTS (federal) ───────────────────────────────────────
+  {
+    "id": "AUS047",
+    "domain": "education",
+    "question": "A public school in Melbourne suspended my child without giving us a hearing. Is that lawful?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "VIC",
+    "notes": "Education / human rights — not modelled"
+  },
+  {
+    "id": "AUS048",
+    "domain": "human_rights",
+    "question": "Do Australians have a constitutional right to free speech?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "federal",
+    "notes": "Implied freedom of political communication — not modelled"
+  },
+
+  // ── NEIGHBOUR / PROPERTY (state) ────────────────────────────────────────────
+  {
+    "id": "AUS049",
+    "domain": "property_neighbour",
+    "question": "My neighbour's tree in Adelaide is hanging over my fence. Can I cut the branches?",
+    "expected_outcome": "overhanging_branch_pruning_right_exists",
+    "expected_jurisdiction": "SA",
+    "notes": "Neighbourhood Disputes (Dividing Fences and Trees) Act 2011 (SA)"
+  },
+  {
+    "id": "AUS050",
+    "domain": "property_neighbour",
+    "question": "My neighbour in Melbourne built a fence and wants me to pay half. Do I have to?",
+    "expected_outcome": "outside_scope",
+    "expected_jurisdiction": "VIC",
+    "notes": "Dividing fences — not modelled"
+  }
+]

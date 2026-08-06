@@ -36,7 +36,11 @@ def _load_benchmark_questions(name: str):
 
 def _all_benchmark_questions():
     qs = []
-    for f in ("paraphrase_benchmark.json", "benchmark.json", "scenario_benchmark.json"):
+    for f in ("paraphrase_benchmark.json", "benchmark.json", "scenario_benchmark.json",
+              # Published comparison suites. These are the ones outside models are
+              # ranked on, so a leak here is not just a fake score for us — it is
+              # a rigged public benchmark.
+              "sa_law_benchmark.json", "australian_law_benchmark.json"):
         qs.extend(_load_benchmark_questions(f))
     return [q for q in qs if q]
 
