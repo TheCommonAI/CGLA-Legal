@@ -1,172 +1,46 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="theme-color" content="#282624">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23282624'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' fill='%23EDE9E1' text-anchor='middle'%3E%C2%A7%3C/text%3E%3C/svg%3E">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Coverage &amp; Benchmarks — CGLA-Legal</title>
-  <style>
-    @font-face {
-      font-family: 'Wild Pines Park';
-      src: url('/static/fonts/WildPinesPark-Regular.woff2') format('woff2'),
-           url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
-      font-weight: 400; font-style: normal; font-display: block;
-    }
-    @font-face {
-      font-family: 'Notemakers Mark';
-      src: url('/static/fonts/NotemakersMark-Regular.woff2') format('woff2'),
-           url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
-      font-weight: 400; font-style: normal; font-display: block;
-    }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --ink: #282624; --paper: #EDE9E1;
-      --accent: #92B4C8;
-      --good: #8fbf8f;
-      --font-display: 'Wild Pines Park', Georgia, serif;
-      --font-body: 'Notemakers Mark', Georgia, serif;
-      --font-mono: 'SF Mono', 'Fira Code', monospace;
-    }
-    html { font-size: 17px; -webkit-font-smoothing: antialiased; }
-    body { background: var(--ink); color: var(--paper); font-family: var(--font-body); min-height: 100vh; }
-    header {
-      display: flex; align-items: center; gap: 1.25rem;
-      padding: 0 2rem; height: 4.5rem;
-      border-bottom: 1px solid rgba(237,233,225,0.10);
-    }
-    .nav-wordmark { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: -0.025em; color: var(--paper); text-decoration: none; }
-    .nav-beta { font-size: 0.75em; color: rgba(237,233,225,0.4); }
-    .nav-links {
-      display: flex; align-items: center; gap: 0.6rem; margin-left: auto;
-    }
-    .back-link, .nav-status-link, .nav-about-link {
-      font-family: var(--font-body); font-size: 0.8rem; color: rgba(237,233,225,0.4);
-      text-decoration: none; border: 1px solid rgba(237,233,225,0.15);
-      padding: 0.25rem 0.6rem; border-radius: 2px;
-      white-space: nowrap;
-    }
-    .back-link:hover, .nav-status-link:hover, .nav-about-link:hover { color: var(--paper); border-color: rgba(237,233,225,0.4); }
-    main { max-width: 760px; margin: 0 auto; padding: 3rem 2rem 5rem; }
-    h1 { font-family: var(--font-display); font-size: 2rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
-    .tagline { font-family: var(--font-body); color: rgba(237,233,225,0.5); font-size: 0.88rem; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2.5rem; }
-    h2 { font-family: var(--font-body); font-size: 0.78rem; font-weight: 400; letter-spacing: 0.08em;
-         text-transform: uppercase; color: rgba(237,233,225,0.45);
-         margin: 2.5rem 0 0.85rem; border-bottom: 1px solid rgba(237,233,225,0.08); padding-bottom: 0.4rem; }
-    h3 { font-family: var(--font-body); font-size: 0.95rem; color: var(--paper); margin: 1.6rem 0 0.6rem; }
-    p { line-height: 1.75; margin-bottom: 1rem; color: rgba(237,233,225,0.85); font-size: 0.97rem; }
-    ul { padding-left: 1.4rem; margin-bottom: 1rem; }
-    li { line-height: 1.75; margin-bottom: 0.4rem; color: rgba(237,233,225,0.85); font-size: 0.97rem; }
-    .pipeline {
-      font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.7;
-      background: rgba(237,233,225,0.04); border: 1px solid rgba(237,233,225,0.14);
-      border-radius: 3px; padding: 1.1rem 1.4rem; margin: 1rem 0 1.5rem;
-      color: rgba(237,233,225,0.78); overflow-x: auto; white-space: pre;
-    }
-    .table-wrap { overflow-x: auto; margin-bottom: 1rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 0.5rem 0.8rem; white-space: nowrap; }
-    th:first-child, td:first-child { white-space: normal; }
-    thead th {
-      font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
-      color: rgba(237,233,225,0.45); font-weight: 400;
-      border-bottom: 1px solid rgba(237,233,225,0.18);
-    }
-    tbody td { color: rgba(237,233,225,0.85); border-bottom: 1px solid rgba(237,233,225,0.06); }
-    tbody tr:last-child td { border-bottom: none; }
-    td.num, th.num { font-family: var(--font-mono); }
-    tr.highlight td { color: var(--paper); }
-    tr.highlight td:last-child, td.good { color: var(--good); }
-    .callout {
-      background: rgba(237,233,225,0.04); border: 1px solid rgba(237,233,225,0.14);
-      border-left: 3px solid var(--accent);
-      border-radius: 3px; padding: 1.1rem 1.4rem; margin: 1.2rem 0;
-      font-style: normal;
-    }
-    .callout p { margin-bottom: 0; font-size: 0.95rem; }
-    .callout p + p { margin-top: 0.6rem; }
-    code {
-      font-family: var(--font-mono); font-size: 0.85em;
-      background: rgba(237,233,225,0.08); padding: 0.1em 0.35em; border-radius: 2px;
-    }
-    .contact { color: var(--accent); text-decoration: none; }
-    .contact:hover { text-decoration: underline; }
+{% extends "_base.html" %}
+{% block title %}Coverage &amp; Benchmarks — CGLA-Legal{% endblock %}
 
-    /* ── KPI row: hero numbers, not a chart ─────────────────────────── */
-    .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
-            gap: 0.75rem; margin: 0 0 2rem; }
-    .kpi { background: rgba(237,233,225,0.04); border: 1px solid rgba(237,233,225,0.14);
-           border-radius: 3px; padding: 1rem 1.1rem; }
-    .kpi .n { font-family: var(--font-mono); font-size: 1.75rem; line-height: 1.1;
-              color: var(--paper); display: block; }
-    .kpi .n.good { color: var(--good); }
-    .kpi .l { font-size: 0.78rem; color: rgba(237,233,225,0.55); margin-top: 0.35rem;
-              display: block; line-height: 1.45; }
+{% block content %}
+  <h1>What it knows, and what it won't guess</h1>
+  <p class="tagline">{{ b.held_out_total }} held-out questions &middot; {{ b.as_at }}</p>
 
-    /* ── Depth bars: ONE hue. This is a single-series magnitude chart, so
-          colour carries no identity — deep vs thin is encoded by section and
-          label. #92B4C8 and #8fbf8f fail as a categorical pair (normal-vision
-          ΔE 9.7, below the 15 floor), so they are never used as two data
-          series. #8fbf8f appears only as status text. ──────────────────── */
-    .bars { margin: 0.4rem 0 1rem; }
-    .bar-row { display: grid; grid-template-columns: 1fr 3.2rem; align-items: center;
-               gap: 0.75rem; padding: 0.28rem 0; }
-    .bar-label { font-size: 0.88rem; color: rgba(237,233,225,0.85); }
-    .bar-track { grid-column: 1 / -1; height: 7px; background: rgba(237,233,225,0.07);
-                 border-radius: 4px; overflow: hidden; }
-    .bar-fill { height: 100%; background: var(--accent); border-radius: 0 4px 4px 0; }
-    .bar-n { font-family: var(--font-mono); font-size: 0.85rem;
-             color: rgba(237,233,225,0.6); text-align: right; }
-    .thin-list { font-size: 0.9rem; color: rgba(237,233,225,0.75); line-height: 1.9; }
-    .thin-list .c { font-family: var(--font-mono); color: rgba(237,233,225,0.45); }
-    .lede { font-size: 1.02rem; color: rgba(237,233,225,0.9); }
-  </style>
-</head>
-<body>
-<header>
-  <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
-  <div class="nav-links">
-    <a href="/about" class="nav-about-link">About</a>
-    <a href="https://common-cgla-uptime.up.railway.app/status/uptime" class="nav-status-link" target="_blank" rel="noopener">Status</a>
-    <a href="/" class="back-link">&larr; Back</a>
-  </div>
-</header>
-<main>
-  <h1>Coverage &amp; Benchmarks</h1>
-  <p class="tagline">Measured on held-out questions &middot; {{ b.as_at }}</p>
+  <p class="lede">The model here is an {{ b.our_params }} open-weight language model, but it is not doing the legal reasoning. It turns your question into facts and turns the graph's conclusion back into a sentence. The reasoning itself is deterministic traversal of {{ edges }} statute-grounded rules.</p>
 
-  <div class="kpis">
-    <div class="kpi">
-      <span class="n">{{ b.held_out_correct }}/{{ b.held_out_total }}</span>
-      <span class="l">Held-out questions answered correctly. Never trained on.</span>
+  <div class="scorecard">
+    <div class="sc-row sc-head">
+      <span></span>
+      <span style="text-align:right">This system</span>
+      <span style="text-align:right">{{ b.rival_name }}</span>
     </div>
-    <div class="kpi">
-      <span class="n good">{{ b.out_of_scope_correct }}/{{ b.out_of_scope_total }}</span>
-      <span class="l">Out-of-scope questions correctly refused. Raw LLMs: {{ b.sonnet_out_of_scope }}/{{ b.out_of_scope_total }}.</span>
+    <div class="sc-row">
+      <span class="sc-label">In-scope answered correctly</span>
+      <span class="sc-val">{{ b.in_scope_correct }}/{{ b.in_scope_total }}</span>
+      <span class="sc-val">{{ b.rival_in_scope }}/{{ b.in_scope_total }}</span>
     </div>
-    <div class="kpi">
-      <span class="n">{{ edges }}</span>
-      <span class="l">Causal rules, each carrying the statute it came from, across {{ acts }} Acts.</span>
+    <div class="sc-row key">
+      <span class="sc-label">Out-of-scope correctly refused</span>
+      <span class="sc-val ours">{{ b.out_of_scope_correct }}/{{ b.out_of_scope_total }}</span>
+      <span class="sc-val">{{ b.rival_out_of_scope }}/{{ b.out_of_scope_total }}</span>
     </div>
-    <div class="kpi">
-      <span class="n">0</span>
-      <span class="l">Legal conclusions made by the language model. Reasoning is graph traversal.</span>
+    <div class="sc-row">
+      <span class="sc-label">Model size</span>
+      <span class="sc-val">{{ b.our_params }}</span>
+      <span class="sc-val">undisclosed</span>
     </div>
   </div>
 
-  <p class="lede">The number that matters is the second one. Claude Sonnet answers
-  {{ b.sonnet_correct }}/{{ b.held_out_total }} on this same suite &mdash; close to ours &mdash; but
-  answers <strong>every</strong> out-of-scope question anyway, confidently and wrongly.
-  This system refuses all {{ b.out_of_scope_total }}. Knowing what it doesn't cover is
-  the product.</p>
+  <p class="sc-note">On covered questions the frontier model is slightly ahead. On the {{ b.out_of_scope_total }} questions outside the graph it answered every one anyway — confidently and wrongly. This system declined all {{ b.out_of_scope_total }}. For someone who can't afford a lawyer, the expensive failure is a confident wrong answer, so that row is the product.</p>
 
-  <h2>How a question is answered</h2>
+  <div class="callout">
+    <p><strong>Why the size comparison is the wrong story.</strong> The 8B model is not trying to be a smaller version of Claude Sonnet. It is a language interface wrapped around a rule graph. The legal reasoning lives in the graph, not the weights — so the question is not "how big is your model?" but "how checkable is your reasoning?"</p>
+  </div>
+
+  <h2>Why it can refuse</h2>
   <div class="pipeline">question &rarr; extract facts &rarr; traverse the graph &rarr; cite the statute</div>
-  <p>The model does two jobs: turn plain English into facts, and turn the result into a
-  sentence. Everything between is deterministic traversal &mdash; the same question always
-  walks the same path, and every answer carries the provision it rests on.</p>
+  <p>The law lives in a graph of {{ edges }} rules across {{ acts }} Acts, each carrying the provision it came from. The model turns your words into facts and the result into a sentence; it never decides the law. If the facts don't reach an outcome, there is no answer to give &mdash; so it says so instead of inventing one.</p>
 
-  <h2>Where it is strong</h2>
+  <h2>Deepest areas</h2>
   <div class="bars">
     {% for act, n in deep %}
     <div class="bar-row">
@@ -179,28 +53,17 @@
     {% endfor %}
   </div>
 
-  <h2>Where it is thin &mdash; {{ thin | length }} areas</h2>
-  <p>These answer the obvious question and little else. Listed because a coverage page
-  that hides its gaps is marketing, not data. These are the next areas to build out.</p>
+  <h2>Thinnest areas &mdash; {{ thin | length }}</h2>
+  <p>These answer the obvious question and little else. They're listed because a coverage page that hides its gaps isn't data. They're also the build order.</p>
   <p class="thin-list">
-    {% for act, n in thin %}{{ act }} <span class="c">({{ n }})</span>{% if not loop.last %} &middot; {% endif %}{% endfor %}
+    {% for act, n in thin %}{{ act }} <span class="c">{{ n }}</span>{% if not loop.last %} &middot; {% endif %}{% endfor %}
   </p>
 
-  <h2>Read this before quoting the numbers</h2>
+  <h2>Before you quote these numbers</h2>
   <ul>
-    <li><strong>{{ b.in_scope_correct }}/{{ b.in_scope_total }}</strong> in-scope recall and
-    <strong>{{ b.out_of_scope_correct }}/{{ b.out_of_scope_total }}</strong> refusals, on the
-    production configuration. Held-out means these questions were never used to build the system.</li>
+    <li>Held-out means these {{ b.held_out_total }} questions were never used to build or tune the system. They're kept separate on purpose.</li>
     <li>{{ b.held_out_total }} questions is a small suite. A difference of one or two is noise.</li>
-    <li>Most rules are marked <em>indicative</em>: the citation is recorded but has not yet been
-    checked line-by-line against the authorised Act text. That work is in progress.</li>
-    <li>South Australian and federal law only. Other states will be refused, not guessed.</li>
-    <li>This is not legal advice.</li>
+    <li>Most rules are marked <em>indicative</em>: the citation is recorded but not yet checked line by line against the authorised Act. That work is under way.</li>
+    <li>South Australian and federal law only. Ask about another state and it will decline rather than guess.</li>
   </ul>
-
-  <h2>Built by</h2>
-  <p>A research project by the Common. Team.
-  <a href="mailto:hello@commonai.com.au" class="contact">hello@commonai.com.au</a></p>
-</main>
-</body>
-</html>
+{% endblock %}

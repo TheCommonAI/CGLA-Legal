@@ -1,92 +1,7 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="theme-color" content="#282624">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23282624'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' fill='%23EDE9E1' text-anchor='middle'%3E%C2%A7%3C/text%3E%3C/svg%3E">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>About CGLA-Legal</title>
-  <style>
-    @font-face {
-      font-family: 'Wild Pines Park';
-      src: url('/static/fonts/WildPinesPark-Regular.woff2') format('woff2'),
-           url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
-      font-weight: 400; font-style: normal; font-display: block;
-    }
-    @font-face {
-      font-family: 'Notemakers Mark';
-      src: url('/static/fonts/NotemakersMark-Regular.woff2') format('woff2'),
-           url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
-      font-weight: 400; font-style: normal; font-display: block;
-    }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --ink: #282624; --paper: #EDE9E1;
-      --accent: #92B4C8;
-      --font-display: 'Wild Pines Park', Georgia, serif;
-      --font-body: 'Notemakers Mark', Georgia, serif;
-    }
-    html { font-size: 17px; -webkit-font-smoothing: antialiased; }
-    body { background: var(--ink); color: var(--paper); font-family: var(--font-body); min-height: 100vh; }
-    header {
-      display: flex; align-items: center; gap: 1.25rem;
-      padding: 0 2rem; height: 4.5rem;
-      border-bottom: 1px solid rgba(237,233,225,0.10);
-    }
-    .nav-wordmark { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: -0.025em; color: var(--paper); text-decoration: none; }
-    .nav-beta { font-size: 0.75em; color: rgba(237,233,225,0.4); }
-    .nav-links {
-      display: flex; align-items: center; gap: 0.6rem; margin-left: auto;
-    }
-    .back-link, .nav-status-link {
-      font-family: var(--font-body); font-size: 0.8rem; color: rgba(237,233,225,0.4);
-      text-decoration: none; border: 1px solid rgba(237,233,225,0.15);
-      padding: 0.25rem 0.6rem; border-radius: 2px;
-      white-space: nowrap;
-    }
-    .back-link:hover, .nav-status-link:hover { color: var(--paper); border-color: rgba(237,233,225,0.4); }
-    .nav-status-link {
-      display: inline-flex; align-items: center; gap: 0.35rem;
-    }
-    .nav-status-link::before {
-      content: ""; width: 6px; height: 6px; border-radius: 50%;
-      background: #7ad37a; box-shadow: 0 0 0 1px rgba(122,211,122,0.35);
-    }
-    main { max-width: 680px; margin: 0 auto; padding: 3rem 2rem 5rem; }
-    h1 { font-family: var(--font-display); font-size: 2rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
-    .tagline { font-family: var(--font-body); color: rgba(237,233,225,0.5); font-size: 0.88rem; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2.5rem; }
-    h2 { font-family: var(--font-body); font-size: 0.78rem; font-weight: 400; letter-spacing: 0.08em;
-         text-transform: uppercase; color: rgba(237,233,225,0.45);
-         margin: 2.5rem 0 0.85rem; border-bottom: 1px solid rgba(237,233,225,0.08); padding-bottom: 0.4rem; }
-    p { line-height: 1.75; margin-bottom: 1rem; color: rgba(237,233,225,0.85); font-size: 0.97rem; }
-    ul { padding-left: 1.4rem; margin-bottom: 1rem; }
-    li { line-height: 1.75; margin-bottom: 0.4rem; color: rgba(237,233,225,0.85); font-size: 0.97rem; }
-    .disclaimer-box {
-      background: rgba(237,233,225,0.04); border: 1px solid rgba(237,233,225,0.14);
-      border-left: 3px solid var(--accent);
-      border-radius: 3px; padding: 1.25rem 1.5rem; margin: 2rem 0;
-    }
-    .disclaimer-box p { margin-bottom: 0; }
-    .domain-grid {
-      display: grid; grid-template-columns: 1fr 1fr; gap: 0.4rem 1.5rem;
-      margin-bottom: 1rem;
-    }
-    .domain-item { font-size: 0.93rem; color: rgba(237,233,225,0.72); line-height: 1.6; }
-    .domain-item::before { content: "✓ "; color: var(--accent); }
-    .contact { color: var(--accent); text-decoration: none; }
-    .contact:hover { text-decoration: underline; }
-  </style>
-</head>
-<body>
-<header>
-  <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
-  <div class="nav-links">
-    <a href="/data" class="nav-status-link">Coverage &amp; Benchmarks</a>
-    <a href="https://common-cgla-uptime.up.railway.app/status/uptime" class="nav-status-link" target="_blank" rel="noopener">Status</a>
-    <a href="/" class="back-link">← Back</a>
-  </div>
-</header>
-<main>
+{% extends "_base.html" %}
+{% block title %}About — CGLA-Legal{% endblock %}
+
+{% block content %}
   <h1>About CGLA-Legal</h1>
   <p class="tagline">Statute-grounded legal reasoning for SA and Australian federal law.</p>
 
@@ -155,9 +70,4 @@
 
   <h2>Feedback</h2>
   <p>Every answer has a "Flag this answer" button. If the system gets something wrong, please use it — that is the single most valuable thing a legally-trained tester can do here. A flag saves the full answer context (question, outcome, causal path, citations, app version) for review. You can also email <a href="mailto:hello@commonai.com.au" class="contact">hello@commonai.com.au</a>.</p>
-
-  <h2>Built by</h2>
-  <p>CGLA-Legal is a research project by the Common. Team. It is not affiliated with or endorsed by Legal Aid SA, any Community Legal Centre, or any government body.</p>
-</main>
-</body>
-</html>
+{% endblock %}

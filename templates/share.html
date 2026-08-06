@@ -1,108 +1,28 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="theme-color" content="#282624">
+{% extends "_base.html" %}
+{% block title %}Shared answer — CGLA-Legal{% endblock %}
+
+{% block head_extra %}
   <meta name="robots" content="noindex">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23282624'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' fill='%23EDE9E1' text-anchor='middle'%3E%C2%A7%3C/text%3E%3C/svg%3E">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Shared answer. CGLA-Legal.</title>
   <link rel="preload" href="/static/fonts/WildPinesPark-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="/static/fonts/NotemakersMark-Regular.woff2" as="font" type="font/woff2" crossorigin>
   <style>
-    @font-face {
-      font-family: 'Wild Pines Park';
-      src: url('/static/fonts/WildPinesPark-Regular.woff2') format('woff2'),
-           url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
-      font-weight: 400; font-style: normal; font-display: swap;
-    }
-    @font-face {
-      font-family: 'Notemakers Mark';
-      src: url('/static/fonts/NotemakersMark-Regular.woff2') format('woff2'),
-           url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
-      font-weight: 400; font-style: normal; font-display: swap;
-    }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --ink-charcoal:      #282624;
-      --ink-charcoal-deep: #1F1D1B;
-      --paper-warm:        #EDE9E1;
-      --paper-warm-72:     rgba(237,233,225,0.72);
-      --paper-warm-40:     #9a9693;
-      --paper-bright:      #FAF7F1;
-      --accent-blue:       #92B4C8;
-      --font-display: 'Wild Pines Park', 'Georgia', serif;
-      --font-body:    'Notemakers Mark', Georgia, serif;
-    }
-    html { font-size: 17px; -webkit-font-smoothing: antialiased; }
-    body {
-      font-family: var(--font-body);
-      background: var(--ink-charcoal);
-      color: var(--paper-warm);
-      min-height: 100vh;
-    }
-    .grain {
-      position: fixed; inset: 0; pointer-events: none; z-index: 9998;
-      opacity: 0.06;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='256' height='256'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='4' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='256' height='256' filter='url(%23n)'/%3E%3C/svg%3E");
-      background-repeat: repeat; background-size: 256px 256px;
-    }
-    .site-nav {
-      display: flex; align-items: center; justify-content: space-between;
-      padding: 0 clamp(1.5rem, 5vw, 3.5rem); height: 4.5rem;
-      border-bottom: 1px solid rgba(237,233,225,0.08);
-    }
-    .nav-brand {
-      display: flex; align-items: center; gap: 0.7rem;
-    }
-    .nav-mark {
-      display: flex; align-items: center; justify-content: center;
-      width: 30px; height: 30px;
-      background: var(--paper-bright); color: var(--ink-charcoal-deep);
-      font-family: Georgia, serif; font-size: 1.05rem;
-      border-radius: 8px; transform: rotate(-3deg);
-      box-shadow: 2px 3px 8px rgba(0,0,0,0.3);
-    }
-    .nav-wordmark {
-      font-family: var(--font-display);
-      font-size: clamp(1.15rem, 2vw, 1.4rem);
-      letter-spacing: -0.025em; color: var(--paper-warm);
-      text-decoration: none; font-weight: 400;
-    }
-    .nav-beta { font-size: 0.75em; color: var(--paper-warm-40); }
-    .nav-back {
-      font-family: var(--font-body); font-size: 0.78rem;
-      letter-spacing: 0.04em; color: var(--paper-warm-40);
-      text-decoration: none;
-      border: 1px solid rgba(237,233,225,0.18); border-radius: 2px;
-      padding: 0.25rem 0.5rem; transition: color 0.15s, border-color 0.15s;
-    }
-    .nav-back:hover { color: var(--paper-warm); border-color: rgba(237,233,225,0.4); }
-    .page-wrap {
-      max-width: 680px; margin: 0 auto;
-      padding: 3rem clamp(1.2rem, 5vw, 2.5rem) 5rem;
-    }
+    .page-wrap { max-width: 680px; margin: 0 auto; padding: 3rem 0 5rem; }
     .share-badge {
-      display: inline-block;
-      font-family: var(--font-body); font-size: 0.68rem;
-      letter-spacing: 0.1em; text-transform: uppercase;
-      color: var(--paper-warm-40);
-      border: 1px solid rgba(237,233,225,0.18); border-radius: 2px;
+      display: inline-block; font-size: 0.68rem; letter-spacing: 0.1em;
+      text-transform: uppercase; color: var(--paper-warm-45);
+      border: 1px solid var(--paper-warm-12); border-radius: 2px;
       padding: 0.2rem 0.6rem; margin-bottom: 2rem;
     }
     .question-bubble {
-      background: var(--paper-bright);
-      color: var(--ink-charcoal-deep);
-      padding: 0.85rem 1.2rem;
-      font-family: var(--font-body); font-size: 0.95rem; line-height: 1.6;
+      --paper-bright: #FAF7F1;
+      background: var(--paper-bright); color: var(--ink-charcoal);
+      padding: 0.85rem 1.2rem; font-size: 0.95rem; line-height: 1.6;
       box-shadow: 3px 5px 14px rgba(0,0,0,0.32), 0 1px 3px rgba(0,0,0,0.16);
-      transform: rotate(0.3deg);
-      margin-bottom: 2rem; max-width: 75%; margin-left: auto;
+      transform: rotate(0.3deg); margin-bottom: 2rem; max-width: 75%; margin-left: auto;
     }
     .response-sender {
       font-family: var(--font-display); font-size: 0.85rem;
-      letter-spacing: -0.01em; color: var(--paper-warm-40);
-      margin-bottom: 0.75rem;
+      letter-spacing: -0.01em; color: var(--paper-warm-45); margin-bottom: 0.75rem;
     }
     .outcome-row {
       display: flex; align-items: center; gap: 0.5rem;
@@ -111,111 +31,99 @@
     }
     .outcome-dot {
       width: 5px; height: 5px; border-radius: 50%; flex-shrink: 0;
-      background: var(--paper-warm-40);
+      background: var(--paper-warm-45);
     }
     .outcome-dot.positive { background: #6dae8a; }
     .outcome-dot.negative { background: #b97070; }
     .path-verified-badge {
       display: inline-flex; align-items: center; gap: 0.35rem;
-      font-family: var(--font-body); font-size: 0.72rem;
-      letter-spacing: 0.06em; text-transform: uppercase;
+      font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
       padding: 0.2rem 0.6rem; border-radius: 2px; margin-bottom: 0.75rem;
     }
     .path-verified-badge.verified { color: #6b9e78; border: 1px solid #6b9e78; }
-    .path-verified-badge.indicative { color: var(--paper-warm-40); border: 1px solid var(--paper-warm-40); }
+    .path-verified-badge.indicative { color: var(--paper-warm-45); border: 1px solid var(--paper-warm-45); }
     .expl-verdict {
       font-family: var(--font-display); font-size: 1.15rem;
       color: var(--paper-warm); margin-bottom: 1rem; line-height: 1.3;
     }
     .expl-section { margin-bottom: 0.9rem; }
     .expl-label {
-      font-family: var(--font-body); font-size: 0.72rem;
-      letter-spacing: 0.1em; text-transform: uppercase;
-      color: var(--paper-warm-40); margin-bottom: 0.2rem;
+      font-size: 0.72rem; letter-spacing: 0.1em; text-transform: uppercase;
+      color: var(--paper-warm-45); margin-bottom: 0.2rem;
     }
-    .expl-body {
-      font-family: var(--font-body); font-size: 0.97rem;
-      line-height: 1.68; color: var(--paper-warm);
-    }
+    .expl-body { font-size: 0.97rem; line-height: 1.68; color: var(--paper-warm); }
     .expl-body strong { font-weight: 500; }
     .expl-next-step {
-      border-left: 2px solid var(--paper-warm-40);
+      border-left: 2px solid var(--paper-warm-45);
       padding-left: 0.85rem; margin-top: 1rem;
     }
     .sources-row {
       margin-top: 1.5rem; padding-top: 1rem;
-      border-top: 1px solid rgba(237,233,225,0.06);
-      font-family: var(--font-body); font-size: 0.72rem;
-      letter-spacing: 0.04em; color: var(--paper-warm-40);
+      border-top: 1px solid var(--paper-warm-06);
+      font-size: 0.72rem; letter-spacing: 0.04em; color: var(--paper-warm-45);
     }
     .sources-row span { display: block; margin-top: 0.3rem; }
     .cta {
       display: inline-block; margin-top: 2.5rem;
-      font-family: var(--font-body); font-size: 0.82rem;
-      letter-spacing: 0.06em; text-transform: uppercase;
+      font-size: 0.82rem; letter-spacing: 0.06em; text-transform: uppercase;
       color: var(--paper-warm); background: none;
-      border: 1px solid rgba(237,233,225,0.3); border-radius: 2px;
+      border: 1px solid var(--paper-warm-12); border-radius: 2px;
       padding: 0.6rem 1.2rem; text-decoration: none;
       transition: border-color 0.15s, color 0.15s;
     }
     .cta:hover { border-color: var(--paper-warm); }
+    @media (max-width: 620px) {
+      .page-wrap { padding-top: 2.25rem; }
+    }
   </style>
-</head>
-<body>
-<div class="grain" aria-hidden="true"></div>
-<header class="site-nav">
-  <a href="/" class="nav-brand">
-    <span class="nav-mark" aria-hidden="true">§</span>
-    <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
-  </a>
-  <a href="/" class="nav-back">← Ask your own question</a>
-</header>
-<main class="page-wrap">
-  <div class="share-badge">Shared answer</div>
+{% endblock %}
 
-  <div class="question-bubble">{{ question }}</div>
+{% block content %}
+  <div class="page-wrap">
+    <div class="share-badge">Shared answer</div>
 
-  <div class="response-sender">CGLA-Legal.</div>
-  <div class="outcome-row">
-    <span class="outcome-dot {{ dot_class }}"></span>
-    {{ outcome_label }}
-  </div>
-  {% if path_verified %}
-  <div class="path-verified-badge verified">✓ statute-verified path</div>
-  {% else %}
-  <div class="path-verified-badge indicative">⚠ indicative</div>
-  {% endif %}
+    <div class="question-bubble">{{ question }}</div>
 
-  {% if verdict %}
-  <div class="expl-verdict">{{ verdict }}</div>
-  {% endif %}
-  {% if why %}
-  <div class="expl-section">
-    <div class="expl-label">Why</div>
-    <div class="expl-body">{{ why }}</div>
-  </div>
-  {% endif %}
-  {% if means %}
-  <div class="expl-section">
-    <div class="expl-label">What this means for you</div>
-    <div class="expl-body">{{ means }}</div>
-  </div>
-  {% endif %}
-  {% if next_step %}
-  <div class="expl-section expl-next-step">
-    <div class="expl-label">Next step</div>
-    <div class="expl-body">{{ next_step }}</div>
-  </div>
-  {% endif %}
+    <div class="response-sender">CGLA-Legal.</div>
+    <div class="outcome-row">
+      <span class="outcome-dot {{ dot_class }}"></span>
+      {{ outcome_label }}
+    </div>
+    {% if path_verified %}
+    <div class="path-verified-badge verified">✓ statute-verified path</div>
+    {% else %}
+    <div class="path-verified-badge indicative">⚠ indicative</div>
+    {% endif %}
 
-  {% if sources %}
-  <div class="sources-row">
-    Sources
-    {% for s in sources %}<span>{{ s }}</span>{% endfor %}
-  </div>
-  {% endif %}
+    {% if verdict %}
+    <div class="expl-verdict">{{ verdict }}</div>
+    {% endif %}
+    {% if why %}
+    <div class="expl-section">
+      <div class="expl-label">Why</div>
+      <div class="expl-body">{{ why }}</div>
+    </div>
+    {% endif %}
+    {% if means %}
+    <div class="expl-section">
+      <div class="expl-label">What this means for you</div>
+      <div class="expl-body">{{ means }}</div>
+    </div>
+    {% endif %}
+    {% if next_step %}
+    <div class="expl-section expl-next-step">
+      <div class="expl-label">Next step</div>
+      <div class="expl-body">{{ next_step }}</div>
+    </div>
+    {% endif %}
 
-  <a href="/" class="cta">Ask your own question →</a>
-</main>
-</body>
-</html>
+    {% if sources %}
+    <div class="sources-row">
+      Sources
+      {% for s in sources %}<span>{{ s }}</span>{% endfor %}
+    </div>
+    {% endif %}
+
+    <a href="/" class="cta">Ask your own question &rarr;</a>
+  </div>
+{% endblock %}

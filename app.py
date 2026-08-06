@@ -894,15 +894,22 @@ def about():
 # .jsonl is excluded from the production image. Update these when that suite is re-run.
 BENCHMARK = {
     "held_out_total": 53,
-    "held_out_correct": 43,
     "in_scope_total": 46,
     "in_scope_correct": 36,
     "out_of_scope_total": 7,
     "out_of_scope_correct": 7,
-    "sonnet_correct": 40,        # same suite, no graph
-    "sonnet_out_of_scope": 0,
-    "haiku_correct": 39,
-    "haiku_out_of_scope": 0,
+    "held_out_correct": 43,  # = in_scope_correct + out_of_scope_correct
+    # Same 53 questions, no graph, neutral judge. Sonnet is slightly AHEAD on
+    # in-scope recall — stated plainly on the page, because the honest comparison
+    # is more persuasive than a cherry-picked one and survives scrutiny.
+    "rival_name": "Claude Sonnet",
+    "rival_in_scope": 40,
+    "rival_out_of_scope": 0,
+    # The product argument is NOT "small model punches above its weight".
+    # The 8B model is not doing the legal reasoning; it handles language in and
+    # language out. The graph does the reasoning. That's a categorical difference,
+    # not a scaling one — and harder for a skeptic to dismiss than a size claim.
+    "our_params": "8B",
     "as_at": "2026-08-06",
 }
 
