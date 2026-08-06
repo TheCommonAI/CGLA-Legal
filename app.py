@@ -655,6 +655,26 @@ def admin_delete_feedback(feedback_id: int):
     )
 
 
+@app.route("/admin/feedback/clear", methods=["POST"])
+@require_admin
+def admin_clear_feedback():
+    result  = _feedback.clear_all(_cg)
+    deleted = result.get("deleted", 0)
+    reversed_first = result.get("reversed_first", 0)
+    if deleted == 0:
+        summary = "No feedback to clear."
+    else:
+        summary = f"Cleared {deleted} feedback entries"
+        if reversed_first:
+            summary += f" (reversed {reversed_first} applied first)"
+        summary += "."
+    items   = _feedback.get_all(limit=200)
+    pending = sum(1 for i in items if not i["applied"])
+    return render_template(
+        "admin.html", items=items, pending=pending, total=len(items), flash=summary
+    )
+
+
 @app.route("/admin/graph")
 @require_admin
 def admin_graph():

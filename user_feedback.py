@@ -170,6 +170,23 @@ class FeedbackStore:
             )
             return cur.fetchone()[0]
 
+    def clear_all(self, cg) -> Dict[str, Any]:
+        """Delete every feedback entry.
+
+        Applied entries are reversed first so the graph is not left with
+        feedback-driven changes that have no corresponding record.
+        """
+        items = self.get_all(limit=10000)
+        applied_ids = [i["id"] for i in items if i["applied"]]
+        for fid in applied_ids:
+            self.reverse_feedback(fid, cg)
+
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("DELETE FROM user_feedback")
+            conn.commit()
+
+        return {"deleted": len(items), "reversed_first": len(applied_ids)}
+
     # ------------------------------------------------------------------
     # Apply feedback to graph — returns detailed change log
     # ------------------------------------------------------------------

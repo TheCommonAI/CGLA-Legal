@@ -54,11 +54,17 @@
 <body>
 <div style="display:flex;align-items:baseline;justify-content:space-between;margin-bottom:0.4rem">
   <h1>CGLA-Legal &middot; Feedback</h1>
-  <a href="/admin/feedback/export.json" download="cgla_legal_feedback.json"
-     style="font-family:inherit;font-size:0.75rem;color:rgba(237,233,225,0.5);
-            border:1px solid rgba(237,233,225,0.2);padding:4px 12px;text-decoration:none">
-    Export for graph expansion &darr;
-  </a>
+  <div style="display:flex;gap:8px">
+    <form method="POST" action="/admin/feedback/clear" style="display:inline"
+          onsubmit="return confirm('Delete all feedback entries? This will reverse any applied feedback first.')">
+      <button class="act-btn danger" type="submit">Clear all</button>
+    </form>
+    <a href="/admin/feedback/export.json" download="cgla_legal_feedback.json"
+       style="font-family:inherit;font-size:0.75rem;color:rgba(237,233,225,0.5);
+              border:1px solid rgba(237,233,225,0.2);padding:4px 12px;text-decoration:none">
+      Export for graph expansion &darr;
+    </a>
+  </div>
 </div>
 <p class="sub">{{ pending }} pending &middot; {{ total }} total &mdash; changes to the graph are live immediately</p>
 {% if flash %}<div class="flash">{{ flash }}</div>{% endif %}
