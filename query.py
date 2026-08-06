@@ -1941,21 +1941,76 @@ def explain_outcome(
     raw   = _call_qwen(prompt, model=model, timeout=45, json_mode=True)
     parts = _parse_explanation(raw, outcome, best_statute, result=result)
     _sanitize_explanation_parts(parts)
+
+    # Sanitising can empty a field outright when every sentence in it depended on a
+    # value the model did not have. Blank is not an acceptable answer either, so
+    # backfill from the deterministic graph-derived text — passing raw=None makes
+    # _parse_explanation return exactly that fallback.
+    if any(not parts.get(k) for k in ("verdict", "why", "means", "next_step")):
+        fallback = _parse_explanation(None, outcome, best_statute, result=result)
+        for k in ("verdict", "why", "means", "next_step"):
+            if not parts.get(k):
+                parts[k] = fallback.get(k, "")
+
     _explain_cache[cache_key] = parts
     return parts
 
 
+# Bracketed spans the model leaves behind when it has no value to fill in.
+# Deliberately NOT a general \[[^\]]*\] — case citations carry the year in square
+# brackets (Smith v Jones [2021] SASC 1) and stripping those would corrupt a real
+# citation, which is worse than the placeholder itself.
+_PLACEHOLDER_RE = __import__("re").compile(
+    r"\[\s*(?:insert|enter|specify|add|your|the)\b[^\]]*\]"
+    r"|\[\s*(?:date|deadline|amount|name|address|number|x+|tbd|todo)\s*\]",
+    __import__("re").IGNORECASE,
+)
+
+
+# A sentence whose value went missing, with no placeholder left to find. The model
+# reaches for a date or figure it was never given and simply writes nothing:
+#
+#     "...until the notice period expires on ."      (observed in production)
+#
+# There is no bracket to match here, so placeholder-stripping alone cannot catch it.
+# Anchoring on a dangling preposition before terminal punctuation does.
+_HOLE_RE = __import__("re").compile(
+    r"\b(?:on|by|of|to|at|in|from|before|after|until|than|within|for|with|into)"
+    r"\s*(?=[.,;:!?]|$)"
+    r"|\s+[.,;:]",
+    __import__("re").IGNORECASE,
+)
+
+
 def _sanitize_explanation_parts(parts: dict) -> None:
-    """Remove or neutralise LLM placeholder text like [insert date]."""
+    """Drop sentences the model could not complete, not just the placeholder.
+
+    Deleting the placeholder alone leaves the sentence broken around the hole:
+
+        "...until the notice period expires on [insert date]."
+            -> "...until the notice period expires on ."
+        "The notice was given on [insert date] which is less than 90 days."
+            -> "The notice was given on which is less than 90 days."
+
+    On a tool whose whole claim is not being confidently wrong, output like that
+    reads as a malfunction. The surrounding sentence carries no usable information
+    once its key value is missing, so the sentence goes with it.
+    """
     import re as _re
-    placeholder = _re.compile(r"\[\s*insert\s+[^\]]*\]", _re.IGNORECASE)
     for key in ("verdict", "why", "means", "next_step"):
-        if parts.get(key):
-            text = str(parts[key])
-            # Drop placeholders entirely; clean up any double spaces left behind.
-            cleaned = placeholder.sub("", text)
-            cleaned = _re.sub(r"  +", " ", cleaned).strip()
-            parts[key] = cleaned
+        if not parts.get(key):
+            continue
+        text = str(parts[key])
+        if not (_PLACEHOLDER_RE.search(text) or _HOLE_RE.search(text)):
+            continue
+        # Split on sentence boundaries, keeping the terminator with its sentence.
+        sentences = _re.findall(r"[^.!?]*[.!?]|[^.!?]+$", text)
+        kept = [s for s in sentences
+                if not (_PLACEHOLDER_RE.search(s) or _HOLE_RE.search(s))]
+        cleaned = _re.sub(r"\s{2,}", " ", "".join(kept)).strip()
+        # If every sentence depended on a value the model did not have, say nothing
+        # rather than something broken; _parse_explanation's fallback fills the gap.
+        parts[key] = cleaned
 
 
 def _parse_explanation(raw: Optional[str], outcome: str, statute: str, result: Optional[Dict] = None) -> dict:
