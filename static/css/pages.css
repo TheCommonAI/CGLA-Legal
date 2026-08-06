@@ -69,8 +69,10 @@ header {
   border-bottom: 1px solid var(--paper-warm-12);
   position: relative; z-index: 2;
 }
+.nav-brand { display: flex; align-items: center; gap: 0.7rem; text-decoration: none; }
+.nav-logo { width: 34px; height: 34px; border-radius: 8px; object-fit: cover; }
 .nav-wordmark { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: -0.025em;
-                color: var(--paper-warm); text-decoration: none; }
+                color: var(--paper-warm); }
 .nav-beta { font-size: 0.75em; color: var(--paper-warm-45); }
 .nav-links { display: flex; align-items: center; gap: 0.6rem; margin-left: auto; }
 .nav-links a {

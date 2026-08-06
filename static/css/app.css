@@ -75,21 +75,14 @@
       display: flex;
       align-items: center;
       gap: 0.7rem;
+      text-decoration: none;
     }
 
-    .nav-mark {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      width: 30px;
-      height: 30px;
-      background: var(--paper-bright);
-      color: var(--ink-charcoal-deep);
-      font-family: Georgia, serif;
-      font-size: 1.05rem;
+    .nav-logo {
+      width: 34px;
+      height: 34px;
       border-radius: 8px;
-      transform: rotate(-3deg);
-      box-shadow: 2px 3px 8px rgba(0,0,0,0.3);
+      object-fit: cover;
     }
 
     .nav-wordmark {
