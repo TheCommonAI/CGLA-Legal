@@ -518,9 +518,9 @@
     }
   }
 
-  // Show the "new data page" notice once per browser, never again after dismissal.
-  (function initDataNotice() {
-    var FLAG = 'commonlaw_seen_data_notice_v1';
+  // Show the "Aug 2026 update" notice once per browser, never again after dismissal.
+  (function initUpdateNotice() {
+    var FLAG = 'commonlaw_seen_update_aug_2026_v1';
     var overlay = document.getElementById('noticeOverlay');
     if (!overlay) return;
 

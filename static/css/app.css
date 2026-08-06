@@ -1097,6 +1097,7 @@
       border-radius: 6px;
       animation: msg-in 0.28s cubic-bezier(0.22,1,0.36,1) both;
     }
+    .notice-card.update-notice-card { max-width: 520px; }
     .notice-close {
       position: absolute;
       top: 0.6rem;
@@ -1133,6 +1134,24 @@
       line-height: 1.6;
       color: rgba(31,29,27,0.75);
       margin-bottom: 1.4rem;
+    }
+    .notice-body .notice-list {
+      padding-left: 1.1rem;
+      margin: 0 0 0.9rem;
+    }
+    .notice-body .notice-list li {
+      margin-bottom: 0.5rem;
+      line-height: 1.55;
+    }
+    .notice-body .notice-list strong {
+      color: var(--ink-charcoal-deep);
+      font-weight: 600;
+    }
+    .notice-foot {
+      font-size: 0.82rem;
+      color: rgba(31,29,27,0.55);
+      margin-bottom: 0;
+      line-height: 1.5;
     }
     .notice-actions {
       display: flex;
