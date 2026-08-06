@@ -1374,6 +1374,15 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         "strain injury", "occupational injury", "work-related injury",
         "pressuring me to come back", "pressure me to return", "back to work before",
         "come back to work before", "return before my doctor",
+        # Work social / sporting contexts that don't include "at work"
+        "work christmas", "company christmas", "staff christmas",
+        "work party", "work function", "staff party", "company function",
+        "team building", "work social", "company sport",
+        # Notice/reporting phrasing that establishes the topic without "at work"
+        "told my employer about", "reported my injury", "reported the injury",
+        "notice of injury", "notify my employer", "notified my employer",
+        "employer was told", "employer was informed", "employer was notified",
+        "my employer knows", "my employer knew", "employer knows about",
     )) or (
         # catch "I slipped / injured / hurt myself at work / at my workplace"
         any(w in tl for w in ("injured", "hurt", "harmed", "accident", "slipped", "fell",
@@ -1391,6 +1400,11 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         # Only add contractor/employee status when explicitly asking about it
         if any(w in tl for w in ("contractor", "self-employed", "subcontractor", "abn", "independent")):
             facts.append("independent_contractor_status")
+            # If they are asking how payments would be calculated for a contractor,
+            # the extracted Return to Work Act edges use a distinct cause node.
+            if any(w in tl for w in ("how much", "compensation", "weekly payments",
+                                     "average weekly earnings", "paid", "pay")):
+                facts.append("worker_is_contractor_not_employee")
         else:
             # More specific WPI-based facts must be added BEFORE the generic
             # work_injury_occurred fact — BFS resolves to whichever fact's edge
@@ -1415,9 +1429,127 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                         "too late to file", "deadline to tell", "deadline to report",
                                         "deadline to file", "when do i need to")):
                 facts.append("worker_asks_about_claim_deadline")
-            facts.append("work_injury_occurred")
+
+        # Notice of injury to employer (oral or otherwise) — checked before
+        # broader return-to-work facts so the notification-specific edges fire.
+        _notice_context_rtw = any(w in tl for w in (
+            "notice", "told", "reported", "informed", "let them know", "made aware",
+            "gave notice", "give notice", "notify", "notified", "report", "claimed",
+        ))
+        if _notice_context_rtw and any(w in tl for w in (
+            "employer", "boss", "supervisor", "manager", "work",
+        )):
+            facts.append("employer_receives_notice_of_injury")
+            if any(w in tl for w in ("phone", "over the phone", "verbally", "orally",
+                                       "in person", "face to face", "verbal notice")):
+                facts.append("notice_given_orally")
+
+        # Suitable / modified / light duties
+        _suitable_employment_context = any(w in tl for w in (
+            "suitable employment", "suitable work", "suitable duties", "modified duties",
+            "light duties", "restricted duties", "alternate duties", "alternative duties",
+            "different duties", "duties i can do", "return to work plan",
+            "rehabilitation", "rehab", "recovery at work", "back to work",
+        ))
+        if _suitable_employment_context and any(w in tl for w in (
+            "able to", "can return", "ready to return", "cleared to return", "doctor says",
+            "medical certificate", "fit for", "capacity for", "can do", "able to do",
+        )):
+            facts.append("worker_incapacitated_for_work_injury_and_able_to_return")
+
+        # Employer refuses or fails to provide suitable employment
+        if _suitable_employment_context and any(w in tl for w in (
+            "refuse", "refuses", "refused", "won't provide", "wont provide", "will not provide",
+            "not providing", "hasn't provided", "hasnt provided", "has not provided",
+            "no suitable work", "no suitable duties", "no modified duties", "no light duties",
+        )):
+            facts.append("employer_refuses_suitable_employment")
+            facts.append("employer_fails_to_provide_suitable_employment")
+
+        # Tribunal order for suitable employment
+        if _suitable_employment_context and any(w in tl for w in (
+            "tribunal", "saet", "employment tribunal", "court ordered", "order the employer",
+        )):
+            facts.append("tribunal_satisfied_employment_not_unreasonable")
+
+        # Termination for serious wilful misconduct removes 28-day notice obligation
+        if any(w in tl for w in ("serious misconduct", "wilful misconduct", "willful misconduct",
+                                   "gross misconduct", "summarily dismissed", "instant dismissal",
+                                   "sacked on the spot", "fired on the spot")) and \
+           any(w in tl for w in ("terminated", "dismissed", "sacked", "fired", "employment ended", "let go")):
+            facts.append("employment_terminated_for_serious_wilful_misconduct")
+
+        # 6-year time limit on s19A claims — checked BEFORE the generic s19
+        # monetary claim so an out-of-time wages question resolves to the
+        # limitation outcome rather than the tribunal-jurisdiction rule.
+        if any(w in tl for w in ("6 year", "six year", "7 year", "seven year", "8 year", "eight year",
+                                   "9 year", "nine year", "10 year", "ten year", "more than 6 years",
+                                   "past the deadline", "out of time")) and \
+           any(w in tl for w in ("wages", "salary", "section 19", "s19", "claim")):
+            facts.append("claim_made_after_6_years")
+
+        # Section 19 / 19A monetary claim for wages/salary
+        if any(w in tl for w in ("section 19", "s.19", "s19", "wages claim", "salary claim",
+                                   "unpaid wages", "unpaid salary")) and \
+           any(w in tl for w in ("return to work", "workers comp", "work injury", "injured at work", "incapacitated")):
+            facts.append("monetary_claim_for_wages_or_salary_under_s19")
+
+        # Social / sporting activity injuries generally excluded
+        if any(w in tl for w in ("christmas party", "work function", "work social", "staff party",
+                                   "team building", "team sport", "company sport", "footy team",
+                                   "netball team", "cricket team", "soccer team", "social club",
+                                   "after work drinks", "work drinks")) and \
+           any(w in tl for w in ("injured", "hurt", "accident", "slipped", "fell", "fractured")):
+            facts.append("injury_from_social_or_sporting_activity")
+
+        # Psychiatric injury from reasonable management action (designated action)
+        if any(w in tl for w in ("psychiatric", "psychological", "stress", "anxiety", "depression",
+                                   "mental injury", "nervous breakdown")) and \
+           any(w in tl for w in ("performance review", "disciplinary", "discipline", "demotion",
+                                   "transfer", "redeployment", "performance management",
+                                   "reasonable management action", "management action")):
+            facts.append("psychiatric_injury_from_designated_action")
+
+        # Attendance for medical service / journey between home and work
+        if any(w in tl for w in ("medical exam", "medical examination", "independent medical examination",
+                                   "ime", "medical report", "medical assessment", "doctor's appointment",
+                                   "doctor appointment", "appointment for the injury")):
+            facts.append("worker_attends_place_for_medical_service")
+        if any(w in tl for w in ("commuting", "on the way to work", "on my way to work",
+                                   "on the way home from work", "journey between home and work",
+                                   "travelling to work", "driving to work", "going to work")) and \
+           any(w in tl for w in ("injured", "accident", "crash", "hurt")):
+            facts.append("journey_between_residence_and_employment")
+
+        # Worker outside SA when injury occurred
+        if any(w in tl for w in ("outside sa", "outside south australia", "interstate",
+                                   "overseas", "in another state", "not in sa")) and \
+           any(w in tl for w in ("injured", "injury occurred", "accident happened", "got hurt")):
+            facts.append("worker_outside_state_when_injury_occurs")
+
+        # Voluntary earnings reduction before relevant date
+        if any(w in tl for w in ("voluntarily reduced", "cut back my hours", "went part time",
+                                   "dropped to part time", "reduced my hours", "changed to lighter duties",
+                                   "before the injury", "prior to the injury")) and \
+           any(w in tl for w in ("earnings", "pay", "wage", "income", "average weekly earnings")):
+            facts.append("worker_voluntarily_reduces_hours_or_alters_work_reducing_earnings")
+
+        # Arises out of / in course of employment
+        if any(w in tl for w in ("arises out of employment", "in the course of employment",
+                                   "arising out of employment", "course of employment")):
+            facts.append("injury_arises_out_of_or_in_course_of_employment")
+
+        # Worker refuses return-to-work obligations — checked before the generic
+        # entry facts so the breach-specific outcome can fire.
         if any(w in tl for w in ("refuse", "won't return", "refuses to come back", "not returning")):
             facts.append("worker_fails_return_to_work_obligations")
+
+        # Generic entry facts are added LAST so that any more specific Return to
+        # Work fact discovered above is processed first by BFS. This prevents
+        # every workers-comp question from immediately terminating at
+        # weekly_payments_eligible before the specific rule edges can fire.
+        facts.append("work_injury_occurred")
+        facts.append("worker_sustains_injury_at_work")
 
     # ── Equal Opportunity / Discrimination ───────────────────
     # Broad trigger: explicit discrimination language OR protected-attribute context in a work/service situation
@@ -2230,6 +2362,12 @@ def _select_best_outcome(
             if any(w in tl for w in ("years ago", "year ago", "back in", "old debt",
                                        "long time ago", "never fixed it", "never followed up")):
                 s += 12
+            # Return to Work Act s19A wages claims: "8 years since my work injury"
+            # should resolve to the limitation outcome, not the generic wage rule.
+            if "s19a" in o or "claim" in o:
+                if any(w in tl for w in ("section 19", "s19", "wages", "salary")) and \
+                   any(w in tl for w in ("year", "years", "ago", "too late", "out of time", "deadline")):
+                    s += 15
         if "dismissal" in o or "redundan" in o:
             if any(w in tl for w in ("fired", "dismissed", "sacked", "redundant", "let go", "lost my job")):
                 s += 10

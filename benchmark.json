@@ -348,6 +348,46 @@
     "expected_jurisdiction": "SA",
     "notes": "Work injury at employer premises"
   },
+  {
+    "id": "W004",
+    "domain": "workers_compensation",
+    "question": "I hurt my knee at the work Christmas party. Am I covered by workers compensation?",
+    "expected_outcome": "injury_does_not_arise_from_employment_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "Social/sporting activity exclusion — Return to Work Act 2014 (SA) s.7"
+  },
+  {
+    "id": "W005",
+    "domain": "workers_compensation",
+    "question": "My employer refuses to give me light duties after my work injury. What can I do?",
+    "expected_outcome": "employer_must_set_out_grounds_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "Suitable employment refusal — Return to Work Act 2014 (SA) s.18"
+  },
+  {
+    "id": "W006",
+    "domain": "workers_compensation",
+    "question": "I was sacked for serious misconduct the day after my work injury. Does my employer still have to give me 28 days notice?",
+    "expected_outcome": "notice_not_required_under_section_20_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "Serious wilful misconduct exception to 28-day notice — Return to Work Act 2014 (SA) s.20"
+  },
+  {
+    "id": "W007",
+    "domain": "workers_compensation",
+    "question": "My employer was told about my injury over the phone. What happens if they don't report it?",
+    "expected_outcome": "employer_fails_to_notify_within_5_business_days_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "Employer notification deadline — Return to Work Act 2014 (SA) s.16 / s.54"
+  },
+  {
+    "id": "W008",
+    "domain": "workers_compensation",
+    "question": "It's been 8 years since my work injury. Can I still claim unpaid wages under section 19A?",
+    "expected_outcome": "claim_out_of_time_under_s19a_rule_explained",
+    "expected_jurisdiction": "SA",
+    "notes": "6-year limitation on s19A wages claims — Return to Work Act 2014 (SA) s.19A"
+  },
 
   // ── LONG SERVICE LEAVE (SA) ─────────────────────────────────────────────────
   {

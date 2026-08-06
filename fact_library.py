@@ -404,6 +404,115 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
                "she wont cooperate with the paperwork",
                "can one person end the marriage on their own"],
     },
+
+    # ── Workers compensation / Return to Work (SA) ─────────────────────────────
+    # These descriptions support the 90 unverified Return to Work Act 2014 (SA)
+    # edges shipped in August 2026. They make the new cause nodes discoverable by
+    # the entailment retrieval layer. Examples are phrased differently from the
+    # held-out paraphrase benchmark to avoid memorisation.
+    "work_injury_occurred": {
+        "desc": "The person has suffered an injury, disease, or psychiatric condition that arose from their South Australian employment. This is the general entry fact for Return to Work Act 2014 (SA) questions.",
+        "eg": ["I hurt my back at work", "I got injured on the job", "workplace accident",
+               "work-related injury", "I was injured while working", "work has caused my condition"],
+    },
+    "worker_sustains_injury_at_work": {
+        "desc": "The person was injured while working or because of their work. This is a synonym-style entry fact used by several extracted Return to Work Act edges.",
+        "eg": ["I did my shoulder lifting stock at work", "I slipped and hurt myself at work",
+               "my job caused my condition", "I got injured on shift"],
+    },
+    "employer_receives_notice_of_injury": {
+        "desc": "The employer has been told about the worker's injury by the worker, a doctor, or another person. This triggers the employer's obligation to notify the Return to Work Corporation.",
+        "eg": ["I told my boss about the injury", "my employer knows I got hurt",
+               "the doctor reported it to my employer", "my supervisor was told about the accident"],
+    },
+    "notice_given_orally": {
+        "desc": "Notice of the injury was given verbally (e.g. by phone or in person) rather than in writing. The person who gave oral notice can be asked to complete a written statement.",
+        "eg": ["I told my boss over the phone", "I reported it verbally", "I gave notice in person"],
+    },
+    "worker_incapacitated_for_work_injury_and_able_to_return": {
+        "desc": "The worker has been off work because of a work injury and is now able to return to some kind of suitable employment, but may need modified or lighter duties.",
+        "eg": ["I can do light duties now", "my doctor says I can return to modified work",
+               "I'm ready to go back but not to my old job", "I need restricted duties"],
+    },
+    "employer_refuses_suitable_employment": {
+        "desc": "The pre-injury employer refuses to provide the worker with suitable employment when the worker is able to return to some kind of work.",
+        "eg": ["my employer won't give me light duties", "they refuse to offer modified work",
+               "they say there's no suitable job for me"],
+    },
+    "employer_fails_to_provide_suitable_employment": {
+        "desc": "The pre-injury employer has not actually provided suitable employment to the worker who is able to return to modified or restricted work.",
+        "eg": ["they haven't given me any suitable duties", "no modified work has been offered",
+               "my employer is not providing suitable employment"],
+    },
+    "tribunal_satisfied_employment_not_unreasonable": {
+        "desc": "The South Australian Employment Tribunal is satisfied that providing the worker with suitable employment would not be unreasonable for the employer.",
+        "eg": ["the tribunal found the employer could offer suitable work",
+               "SAET decided the job offer was not unreasonable",
+               "the tribunal ordered suitable employment"],
+    },
+    "employment_terminated_for_serious_wilful_misconduct": {
+        "desc": "The worker's employment was terminated because of serious and wilful misconduct. Under the Return to Work Act, the employer may not need to give 28 days notice in this case.",
+        "eg": ["I was sacked for serious misconduct", "terminated for wilful misconduct after my injury",
+               "fired for gross misconduct"],
+    },
+    "monetary_claim_for_wages_or_salary_under_s19": {
+        "desc": "The worker is making a monetary claim for wages or salary they believe they are owed under the Return to Work Act 2014 (SA), usually because the employer did not pay them during modified duties or while incapacitated.",
+        "eg": ["I want to claim unpaid wages under the Return to Work Act",
+               "my employer didn't pay my salary while I was off",
+               "can I sue for wages under section 19"],
+    },
+    "claim_made_after_6_years": {
+        "desc": "A monetary claim for wages or salary under section 19A of the Return to Work Act was made more than 6 years after the money became owing, so the claim is out of time.",
+        "eg": ["it's been 7 years since the wages were owed", "I only found out 8 years later",
+               "the claim is well past 6 years"],
+    },
+    "claim_under_section_19A_not_made_within_6_years": {
+        "desc": "A section 19A monetary claim for wages or salary was NOT made within 6 years after the amount became due, so the claim is statute barred.",
+        "eg": ["I missed the 6-year deadline for a wages claim", "the claim was lodged too late",
+               "more than 6 years have passed"],
+    },
+    "injury_from_social_or_sporting_activity": {
+        "desc": "The injury happened during a social or sporting activity that the employer did not really require the worker to participate in. This kind of injury generally does not arise from employment for workers compensation purposes.",
+        "eg": ["I got hurt at the work Christmas party", "injured playing in the company footy team",
+               "slipped at a work social event"],
+    },
+    "psychiatric_injury_from_designated_action": {
+        "desc": "The psychiatric injury is alleged to have been caused by a 'designated action' such as a reasonable management action (e.g. transfer, demotion, performance review, discipline). Such psychiatric injuries generally do not arise from employment.",
+        "eg": ["my stress claim is from a disciplinary process",
+               "the psychiatric injury came from a performance review",
+               "my anxiety was caused by a transfer"],
+    },
+    "injury_arises_out_of_or_in_course_of_employment": {
+        "desc": "The injury happened 'out of' or 'in the course of' employment, which is the basic test for whether an injury arises from employment under the Return to Work Act.",
+        "eg": ["the injury happened while I was working", "it occurred in the course of my employment",
+               "the injury arose out of my job"],
+    },
+    "worker_attends_place_for_medical_service": {
+        "desc": "The worker attended a place to receive a medical service, obtain a medical report, or for a medical examination connected with their work injury. That attendance is treated as employment for certain purposes.",
+        "eg": ["I went for a medical exam for my claim", "attending a doctor's appointment for the injury",
+               "medical assessment for workers comp"],
+    },
+    "journey_between_residence_and_employment": {
+        "desc": "The injury happened during a journey between the worker's home and their place of employment. Under the Return to Work Act, this journey injury is taken to arise from employment.",
+        "eg": ["I was injured commuting to work", "hurt on the way to work",
+               "injury on the journey between home and work"],
+    },
+    "worker_is_contractor_not_employee": {
+        "desc": "The person is engaged as a contractor rather than an employee. Under the Return to Work Act, their average weekly earnings are calculated differently if they are covered.",
+        "eg": ["I'm a contractor, how is my compensation calculated",
+               "I work as a subcontractor not an employee",
+               "I'm self-employed but covered by the Act"],
+    },
+    "worker_voluntarily_reduces_hours_or_alters_work_reducing_earnings": {
+        "desc": "The worker voluntarily reduced their hours or changed their work arrangement (not because of the work injury), and this reduced their earnings. The period before that reduction may be disregarded when calculating average weekly earnings.",
+        "eg": ["I cut back to part-time before the injury", "I voluntarily went to fewer hours",
+               "my earnings dropped because I chose lighter work"],
+    },
+    "worker_outside_state_when_injury_occurs": {
+        "desc": "The worker was outside South Australia when the injury occurred. This does not prevent them from being entitled to compensation if their employment is connected with SA.",
+        "eg": ["I was interstate when I got hurt", "injured while working overseas",
+               "the accident happened outside SA"],
+    },
 }
 
 
