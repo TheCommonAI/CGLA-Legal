@@ -293,6 +293,51 @@ def seed_legal_priors() -> List[Dict]:
             "jurisdiction": "SA",
             "source": "Residential Tenancies Act 1995 (SA) — co-tenants are jointly and severally liable for rent and other tenancy obligations (per Legal Services Commission of SA Law Handbook, 'Shared tenancies'); exact section not independently pinned down — flagged for legal review before treating as a fully verified citation",
         },
+        # Non-urgent repairs that affect habitability (mould, structural, essential
+        # services repeatedly failing) — the landlord is in breach and the tenant
+        # has remedies, even if not an "urgent" repair under s.68.
+        {
+            "cause": "landlord_fails_non_urgent_repair",
+            "effect": "landlord_in_breach",
+            "condition": "maintenance_dispute",
+            "confidence": 0.85,
+            "provenance": "prior_knowledge",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) s.68 — landlord must maintain the premises in a reasonable state of repair; non-urgent but habitability-affecting failures still breach this obligation",
+        },
+        # Rent increase asked as a general "whenever" question — no specific facts
+        # about timing/notice, so the system should clarify rather than conclude.
+        {
+            "cause": "tenant_asks_about_rent_increase_rules",
+            "effect": "clarification_needed",
+            "condition": "rent_increase",
+            "confidence": 0.95,
+            "provenance": "prior_knowledge",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "Residential Tenancies Act 1995 (SA) s.55 — rent increase timing depends on notice given and interval since last increase; ask when the last increase was and how much notice was provided",
+        },
+
+        # ══════════════════════════════════════════════════════════════════════
+        # CLARIFICATION / INSUFFICIENT FACTS (cross-cutting)
+        # ══════════════════════════════════════════════════════════════════════
+        # When the extractor cannot confidently assert the decisive facts, it emits
+        # this cause. The graph terminates with "clarification_needed" instead of
+        # inventing a conclusion. This is the structural fix for over-inference.
+        {
+            "cause": "insufficient_facts_for_determination",
+            "effect": "clarification_needed",
+            "condition": "general",
+            "confidence": 0.98,
+            "provenance": "prior_knowledge",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": "CGLA-Legal internal — do not guess when decisive facts are missing",
+        },
 
         # ══════════════════════════════════════════════════════════════════════
         # LEGAL AID SA (Legal Services Commission Act 1977 SA)
@@ -391,21 +436,20 @@ def seed_legal_priors() -> List[Dict]:
             "jurisdiction": "SA",
             "source": "Legal Services Commission Act 1977 (SA) s.10(2)(b) (assistance criteria principles); a rough asset screen only, not Legal Aid SA's real means test",
         },
+        # Legal Aid eligibility is deliberately a provisional screen. The real
+        # Legal Aid SA means test is disposable income/assets against a
+        # poverty-line scale plus a separate merits test, neither of which a
+        # short user question can reliably assess. So income + scope only
+        # produces "may be eligible", never a final "eligible".
         {
             "requires_all": ["financial_eligibility_met", "matter_within_legal_aid_scope"],
-            "effect": "legal_aid_eligible",
-            "confidence": 0.55,
+            "effect": "legal_aid_may_be_eligible",
+            "confidence": 0.65,
             "provenance": "prior_knowledge",
             "valid_from": "1977-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            # Deliberately low confidence: this outcome asserts eligibility from
-            # a rough income/asset screen alone. Legal Aid SA also applies a
-            # MERITS test ("no reasonable prospects of success" is refused
-            # outright) that this graph does not model, so "eligible" here can
-            # only ever mean "meets the financial and scope screen" — never a
-            # final answer. See income_test_passed / assets_test_passed above.
-            "source": "Legal Services Commission Act 1977 (SA) ss.10(2), 17 (assistance criteria and application) — this outcome reflects the financial + scope screen only; Legal Aid SA also applies a merits test this tool does not assess, so treat as provisional and call 1300 366 424 to confirm",
+            "source": "Legal Services Commission Act 1977 (SA) ss.10(2), 17 — provisional: income and scope screen passed; Legal Aid SA also applies a merits test and a precise disposable-income test this tool does not assess",
         },
         {
             "cause": "matter_outside_legal_aid_scope",
@@ -640,6 +684,19 @@ def seed_legal_priors() -> List[Dict]:
             "valid_until": None,
             "jurisdiction": "federal",
             "source": "Fair Work Act 2009 (Cth) s.323",
+        },
+        # General "do I have to be paid for mandatory training?" question — the
+        # user hasn't said the training was actually unpaid, they're asking the rule.
+        {
+            "cause": "employee_asks_about_pay_for_mandatory_training",
+            "effect": "mandatory_training_entitlement_rule_explained",
+            "condition": "wage_dispute",
+            "confidence": 0.95,
+            "provenance": "prior_knowledge",
+            "valid_from": "2009-07-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Fair Work Act 2009 (Cth) s.323 — employees must be paid for all hours of work, including training the employer requires",
         },
         {
             "cause": "casual_employee_status",
@@ -943,6 +1000,20 @@ def seed_legal_priors() -> List[Dict]:
             "valid_until": None,
             "jurisdiction": "federal",
             "source": "Australian Consumer Law s.50 — unconscionable conduct; ASIC debt collection guidelines",
+        },
+        # General "what are my rights against a debt collector?" question — no
+        # specific harassing conduct stated, so explain the rules rather than
+        # conclude a breach.
+        {
+            "cause": "debtor_asks_about_collection_call_rights",
+            "effect": "debt_collection_rule_explained",
+            "condition": "debt_collection",
+            "confidence": 0.9,
+            "provenance": "prior_knowledge",
+            "valid_from": "2011-01-01",
+            "valid_until": None,
+            "jurisdiction": "federal",
+            "source": "Australian Consumer Law and ASIC/RCC debt collection guidelines — debt collectors must not harass, mislead, or act unconscionably",
         },
         # Bankruptcy threshold: can be made bankrupt on debt ≥ $10,000
         {

@@ -38,24 +38,30 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
         "eg": ["I board with the owner who lives in the same house", "I'm a lodger, the landlord lives here too and cooks meals"],
     },
     "notice_not_in_writing": {
-        "desc": "The landlord gave a termination/eviction notice verbally rather than in writing.",
-        "eg": ["my landlord told me over the phone to leave", "he just said it, nothing in writing", "she texted me to move out"],
+        "desc": "The user explicitly says the landlord gave a termination/eviction notice verbally, by phone, by text, or otherwise NOT in proper written form. Do NOT select this just because the user says they 'got a notice' without describing how it was delivered.",
+        "eg": ["my landlord told me over the phone to leave", "he just said it, nothing in writing", "she texted me to move out",
+               "got a verbal eviction", "they sent it by sms not a formal letter"],
     },
     "notice_in_writing": {
-        "desc": "The termination notice was given in writing (a letter, email, or signed notice).",
-        "eg": ["I got a written eviction letter", "he emailed me a formal notice"],
+        "desc": "The user explicitly says the termination notice was given in writing (a letter, email, or signed notice). Do NOT infer this from silence.",
+        "eg": ["I got a written eviction letter", "he emailed me a formal notice", "the notice was on paper"],
     },
     "tenancy_is_periodic": {
         "desc": "The tenancy is periodic (rolling week-to-week or month-to-month) with no current fixed term.",
         "eg": ["I'm on a month-to-month lease", "my fixed term ended and I'm just rolling on"],
     },
     "notice_period_at_least_90_days": {
-        "desc": "The landlord gave at least 90 days notice to end a periodic tenancy with no reason.",
+        "desc": "The landlord gave at least 90 days notice to end a periodic tenancy with no reason, AND the user states the actual number of days.",
         "eg": ["they gave me 90 days notice", "I got 4 months to move out"],
     },
     "notice_period_less_than_90_days": {
-        "desc": "The landlord gave fewer than 90 days notice to end a periodic tenancy with no reason (post-2021 SA rule requires 90).",
+        "desc": "The landlord gave fewer than 90 days notice to end a periodic tenancy with no reason, AND the user states the actual number of days. Do NOT select this if the user only says they 'got a notice' without a day count.",
         "eg": ["I only got 30 days notice with no reason", "they gave me 60 days to leave"],
+    },
+    "insufficient_facts_for_determination": {
+        "desc": "The user has described a situation that could lead to a legal conclusion, but they have not supplied the decisive facts needed to reach it. Examples: 'I got a notice' without saying how it was delivered or how long it gave; 'my landlord entered' without saying what notice was given; 'I was fired unfairly' without saying whether there was a valid reason or procedure. Select this instead of guessing.",
+        "eg": ["I got a notice to leave — is it valid?", "my landlord entered my property without permission",
+               "I was fired unfairly, what can I do?", "can my landlord increase my rent whenever they want?"],
     },
     "bond_exceeds_4_weeks_rent": {
         "desc": "The rental bond demanded is more than four weeks of rent (the legal maximum in SA for normal rents).",
@@ -74,14 +80,17 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
         "eg": ["they never lodged my bond with CBS", "I don't think the bond was registered anywhere"],
     },
     "entry_without_24_hours_notice": {
-        "desc": "The landlord entered, or plans to enter, the property without giving the required written notice (or without any notice/consent) — including showing the place to buyers or bringing people through while the tenant still lives there.",
+        "desc": "The landlord entered, or plans to enter, the property WITHOUT giving the required written notice (or without any notice/consent), AND the user explicitly describes that lack of notice. Do NOT select this if the user only says the landlord entered or plans an inspection without also saying notice was absent or inadequate.",
         "eg": ["the landlord let himself in with no notice", "she just showed up and walked in",
                "they came in while I was out without telling me",
-               "they keep bringing people through while I live here",
-               "dragging strangers through the place while I'm still living there",
-               "showing the property to buyers while I'm still here",
-               "got a text saying they're popping round tomorrow to have a look",
-               "coming round for a squiz at the place on short notice"],
+               "they keep bringing people through while I live here with no warning",
+               "showing the property to buyers while I'm still here and they never told me",
+               "got a text saying they're popping round tomorrow to have a look"],
+    },
+    "tenant_asks_about_rent_increase_rules": {
+        "desc": "The user asks a general question about when or how often a landlord can raise rent, without providing specific facts about their own tenancy (e.g. no last-increase date, no notice period mentioned). Select this instead of inventing a rent-increase timing violation.",
+        "eg": ["can my landlord increase rent whenever they want?", "how often can rent go up in SA?",
+               "is there a limit to how much rent can be raised?"],
     },
     "landlord_entry_insufficient_notice": {
         "desc": "The landlord is entering for a routine inspection with less than the required 7 days notice.",
@@ -118,11 +127,15 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
 
     # ── Employment / Fair Work (federal) ─────────────────────────────────────────
     "employer_dismisses_employee_without_valid_reason": {
-        "desc": "The employer dismissed the employee (fired, sacked, let go, shown the door) without a valid reason relating to capacity or conduct, and often without warning.",
-        "eg": ["I was fired for no real reason", "they sacked me out of nowhere",
+        "desc": "The user explicitly states the employer dismissed them AND explicitly states there was no valid reason relating to capacity or conduct, or explicitly says 'no reason was given'. Do NOT select this just because the user says 'I was fired unfairly' or 'I was sacked' — 'unfairly' is the user's legal conclusion, not a fact.",
+        "eg": ["I was fired and they never gave me a reason", "they sacked me for no reason",
                "got shown the door with no warning and no reason given",
-               "they let me go out of the blue after months of work",
-               "shown the door after eight months, no heads up"],
+               "dismissed without cause after eight months"],
+    },
+    "employee_states_dismissal_without_details": {
+        "desc": "The user says they were dismissed, sacked, or fired, but does NOT provide the decisive facts needed (tenure, employer size, reason given, procedure followed, time since dismissal). Select this instead of guessing the specific dismissal outcome.",
+        "eg": ["I was fired unfairly, do I have options?", "got sacked, what can I do?",
+               "I lost my job, can I claim unfair dismissal?"],
     },
     "employed_less_than_6_months": {
         "desc": "The employee had worked for the employer less than 6 months (small-business minimum period) at dismissal.",
@@ -148,9 +161,26 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
         "desc": "The employer required the employee to do mandatory training or work without paying for that time.",
         "eg": ["I had to do induction modules unpaid", "they make us do training off the clock"],
     },
+    "employee_asks_about_pay_for_mandatory_training": {
+        "desc": "The user is asking whether they must be paid for mandatory training or induction their employer requires them to do — they have not said the training was actually unpaid, they are asking the rule.",
+        "eg": ["do i have to be paid for mandatory training?", "should i be paid for induction modules?",
+               "are they allowed to make me do training for free?"],
+    },
     "accrued_annual_leave_not_paid_on_termination": {
         "desc": "The employee's accrued but unused annual leave was not paid out when their employment ended.",
         "eg": ["they didn't pay my leave when I left", "I had annual leave owing and got nothing for it"],
+    },
+    "employer_fails_to_pay_entitlements_on_termination": {
+        "desc": "The employer failed to pay wages or other entitlements owed AFTER the employment relationship ended (e.g. final pay, accrued leave, redundancy pay). Only select this if the user explicitly says their employment has ended.",
+        "eg": ["they didn't pay my final pay after I left", "owed money when my job ended and they never paid it"],
+    },
+    "merits_test_not_obviously_failed": {
+        "desc": "There is no obvious reason the case would fail Legal Aid SA's merits test (e.g. it is not clearly hopeless or only about a minor dispute).",
+        "eg": ["the case has reasonable prospects", "not a trivial or hopeless matter"],
+    },
+    "disposable_income_estimated_below_threshold": {
+        "desc": "The user's disposable income (gross income less tax, housing costs, childcare, maintenance) appears to fall below Legal Aid SA's means test, based on what they stated.",
+        "eg": ["after rent and bills there's nothing left", "low disposable income"],
     },
     "employer_takes_adverse_action_for_exercising_workplace_right": {
         "desc": "The employer took, or THREATENED, adverse action (demotion, dismissal, threats, cut hours) against the employee for exercising a workplace right such as raising a safety concern or making a complaint. A threat of dismissal counts as adverse action.",
@@ -221,8 +251,15 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
         "eg": ["they say no refunds under any circumstances", "the receipt says all sales final"],
     },
     "debt_collector_uses_harassment_or_coercion": {
-        "desc": "A debt collector is using harassment, coercion, or undue pressure.",
-        "eg": ["the debt collector keeps calling me 10 times a day", "they're threatening and harassing me over the debt"],
+        "desc": "A debt collector is using harassment, coercion, or undue pressure — repeated calls, threats, intimidation, or other prohibited conduct. 'Keeps calling' alone is not enough unless the user describes pressure or frequency.",
+        "eg": ["the debt collector keeps calling me 10 times a day", "they're threatening and harassing me over the debt",
+               "they yelled at me and said they'd ruin me", "calling my family and employer to shame me"],
+    },
+    "debtor_asks_about_collection_call_rights": {
+        "desc": "The user asks a general question about what a debt collector can or cannot do, without describing specific harassing or coercive conduct. Select this instead of inferring harassment from 'keeps calling'.",
+        "eg": ["a debt collector keeps calling me, what are my rights?",
+               "debt collector is chasing me, what can they legally do?",
+               "can a debt collector call me every day?"],
     },
 
     # ── Debt / credit (federal) ─────────────────────────────────────────────────

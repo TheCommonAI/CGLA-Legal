@@ -73,6 +73,8 @@ Rules:
 - If the user's situation does not mention a specific number, do not make one up or use placeholder text like [insert date].
 - Explain the law based only on the causal chain shown. Do not add legal content beyond that chain.
 - Tell them what they can physically do today.
+- If the outcome is clarification_needed, do NOT answer Yes or No. Instead, explain that you need specific missing facts to give a reliable answer, list what they are, and ask the user for them.
+- If the outcome is legal_aid_may_be_eligible or another "may be eligible" outcome, phrase it as provisional: "you may meet the initial screen, but Legal Aid SA also looks at X, Y, Z — call 1300 366 424 to confirm." Do not say "you are eligible".
 - If the outcome is landlord_entry_unlawful because the landlord did not give proper notice for entry or inspection, explicitly say the tenant can refuse entry until the correct notice is given.
 - If the legal chain includes both Residential Tenancies Act 1995 (SA) s.71 and s.72 (or both an entry-without-notice fact and a landlord_entry_insufficient_notice fact), explain BOTH problems: (1) the notice may not be proper written notice, and (2) for a routine inspection the landlord must give at least 7 to 14 days notice. One day or a text message is not enough. The tenant can refuse entry.
 - Explain any legal term (SACAT, statute section) in plain words the first time you use it.
@@ -226,6 +228,7 @@ RULES:
    - centrelink_overpayment_received
    - mandatory_training_performed_outside_paid_hours
    - employer_requires_unpaid_mandatory_training
+   - employee_asks_about_pay_for_mandatory_training
    - casual_employee_status
    - employee_required_to_work_public_holiday
    - employee_asks_if_paid_for_public_holiday_not_worked
@@ -239,7 +242,14 @@ RULES:
    - driver_asks_whether_breath_or_drug_test_can_be_refused
    - person_asks_whether_they_must_answer_police_questions
    - neighbour_tree_branches_overhang_boundary
-4. Only include facts that are STATED or CLEARLY IMPLIED by the user. Do not infer unstated facts.
+4. CRITICAL — do not over-infer. Only include a fact if the user STATED it or it is a NECESSARY logical consequence of what they said. Do NOT fill in decisive details from silence.
+   - "I got a notice to leave" → do NOT assert notice_not_in_writing or notice_period_less_than_90_days unless the user says how it was delivered and how long it gave.
+   - "My landlord entered without permission" → do NOT assert entry_without_24_hours_notice unless the user says notice was absent or inadequate.
+   - "I was fired unfairly" → do NOT assert employer_dismisses_employee_without_valid_reason; 'unfairly' is the user's conclusion, not a fact.
+   - "A debt collector keeps calling" → do NOT assert debt_collector_uses_harassment_or_coercion unless the user describes harassment, threats, or extreme frequency.
+   - Do NOT use any fact with 'on_termination' in its name unless the user explicitly says their employment has ended.
+   - Do NOT use general_protections_claim_eligible unless the user explicitly says they were dismissed, demoted, or threatened after exercising a workplace right.
+   If decisive facts are missing, include ONLY the fact "insufficient_facts_for_determination".
 5. Include 2-8 facts. More specific is better than more general.
 6. "as_of": ISO date string if the user mentions a specific date, else null.
 7. "numeric_context": an object mapping typed keys to numeric values (integers or floats) for every number in the situation. Use only keys from this list — omit any that are not present:
@@ -363,7 +373,13 @@ def _keyword_facts(text: str) -> Optional[Dict]:
     _nc: dict = {}  # typed numeric context, fed into _compute_legal_arithmetic
 
     # ── Tenancy ──────────────────────────────────────────────
-    if any(w in tl for w in ("landlord", "tenant", "rent", "bond", "lease", "evict", "vacate", "notice", "periodic", "tenancy", "sacat")):
+    # Strong tenancy signals are unambiguous tenancy words. We deliberately do
+    # NOT include "rent" or "notice" here because they appear in employment
+    # contexts (rent allowance, notice of dismissal).
+    _tenancy_signals = ("landlord", "tenant", "tenancy", "lease", "bond", "evict",
+                        "vacate", "periodic", "sacat")
+    _strong_tenancy = any(w in tl for w in _tenancy_signals)
+    if _strong_tenancy:
         area = "residential_tenancy_sa"
         # Boarder / lodger: landlord lives in the same house and services provided
         if any(w in tl for w in ("boarder", "lodger", "boarding", "lodging",
@@ -373,25 +389,36 @@ def _keyword_facts(text: str) -> Optional[Dict]:
            any(w in tl for w in ("same house", "same building", "same premises", "lives in",
                                    "live in", "live with", "share", "boarding")):
             facts.append("tenant_is_boarder_or_lodger")
-        # Written / verbal notice
-        if any(w in tl for w in ("verbal", "oral", "phone", "called", "texted", "text message", "not in writing", "word of mouth")):
+        # Written / verbal notice — only infer from explicit delivery words
+        # in the context of a notice/termination. A bare "I got a notice" must
+        # not produce notice_not_in_writing.
+        _notice_context = any(w in tl for w in ("notice", "evict", "vacate", "termination", "terminate", "lease", "leave", "move out", "moving out"))
+        _explicit_non_written = any(w in tl for w in (
+            "verbal notice", "oral notice", "phone call", "over the phone", "called me",
+            "text message", "texted me", "text notice", "sms", "not in writing",
+            "word of mouth", "verbally told", "told me verbally"
+        ))
+        _explicit_written = any(w in tl for w in (
+            "written notice", "formal letter", "signed notice", "notice in writing",
+            "letter from the landlord", "email notice"
+        ))
+        if _notice_context and _explicit_non_written:
             facts.append("notice_not_in_writing")
-        if any(w in tl for w in ("written", "letter", "email", "signed notice")):
+        if _notice_context and _explicit_written:
             facts.append("notice_in_writing")
         # Periodic tenancy
         if any(w in tl for w in ("periodic", "month to month", "week to week", "no fixed")):
             facts.append("tenancy_is_periodic")
-        # Notice periods — parse the actual day count rather than matching only
-        # the literal numbers 60/90/120, which left anything else (75 days,
-        # 100 days, etc.) unrecognised and forced the classifier LLM to guess
-        # the threshold arithmetically instead of just comparing two numbers.
-        if "notice" in tl:
-            notice_period_days_m = _re.search(r'(\d+)\s*days?\b', tl)
-            if notice_period_days_m:
-                if int(notice_period_days_m.group(1)) >= 90:
-                    facts.append("notice_period_at_least_90_days")
-                else:
-                    facts.append("notice_period_less_than_90_days")
+        # Notice periods — only parse a day count when the word "notice" is nearby
+        # (within 25 chars). Prevents e.g. "thousands of dollars" being read as a
+        # notice period for a lease-break question.
+        notice_period_days_m = _re.search(r'notice.{0,25}(\d+)\s*days?\b', tl) or \
+                               _re.search(r'(\d+)\s*days?\b.{0,15}notice', tl)
+        if notice_period_days_m:
+            if int(notice_period_days_m.group(1)) >= 90:
+                facts.append("notice_period_at_least_90_days")
+            else:
+                facts.append("notice_period_less_than_90_days")
         # Rent increase timing
         if _re.search(r'(rent|increas).{0,40}(again|twice|second|6 month|six month)', tl) or \
            _re.search(r'(again|twice|second).{0,40}(rent|increas)', tl):
@@ -455,7 +482,8 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         notice_days_m = _re.search(r'(\d+)\s*day', tl)
         if notice_days_m:
             _nc["days_notice_given"] = int(notice_days_m.group(1))
-        # Entry / inspection notice — format AND timing
+        # Entry / inspection notice — format AND timing. The user must BOTH
+        # describe entry/inspection AND say notice was absent or inadequate.
         _entry_context = any(w in tl for w in (
             "entered", "entry", "come in", "came in", "coming in", "walked in",
             "walk in", "let themselves in", "let himself in", "let herself in",
@@ -469,10 +497,11 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             "without notice", "no notice", "without giving notice", "without giving me",
             "without any notice", "didn't give notice", "didnt give notice",
             "did not give notice", "didn't get it", "didnt get it", "did not get it",
-            "never got", "never received", "didn't receive", "didnt receive",
-            "did not receive", "no warning", "any notice", "not giving me notice",
-            "text", "texted", "text message", "sms", "phone call", "called me",
-            "verbal", "oral", "told me", "emailed", "email", "facebook", "messenger",
+            "never got notice", "never received notice", "didn't receive notice",
+            "didnt receive notice", "did not receive notice", "no warning",
+            "no advance warning", "not giving me notice",
+            "text me to say", "text message saying", "emailed to say",
+            "phoned to say", "called to say", "verbal notice", "oral notice",
         ))
         if _entry_context and _non_written_notice:
             facts.append("entry_without_24_hours_notice")
@@ -496,14 +525,15 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("landlord_entry_insufficient_notice")
 
         # Showing the property to buyers while tenant still lives there implies
-        # entry without proper notice/consent.
+        # entry without proper notice/consent — but only if the user says they
+        # were not given notice.
         _buyers_entry = any(w in tl for w in (
             "showing it to buyers", "showing to buyers", "showing the property",
             "showing buyers around", "showing the house", "showing the unit",
             "bringing buyers", "bringing people through", "buyers coming",
         )) and any(w in tl for w in (
-            "while i still live", "while i'm still living", "while i live there",
-            "without notice", "no notice",
+            "without notice", "no notice", "didn't tell me", "didnt tell me",
+            "did not tell me", "never told me", "without asking",
         ))
         if _buyers_entry:
             facts.append("entry_without_24_hours_notice")
@@ -742,7 +772,11 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("employer_dismisses_employee_without_valid_reason")
 
     # ── Employment rights (wages, overtime, contracts) ─────────
-    if any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
+    # Gate the whole block on NOT having a strong tenancy signal. Prevents
+    # "Can I break my lease early without paying thousands?" being treated as
+    # an underpayment question because of the phrase "without paying".
+    if not _strong_tenancy and \
+       any(w in tl for w in ("unpaid", "not paid", "without pay", "working for free", "no pay",
                                "below minimum wage", "minimum wage", "award rate", "overtime",
                                "penalty rate", "public holiday", "underpay", "wage theft", "superannuation",
                                "super not paid", "contractor", "sham contract",
@@ -764,8 +798,14 @@ def _keyword_facts(text: str) -> Optional[Dict]:
                                "new contract", "sign a new contract", "sign a contract",
                                "takes away my entitlement", "take away my entitlement",
                                "make me permanent", "made permanent", "be made permanent")):
-        jurisdiction = "federal"
-        area = "employment_rights_federal"
+        # Do not let a loose employment-signal phrase like "without paying"
+        # override a clearly-tenancy question (e.g. "break my lease early
+        # without paying thousands"). Employment facts are still collected if
+        # the wording is unambiguously employment, but area/jurisdiction stay
+        # with the stronger tenancy signal.
+        if not _strong_tenancy:
+            jurisdiction = "federal"
+            area = "employment_rights_federal"
         # Accrued annual leave unpaid on termination is checked before the
         # generic underpayment trigger below, since "no payout for the leave
         # I never used" also matches the generic "no pay" wording — the more
@@ -837,6 +877,13 @@ def _keyword_facts(text: str) -> Optional[Dict]:
         if unpaid_training:
             facts.append("mandatory_training_performed_outside_paid_hours")
             facts.append("employer_requires_unpaid_mandatory_training")
+        # General "do I have to be paid for mandatory training?" — the user is
+        # asking the rule, not asserting the training was unpaid.
+        pay_for_training = any(w in tl for w in training_words) and \
+                           any(w in tl for w in ("paid", "pay", "payment", "compensated",
+                                                  "entitled", "owe me", "owed"))
+        if pay_for_training and not unpaid_training:
+            facts.append("employee_asks_about_pay_for_mandatory_training")
         if any(w in tl for w in ("casual", "casual worker", "casual employee", "casual staff")):
             facts.append("casual_employee_status")
         # Unilateral reduction of agreed hours (not a casual — a set-hours employee)
@@ -1206,13 +1253,19 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             facts.append("debt_older_than_6_years")
             jurisdiction = "SA"
             area = "debt_hardship_sa"
-        if any(w in tl for w in ("harass", "threaten", "midnight", "abuse", "coerce", "intimidat",
+        _harassment_described = any(w in tl for w in ("harass", "threaten", "midnight", "abuse", "coerce", "intimidat",
                                    "tell my employer", "contact my employer", "embarrass",
                                    "called my workplace", "called my work", "told my coworkers",
-                                   "told my colleagues", "told my co-workers")):
+                                   "told my colleagues", "told my co-workers"))
+        if _harassment_described:
             facts.append("debt_collector_uses_harassment_or_coercion")
             # Remove any assault facts that may have fired on "threatened" above
             facts[:] = [f for f in facts if f != "victim_caused_to_apprehend_immediate_unlawful_force"]
+        # General rights question about debt collectors — no specific harassment described.
+        if any(w in tl for w in ("debt collector", "debt collection", "collection agency")) and \
+           any(w in tl for w in ("rights", "what can they", "what can i", "allowed to", "legally")) and \
+           not _harassment_described:
+            facts.append("debtor_asks_about_collection_call_rights")
         if any(w in tl for w in ("bankrupt", "bankruptcy")):
             facts.append("debt_exceeds_bankruptcy_threshold")
             if any(w in tl for w in ("child support", "court fine", "fine")):
@@ -1915,7 +1968,17 @@ def explain_outcome(
     if cache_key in _explain_cache:
         return _explain_cache[cache_key]
 
-    if _is_question(user_input):
+    if outcome.endswith("_clarification_needed"):
+        verdict_instruction = (
+            "Do not answer Yes or No. Explain that decisive facts are missing, list exactly what "
+            "you need to know, and ask the user for those details."
+        )
+    elif outcome.endswith("_may_be_eligible"):
+        verdict_instruction = (
+            "Open with a provisional statement: 'You may meet the initial screen, but this is not a final answer.' "
+            "Then list the other criteria that still need to be checked."
+        )
+    elif _is_question(user_input):
         verdict_instruction = "Start with Yes or No. Then one plain sentence saying what that means for them."
     elif computed.get("overage"):
         verdict_instruction = (

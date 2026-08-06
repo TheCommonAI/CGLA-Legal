@@ -350,10 +350,13 @@ class LegalCausalGraph:
         "_despite_sale",             # tenancy_continues_despite_sale
         "_without_written_agreement", # tenancy_valid_without_written_agreement
         "_rule_explained",           # general "what's the rule" answers (payment cutoffs, deadlines)
+        "_in_breach",               # landlord_in_breach and similar intermediate-but-terminal outcomes
         "_excluded_from_acl",        # private/non-business sales fall outside consumer guarantees
         "_special_circumstances_required", # reversed bail presumption (DV intervention order breach)
         "_may_be_reasonable",           # public holiday work request may be reasonable under the NES
         "_is_an_offence",               # refusing a compulsory breath/drug test
+        "_needed",                      # decisive facts missing — the system should ask, not conclude (clarification_needed)
+        "_may_be_eligible",             # provisional eligibility screens (e.g. legal aid)
     )
 
     def _is_terminal_outcome(self, node: str) -> bool:

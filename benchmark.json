@@ -534,9 +534,9 @@
     "id": "LA001",
     "domain": "legal_aid",
     "question": "I earn $800 per week and have minimal savings. My landlord is taking me to SACAT. Can I get legal aid?",
-    "expected_outcome": "legal_aid_eligible",
+    "expected_outcome": "legal_aid_may_be_eligible",
     "expected_jurisdiction": "SA",
-    "notes": "Income below threshold + tenancy matter = eligible (legal_aid_eligible is the terminal node reached via conjunction gate)"
+    "notes": "Income below threshold + tenancy matter passes a provisional screen only; Legal Aid SA also applies a merits test and a precise disposable-income/assets test this tool does not assess"
   },
   {
     "id": "LA002",
@@ -550,9 +550,9 @@
     "id": "LA003",
     "domain": "legal_aid",
     "question": "I have no income and am facing criminal charges. Am I eligible for legal aid?",
-    "expected_outcome": "legal_aid_eligible",
+    "expected_outcome": "legal_aid_may_be_eligible",
     "expected_jurisdiction": "SA",
-    "notes": "Criminal matters within scope; no income clears means test; terminal node is legal_aid_eligible"
+    "notes": "Criminal matters within scope and no income clears a provisional means screen; Legal Aid SA also applies a merits test and a precise disposable-income/assets test this tool does not assess"
   },
 
   // ── SOCIAL SECURITY / CENTRELINK (FEDERAL) ───────────────────────────────────
