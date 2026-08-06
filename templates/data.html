@@ -1,282 +1,69 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-  <meta charset="UTF-8">
-  <meta name="theme-color" content="#282624">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23282624'/%3E%3Ctext x='32' y='45' font-family='Georgia,serif' font-size='38' fill='%23EDE9E1' text-anchor='middle'%3E%C2%A7%3C/text%3E%3C/svg%3E">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Coverage &amp; Benchmarks — CGLA-Legal</title>
-  <style>
-    @font-face {
-      font-family: 'Wild Pines Park';
-      src: url('/static/fonts/WildPinesPark-Regular.woff2') format('woff2'),
-           url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
-      font-weight: 400; font-style: normal; font-display: block;
-    }
-    @font-face {
-      font-family: 'Notemakers Mark';
-      src: url('/static/fonts/NotemakersMark-Regular.woff2') format('woff2'),
-           url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
-      font-weight: 400; font-style: normal; font-display: block;
-    }
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    :root {
-      --ink: #282624; --paper: #EDE9E1;
-      --accent: #92B4C8;
-      --good: #8fbf8f;
-      --font-display: 'Wild Pines Park', Georgia, serif;
-      --font-body: 'Notemakers Mark', Georgia, serif;
-      --font-mono: 'SF Mono', 'Fira Code', monospace;
-    }
-    html { font-size: 17px; -webkit-font-smoothing: antialiased; }
-    body { background: var(--ink); color: var(--paper); font-family: var(--font-body); min-height: 100vh; }
-    header {
-      display: flex; align-items: center; gap: 1.25rem;
-      padding: 0 2rem; height: 4.5rem;
-      border-bottom: 1px solid rgba(237,233,225,0.10);
-    }
-    .nav-wordmark { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: -0.025em; color: var(--paper); text-decoration: none; }
-    .nav-beta { font-size: 0.75em; color: rgba(237,233,225,0.4); }
-    .nav-links {
-      display: flex; align-items: center; gap: 0.6rem; margin-left: auto;
-    }
-    .back-link, .nav-status-link, .nav-about-link {
-      font-family: var(--font-body); font-size: 0.8rem; color: rgba(237,233,225,0.4);
-      text-decoration: none; border: 1px solid rgba(237,233,225,0.15);
-      padding: 0.25rem 0.6rem; border-radius: 2px;
-      white-space: nowrap;
-    }
-    .back-link:hover, .nav-status-link:hover, .nav-about-link:hover { color: var(--paper); border-color: rgba(237,233,225,0.4); }
-    main { max-width: 760px; margin: 0 auto; padding: 3rem 2rem 5rem; }
-    h1 { font-family: var(--font-display); font-size: 2rem; font-weight: 400; letter-spacing: -0.02em; margin-bottom: 0.4rem; }
-    .tagline { font-family: var(--font-body); color: rgba(237,233,225,0.5); font-size: 0.88rem; letter-spacing: 0.04em; text-transform: uppercase; margin-bottom: 2.5rem; }
-    h2 { font-family: var(--font-body); font-size: 0.78rem; font-weight: 400; letter-spacing: 0.08em;
-         text-transform: uppercase; color: rgba(237,233,225,0.45);
-         margin: 2.5rem 0 0.85rem; border-bottom: 1px solid rgba(237,233,225,0.08); padding-bottom: 0.4rem; }
-    h3 { font-family: var(--font-body); font-size: 0.95rem; color: var(--paper); margin: 1.6rem 0 0.6rem; }
-    p { line-height: 1.75; margin-bottom: 1rem; color: rgba(237,233,225,0.85); font-size: 0.97rem; }
-    ul { padding-left: 1.4rem; margin-bottom: 1rem; }
-    li { line-height: 1.75; margin-bottom: 0.4rem; color: rgba(237,233,225,0.85); font-size: 0.97rem; }
-    .pipeline {
-      font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.7;
-      background: rgba(237,233,225,0.04); border: 1px solid rgba(237,233,225,0.14);
-      border-radius: 3px; padding: 1.1rem 1.4rem; margin: 1rem 0 1.5rem;
-      color: rgba(237,233,225,0.78); overflow-x: auto; white-space: pre;
-    }
-    .table-wrap { overflow-x: auto; margin-bottom: 1rem; }
-    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
-    th, td { text-align: left; padding: 0.5rem 0.8rem; white-space: nowrap; }
-    th:first-child, td:first-child { white-space: normal; }
-    thead th {
-      font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
-      color: rgba(237,233,225,0.45); font-weight: 400;
-      border-bottom: 1px solid rgba(237,233,225,0.18);
-    }
-    tbody td { color: rgba(237,233,225,0.85); border-bottom: 1px solid rgba(237,233,225,0.06); }
-    tbody tr:last-child td { border-bottom: none; }
-    td.num, th.num { font-family: var(--font-mono); }
-    tr.highlight td { color: var(--paper); }
-    tr.highlight td:last-child, td.good { color: var(--good); }
-    .callout {
-      background: rgba(237,233,225,0.04); border: 1px solid rgba(237,233,225,0.14);
-      border-left: 3px solid var(--accent);
-      border-radius: 3px; padding: 1.1rem 1.4rem; margin: 1.2rem 0;
-      font-style: normal;
-    }
-    .callout p { margin-bottom: 0; font-size: 0.95rem; }
-    .callout p + p { margin-top: 0.6rem; }
-    code {
-      font-family: var(--font-mono); font-size: 0.85em;
-      background: rgba(237,233,225,0.08); padding: 0.1em 0.35em; border-radius: 2px;
-    }
-    .contact { color: var(--accent); text-decoration: none; }
-    .contact:hover { text-decoration: underline; }
-  </style>
-</head>
-<body>
-<header>
-  <span class="nav-wordmark">CGLA-Legal. <span class="nav-beta">(Beta)</span></span>
-  <div class="nav-links">
-    <a href="/about" class="nav-about-link">About</a>
-    <a href="https://common-cgla-uptime.up.railway.app/status/uptime" class="nav-status-link" target="_blank" rel="noopener">Status</a>
-    <a href="/" class="back-link">← Back</a>
-  </div>
-</header>
-<main>
-  <h1>Coverage &amp; Benchmarks</h1>
-  <p class="tagline">What's actually modelled, and how it's actually tested.</p>
+{% extends "_base.html" %}
+{% block title %}Coverage &amp; Benchmarks — CGLA-Legal{% endblock %}
 
-  <p>This page is the data behind the tool — the same numbers from the project's technical
-  README, laid out for anyone reading rather than running the code. Nothing here is
-  marketing copy: where the system is thin, it says so.</p>
+{% block content %}
+  <h1>What it knows, and what it won't guess</h1>
+  <p class="tagline">{{ b.held_out_total }} held-out questions &middot; {{ b.as_at }}</p>
 
-  <h2>How it works</h2>
-  <p>All legal reasoning is deterministic traversal of a temporally-bounded causal graph.
-  The LLM is only used to extract facts from plain English and to narrate the graph's
-  outcome afterwards — it never decides what the law says.</p>
-  <div class="pipeline">Question (+ user's state)
-  │
-  ├─ jurisdiction guard      ← non-SA state + SA-law matter → fail safe (outside scope)
-  ├─ keyword pre-pass        ← regex/arithmetic, 0ms, no LLM
-  │     └─ graph traversal → statute-cited outcome
-  └─ constrained LLM step    ← selects facts from the graph's own vocabulary only
-        └─ graph traversal → statute-cited outcome, or outside scope</div>
-  <p>Every edge in the graph carries a confidence score, a jurisdiction, a validity window,
-  and (where verified) the exact statute section it comes from. See the
-  <a href="/about" class="contact">verification badge</a> shown on each answer for how
-  "verified" versus "indicative" is graded.</p>
+  <p class="lede">The model here is an {{ b.our_params }} open-weight language model, but it is not doing the legal reasoning. It turns your question into facts and turns the graph's conclusion back into a sentence. The reasoning itself is deterministic traversal of {{ edges }} statute-grounded rules.</p>
 
-  <h2>Coverage — modelled in depth</h2>
-  <p>Multiple rules per area, several reachable outcomes each. "Edges" is the number of
-  legal rules modelled; "outcomes" is the number of distinct answers reachable.</p>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Area</th><th class="num">Edges</th><th class="num">Outcomes</th></tr></thead>
-      <tbody>
-        <tr><td>Residential tenancy (SA)</td><td class="num">23</td><td class="num">15</td></tr>
-        <tr><td>Employment / unfair dismissal (federal)</td><td class="num">23</td><td class="num">14</td></tr>
-        <tr><td>Wills &amp; estates (SA)</td><td class="num">17</td><td class="num">9</td></tr>
-        <tr><td>Workers compensation (SA)</td><td class="num">13</td><td class="num">10</td></tr>
-        <tr><td>Criminal (SA)</td><td class="num">13</td><td class="num">11</td></tr>
-        <tr><td>Consumer rights (ACL)</td><td class="num">11</td><td class="num">5</td></tr>
-        <tr><td>Equal opportunity (SA)</td><td class="num">11</td><td class="num">10</td></tr>
-        <tr><td>Social security (federal)</td><td class="num">11</td><td class="num">9</td></tr>
-        <tr><td>Legal aid (SA)</td><td class="num">11</td><td class="num">1</td></tr>
-        <tr><td>Family violence / intervention orders (SA)</td><td class="num">8</td><td class="num">4</td></tr>
-        <tr><td>Debt &amp; hardship (federal)</td><td class="num">8</td><td class="num">7</td></tr>
-        <tr><td>Commercial leases (SA)</td><td class="num">8</td><td class="num">5</td></tr>
-      </tbody>
-    </table>
+  <div class="scorecard">
+    <div class="sc-row sc-head">
+      <span></span>
+      <span style="text-align:right">This system</span>
+      <span style="text-align:right">{{ b.rival_name }}</span>
+    </div>
+    <div class="sc-row">
+      <span class="sc-label">In-scope answered correctly</span>
+      <span class="sc-val">{{ b.in_scope_correct }}/{{ b.in_scope_total }}</span>
+      <span class="sc-val">{{ b.rival_in_scope }}/{{ b.in_scope_total }}</span>
+    </div>
+    <div class="sc-row key">
+      <span class="sc-label">Out-of-scope correctly refused</span>
+      <span class="sc-val ours">{{ b.out_of_scope_correct }}/{{ b.out_of_scope_total }}</span>
+      <span class="sc-val">{{ b.rival_out_of_scope }}/{{ b.out_of_scope_total }}</span>
+    </div>
+    <div class="sc-row">
+      <span class="sc-label">Model size</span>
+      <span class="sc-val">{{ b.our_params }}</span>
+      <span class="sc-val">undisclosed</span>
+    </div>
   </div>
 
-  <h3>Single-question coverage — treat as stubs</h3>
-  <p>These answer one common question well and are not general coverage of the area.</p>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Area</th><th class="num">Edges</th><th>The question it answers</th></tr></thead>
-      <tbody>
-        <tr><td>Family law (federal)</td><td class="num">2</td><td>De facto duration; divorce without consent</td></tr>
-        <tr><td>Long service leave (SA)</td><td class="num">1</td><td>Do I qualify?</td></tr>
-        <tr><td>Public holidays (federal)</td><td class="num">3</td><td>Can my employer make me work one? Am I paid for it if I don't work? Am I owed anything with no ordinary hours that day (e.g. casual not rostered)?</td></tr>
-        <tr><td>Road traffic testing (SA)</td><td class="num">1</td><td>Can I refuse a breath/drug test?</td></tr>
-        <tr><td>Police questioning (SA)</td><td class="num">1</td><td>Must I answer police questions?</td></tr>
-        <tr><td>Neighbour trees (SA)</td><td class="num">1</td><td>Can I cut overhanging branches?</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p>Even the deeper areas are partial — 23 edges does not model the whole Residential
-  Tenancies Act 1995 (SA), it models the most common disputes under it. Anything not
-  modelled returns "outside scope" rather than a guess.</p>
+  <p class="sc-note">On covered questions the frontier model is slightly ahead. On the {{ b.out_of_scope_total }} questions outside the graph it answered every one anyway — confidently and wrongly. This system declined all {{ b.out_of_scope_total }}. For someone who can't afford a lawyer, the expensive failure is a confident wrong answer, so that row is the product.</p>
 
   <div class="callout">
-    <p><strong>Deliberately out of scope</strong>, and refused rather than guessed at:
-    intellectual property, medical negligence, immigration, tax, defamation, traffic
-    penalties, and motor-accident personal injury (a separate CTP scheme from workers
-    compensation).</p>
-  </div>
-  <p>State-specific matters are answered for <strong>SA only</strong> — the app asks the
-  user's state and refuses to apply SA law to another state's facts. Federal matters
-  apply Australia-wide.</p>
-
-  <h2>Benchmarks — generalisation (the number that counts)</h2>
-  <p>53 questions worded the way people actually type them ("am i allowed to say no to a
-  breatho"), anchored to outcomes already verified in the main benchmark, plus 7
-  out-of-scope negatives so recall gains can't be bought with false positives. Measured
-  on the deployed configuration — llama-3.1-8b-instruct, no embeddings.</p>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Extraction path</th><th class="num">Overall</th><th class="num">In-scope recall (46)</th><th class="num">Out-of-scope refused (7)</th></tr></thead>
-      <tbody>
-        <tr><td>Keyword matching only</td><td class="num">29/53 (55%)</td><td class="num">22</td><td class="num">7/7</td></tr>
-        <tr class="highlight"><td>+ entailment (shipped)</td><td class="num">42/53 (79%)</td><td class="num">35</td><td class="num">7/7</td></tr>
-      </tbody>
-    </table>
+    <p><strong>Why the size comparison is the wrong story.</strong> The 8B model is not trying to be a smaller version of Claude Sonnet. It is a language interface wrapped around a rule graph. The legal reasoning lives in the graph, not the weights — so the question is not "how big is your model?" but "how checkable is your reasoning?"</p>
   </div>
 
-  <h3>Retrieval and model variants, same suite</h3>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Retrieval</th><th>Model</th><th class="num">Overall</th><th class="num">Recall (46)</th><th class="num">Out-of-scope (7)</th></tr></thead>
-      <tbody>
-        <tr class="highlight"><td>LLM router</td><td>llama-3.1-8b (production)</td><td class="num">42/53 (79%)</td><td class="num">35</td><td class="num">7/7</td></tr>
-        <tr><td>Embeddings</td><td>llama-3.1-8b</td><td class="num">44/53 (83%)</td><td class="num">37</td><td class="num">7/7</td></tr>
-        <tr><td>LLM router</td><td>kimi-k2.7</td><td class="num">47/53 (89%)</td><td class="num">40</td><td class="num">7/7</td></tr>
-        <tr><td>Embeddings</td><td>kimi-k2.7</td><td class="num">49/53 (93%)</td><td class="num">42</td><td class="num">7/7</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p>Embeddings are worth roughly two questions end-to-end: retrieval only has to place
-  the right fact somewhere in the ~18-item shortlist, and the entailment stage doesn't
-  care about its rank.</p>
+  <h2>Why it can refuse</h2>
+  <div class="pipeline">question &rarr; extract facts &rarr; traverse the graph &rarr; cite the statute</div>
+  <p>The law lives in a graph of {{ edges }} rules across {{ acts }} Acts, each carrying the provision it came from. The model turns your words into facts and the result into a sentence; it never decides the law. If the facts don't reach an outcome, there is no answer to give &mdash; so it says so instead of inventing one.</p>
 
-  <div class="callout">
-    <p><strong>Every remaining failure is a refusal, not a wrong answer.</strong>
-    Out-of-scope precision held at 7/7 in every configuration tested, including
-    deliberately weak models. For a legal tool, that is the direction errors should
-    fall.</p>
+  <h2>Deepest areas</h2>
+  <div class="bars">
+    {% for act, n in deep %}
+    <div class="bar-row">
+      <span class="bar-label">{{ act }}</span>
+      <span class="bar-n">{{ n }}</span>
+      <span class="bar-track" title="{{ act }} — {{ n }} rules">
+        <span class="bar-fill" style="width: {{ (n / max_depth * 100) | round(1) }}%"></span>
+      </span>
+    </div>
+    {% endfor %}
   </div>
 
-  <h2>Coverage — canonical phrasing</h2>
-  <p>These questions are phrased to match the keyword rules, so this measures coverage of
-  the causal graph, <strong>not</strong> accuracy on unseen phrasing — the generalisation
-  table above is the one to quote for that.</p>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>Suite</th><th class="num">Score</th></tr></thead>
-      <tbody>
-        <tr><td>Graph benchmark (92 Qs, 18 domains, incl. safety guards)</td><td class="num good">92/92</td></tr>
-        <tr><td>Real-world colloquial suite (75 Qs)</td><td class="num good">75/75</td></tr>
-      </tbody>
-    </table>
-  </div>
+  <h2>Thinnest areas &mdash; {{ thin | length }}</h2>
+  <p>These answer the obvious question and little else. They're listed because a coverage page that hides its gaps isn't data. They're also the build order.</p>
+  <p class="thin-list">
+    {% for act, n in thin %}{{ act }} <span class="c">{{ n }}</span>{% if not loop.last %} &middot; {% endif %}{% endfor %}
+  </p>
 
-  <h2>Comparison to raw LLMs — calibration, not capability</h2>
-  <p>Same 53 colloquial questions, graded by a neutral third-party judge
-  (google/gemini-2.5-flash — deliberately not one of the models under test).</p>
-  <div class="table-wrap">
-    <table>
-      <thead><tr><th>System</th><th class="num">In-scope, like-for-like (46)</th><th class="num">Out-of-scope refused (7)</th></tr></thead>
-      <tbody>
-        <tr><td>Claude Sonnet 4.5, no graph</td><td class="num">40 (87%)</td><td class="num">0/7</td></tr>
-        <tr><td>Claude Haiku 4.5, no graph</td><td class="num">39 (85%)</td><td class="num">0/7</td></tr>
-        <tr class="highlight"><td>This system — 8B + graph</td><td class="num">35 (76%)</td><td class="num good">7/7</td></tr>
-      </tbody>
-    </table>
-  </div>
-  <p><strong>Claude answers more legal questions correctly than we do.</strong> Sonnet
-  gets 40 of 46 where we get 35, and Haiku — far cheaper than Sonnet — also beats us. We
-  do not claim a small model outperforms a frontier model at legal reasoning. It does
-  not.</p>
-  <p><strong>Claude answered 7 out of 7 questions that were outside its competence. This
-  system refused 7 out of 7.</strong> Both Claude models confidently answered
-  immigration, tax, defamation, medical negligence, intellectual property, parking
-  fines, and motor-accident injury questions — with no signal that any of it fell
-  outside safe bounds. For someone acting on the answer, a confident wrong one is worse
-  than a referral to a community legal centre.</p>
-
-  <div class="callout">
-    <p>Claude knows more law. It doesn't know where the law stops.</p>
-    <p>This system answers less, cites everything, and refuses the rest.</p>
-  </div>
-
-  <p>Every answer here carries the statute citation its graph edge was seeded with,
-  because the reasoning is a deterministic traversal of curated law rather than model
-  recall. The LLM extracts facts and phrases the reply; it never decides the outcome.</p>
-
-  <h2>Caveats</h2>
+  <h2>Before you quote these numbers</h2>
   <ul>
-    <li>The entailment path is not fully deterministic despite temperature 0.0 — the same
-    question can resolve differently between runs. A single-question difference is
-    noise, not a regression.</li>
-    <li>53 questions is a small suite. Differences of one or two are noise.</li>
-    <li>Legal reasoning itself is deterministic — traversal over the graph. The LLM only
-    extracts facts and phrases the answer; it never decides the law, and every answer
-    carries the statute citation the edge was seeded with.</li>
+    <li>Held-out means these {{ b.held_out_total }} questions were never used to build or tune the system. They're kept separate on purpose.</li>
+    <li>{{ b.held_out_total }} questions is a small suite. A difference of one or two is noise.</li>
+    <li>Most rules are marked <em>indicative</em>: the citation is recorded but not yet checked line by line against the authorised Act. That work is under way.</li>
+    <li>South Australian and federal law only. Ask about another state and it will decline rather than guess.</li>
   </ul>
-
-  <h2>Built by</h2>
-  <p>CGLA-Legal is a research project by the Common. Team. Questions about the data on
-  this page: <a href="mailto:hello@commonai.com.au" class="contact">hello@commonai.com.au</a>.</p>
-</main>
-</body>
-</html>
+{% endblock %}

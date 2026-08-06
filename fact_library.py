@@ -264,11 +264,29 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
                "is it compulsory to turn up on a public holiday"],
     },
     "employee_asks_if_paid_for_public_holiday_not_worked": {
-        "desc": "An employee who NORMALLY works on the day of the week the public holiday fell on is asking whether they still get paid for it despite not working — this is the case where payment IS owed, because the day is one of their ordinary rostered/scheduled hours.",
+        # The statutory default lives HERE, in the fact it defaults TO. It used to be
+        # stated only inside employee_has_no_ordinary_hours_on_public_holiday's
+        # description as a cross-reference ("...use X instead"). The entailment judge
+        # scores each candidate on its own, so it read this fact's precondition
+        # ("NORMALLY works that day"), found the user had not said that, and selected
+        # nothing at all — E008 returned outside_scope on the production config while
+        # passing on the dev config. A default the judge only sees while evaluating a
+        # DIFFERENT hypothesis is a default it cannot apply.
+        "desc": "An employee is asking whether they are still paid for a public holiday "
+                "they did not work. This is the DEFAULT case and payment IS owed: under the "
+                "NES an employee is paid at their base rate for the ordinary hours they "
+                "would have worked on that day. Select this whenever someone asks about pay "
+                "for a public holiday they had off, EVEN IF they do not say whether they "
+                "normally work that day — do not require them to state their roster. Only "
+                "prefer employee_has_no_ordinary_hours_on_public_holiday if the user "
+                "explicitly says they are casual or part-time AND explicitly says that day "
+                "is not one they work.",
         "eg": ["do i still get my normal wage for a day i had off for the holiday, i was rostered on that day",
                "does the business have to pay me for good friday even though i wasnt in, i usually work fridays",
                "my regular shift is boxing day every year, do i lose that days money by not working it",
-               "whats owed to me for a gazetted day i didnt end up working, its normally one of my rostered days"],
+               "whats owed to me for a gazetted day i didnt end up working, its normally one of my rostered days",
+               "the office shut for the holiday and i wasnt in, am i out of pocket",
+               "i had the gazetted day off, does that come out of my pay"],
     },
     "employee_has_no_ordinary_hours_on_public_holiday": {
         "desc": "The public holiday fell on a day this employee would NOT have worked anyway, regardless of the holiday — e.g. a casual who explicitly says they weren't rostered that day, or a part-timer who explicitly says their fixed work days don't include that day of the week. Select this ONLY if the user explicitly states they are casual/part-time AND explicitly states they were not rostered or don't work that day of the week. If the user just says they had the day off / didn't work it, WITHOUT stating why or their employment pattern, that is NOT this fact — use employee_asks_if_paid_for_public_holiday_not_worked instead, since the default NES position is that payment is owed.",

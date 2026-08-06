@@ -215,7 +215,23 @@ def main():
     parser.add_argument("--classifier-only", action="store_true", help="Skip keyword pre-pass, force constrained classifier path")
     parser.add_argument("--entailment", action="store_true", help="Skip keyword pre-pass, use knowledge-grounded entailment extractor")
     parser.add_argument("--file", default="benchmark.json", help="Benchmark JSON file to run (default: benchmark.json)")
+    parser.add_argument("--embeddings", action="store_true",
+                        help="Use the sentence-transformers retrieval path. This is a DEV "
+                             "accelerator only — the production slim image has no "
+                             "sentence-transformers, so leave this off to measure what "
+                             "production actually does.")
     args = parser.parse_args()
+
+    # Default to the PRODUCTION retrieval path.
+    #
+    # This used to inherit whatever the dev machine had installed, which meant the
+    # canonical benchmark silently measured a config that does not ship. E008 read
+    # 94/94 locally while failing in production for exactly that reason: the dev box
+    # had sentence-transformers, the Railway image does not, and the two retrieval
+    # backends disagreed. A benchmark that flatters the dev box is worse than none.
+    if not args.embeddings:
+        os.environ["ENTAILMENT_NO_EMBEDDINGS"] = "1"
+    print(f"  retrieval: {'embeddings (DEV ONLY)' if args.embeddings else 'LLM router (production)'}")
 
     benchmark_path = os.path.join(os.path.dirname(__file__), args.file)
     items = load_benchmark(benchmark_path)

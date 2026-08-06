@@ -21,3 +21,29 @@ graph_lint.py
 tests/
 CLAUDE.md
 README.md
+
+# Seed-time extraction tooling — never runs in production, and shipping it puts
+# dev-only network paths and prompts inside the serving image.
+extract_edges.py
+triage_edges.py
+scenario_benchmark.py
+llm_backend.py
+verify_citations.py
+audit_citations.py
+harvest_keyword_data.py
+paraphrase_robustness.py
+extraction_metrics.jsonl
+edge_queue*.json
+review_queue*.json
+citation_verification.json
+sources/
+
+# Held-out test set. benchmark.json is already excluded; this one is the metric
+# that only stays meaningful while it is not shipped or scraped.
+paraphrase_benchmark.json
+run_paraphrase_benchmark.py
+benchmark_history.jsonl
+benchmark_v2.json
+holdout_benchmark_draft.json
+scenario_benchmark.json
+scenario_benchmark_results.jsonl

@@ -142,11 +142,17 @@ def seed_legal_priors() -> List[Dict]:
             "effect": "rent_increase_invalid",
             "condition": "rent_increase",
             "confidence": 0.92,
-            "provenance": "prior_knowledge",
+            # Was cited to s.55A, which does not exist in the Act (sections run
+            # 53, 54, 55, 56, 57). The 12-month minimum interval sits in s.55(2)(c),
+            # the same paragraph as the 60-day notice requirement. Caught 2026-08-04
+            # by resolving every graph citation against sources/.
+            "provenance": "statute_checked",
             "valid_from": "2013-01-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.55A",
+            "source": ("Residential Tenancies Act 1995 (SA) s.55(2)(c) — rent increase "
+                       "must take effect at least 12 months after the agreement or the "
+                       "last increase"),
         },
         {
             "cause": "bond_exceeds_4_weeks_rent",

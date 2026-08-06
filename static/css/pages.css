@@ -1,0 +1,169 @@
+/* ============================================================================
+   pages.css — the shared system for CGLA-Legal's content pages
+   (/about, /data, /share). The chat surface at / uses app.css.
+
+   WHY THIS FILE EXISTS
+   Every content page used to carry its own <style> block re-declaring the same
+   palette under different names — --ink here, --ink-charcoal there — so the
+   pages drifted apart with every edit. Tokens below use app.css's canonical
+   names. If you change a value in one, change it in the other.
+   ========================================================================= */
+
+@font-face {
+  font-family: 'Wild Pines Park';
+  src: url('/static/fonts/WildPinesPark-Regular.woff2') format('woff2'),
+       url('/static/fonts/WildPinesPark-Regular.woff') format('woff');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Notemakers Mark';
+  src: url('/static/fonts/NotemakersMark-Regular.woff2') format('woff2'),
+       url('/static/fonts/NotemakersMark-Regular.woff') format('woff');
+  font-weight: 400; font-style: normal; font-display: swap;
+}
+
+:root {
+  --ink-charcoal:      #282624;
+  --ink-charcoal-deep: #1F1D1B;
+  --paper-warm:        #EDE9E1;
+  --paper-warm-72:     rgba(237,233,225,0.72);
+  --paper-warm-45:     rgba(237,233,225,0.45);
+  --paper-warm-12:     rgba(237,233,225,0.12);
+  --paper-warm-06:     rgba(237,233,225,0.06);
+  --accent-blue:       #92B4C8;
+  /* Status only — never a second data series. #92B4C8 and #8fbf8f fail as a
+     categorical pair (normal-vision ΔE 9.7, under the 15 floor), so charts use
+     one hue and encode grouping by position and label instead. */
+  --good:              #8fbf8f;
+  --font-display: 'Wild Pines Park', Georgia, serif;
+  --font-body:    'Notemakers Mark', Georgia, serif;
+  --font-mono:    'SF Mono', 'Fira Code', monospace;
+  --nav-h: 4.5rem;
+  --measure: 62ch;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { font-size: 17px; -webkit-font-smoothing: antialiased; scroll-behavior: smooth; }
+body {
+  background: var(--ink-charcoal);
+  color: var(--paper-warm);
+  font-family: var(--font-body);
+  min-height: 100vh;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
+
+/* Paper grain — carried over from the chat surface so the pages feel like one
+   artefact rather than a site with a separate documents section. */
+.grain {
+  position: fixed; inset: 0; pointer-events: none; z-index: 1; opacity: 0.06;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='3'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+header {
+  display: flex; align-items: center; gap: 1.25rem;
+  padding: 0 2rem; height: var(--nav-h);
+  border-bottom: 1px solid var(--paper-warm-12);
+  position: relative; z-index: 2;
+}
+.nav-wordmark { font-family: var(--font-display); font-size: 1.25rem; letter-spacing: -0.025em;
+                color: var(--paper-warm); text-decoration: none; }
+.nav-beta { font-size: 0.75em; color: var(--paper-warm-45); }
+.nav-links { display: flex; align-items: center; gap: 0.6rem; margin-left: auto; }
+.nav-links a {
+  font-size: 0.8rem; color: var(--paper-warm-45); text-decoration: none;
+  border: 1px solid var(--paper-warm-12); padding: 0.25rem 0.6rem; border-radius: 2px;
+  white-space: nowrap; transition: color .15s, border-color .15s;
+}
+.nav-links a:hover { color: var(--paper-warm); border-color: var(--paper-warm-45); }
+:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: 2px; }
+
+/* ── Type ───────────────────────────────────────────────────────────────── */
+main { max-width: 760px; margin: 0 auto; padding: 3.5rem 2rem 5rem; position: relative; z-index: 2; }
+h1 { font-family: var(--font-display); font-size: 2.1rem; font-weight: 400;
+     letter-spacing: -0.02em; margin-bottom: 0.45rem; }
+.tagline { color: var(--paper-warm-45); font-size: 0.85rem; letter-spacing: 0.05em;
+           text-transform: uppercase; margin-bottom: 2.5rem; }
+h2 { font-size: 0.76rem; font-weight: 400; letter-spacing: 0.09em; text-transform: uppercase;
+     color: var(--paper-warm-45); margin: 2.75rem 0 0.9rem;
+     border-bottom: 1px solid var(--paper-warm-06); padding-bottom: 0.4rem; }
+h3 { font-size: 0.95rem; color: var(--paper-warm); margin: 1.6rem 0 0.6rem; }
+p  { line-height: 1.75; margin-bottom: 1rem; color: var(--paper-warm-72);
+     font-size: 0.97rem; max-width: var(--measure); }
+ul { padding-left: 1.35rem; margin-bottom: 1rem; max-width: var(--measure); }
+li { line-height: 1.75; margin-bottom: 0.45rem; color: var(--paper-warm-72); font-size: 0.97rem; }
+strong { color: var(--paper-warm); }
+code { font-family: var(--font-mono); font-size: 0.85em;
+       background: rgba(237,233,225,0.08); padding: 0.1em 0.35em; border-radius: 2px; }
+a.contact { color: var(--accent-blue); text-decoration: none; }
+a.contact:hover { text-decoration: underline; }
+.lede { font-size: 1.06rem; color: var(--paper-warm); line-height: 1.7; }
+
+/* ── Scorecard — the signature element ──────────────────────────────────────
+   The page's whole argument is one row of this table: both systems answer
+   in-scope questions about equally well, and only one of them declines the
+   questions it cannot answer. So the refusal row is set larger, in the status
+   colour, and everything else is deliberately quiet around it. */
+.scorecard { border: 1px solid var(--paper-warm-12); border-radius: 3px;
+             margin: 0 0 1.75rem; overflow: hidden; }
+.sc-row { display: grid; grid-template-columns: 1fr 7rem 7rem; align-items: baseline;
+          gap: 0.5rem; padding: 0.85rem 1.15rem; border-bottom: 1px solid var(--paper-warm-06); }
+.sc-row:last-child { border-bottom: none; }
+.sc-head { background: rgba(237,233,225,0.03); }
+.sc-head span { font-size: 0.72rem; letter-spacing: 0.07em; text-transform: uppercase;
+                color: var(--paper-warm-45); }
+.sc-label { font-size: 0.92rem; color: var(--paper-warm-72); }
+.sc-val { font-family: var(--font-mono); font-size: 1.05rem; color: var(--paper-warm); text-align: right; }
+.sc-row.key { background: rgba(143,191,143,0.06); padding-top: 1.15rem; padding-bottom: 1.15rem; }
+.sc-row.key .sc-label { color: var(--paper-warm); font-size: 1rem; }
+.sc-row.key .sc-val { font-size: 1.6rem; }
+.sc-row.key .sc-val.ours { color: var(--good); }
+.sc-note { font-size: 0.83rem; color: var(--paper-warm-45); margin: -0.9rem 0 2rem;
+           max-width: var(--measure); line-height: 1.6; }
+
+/* ── Depth bars — single-series magnitude, one hue ───────────────────────── */
+.bars { margin: 0.4rem 0 1.25rem; }
+.bar-row { display: grid; grid-template-columns: 1fr 2.6rem; align-items: center;
+           gap: 0.75rem; padding: 0.3rem 0; }
+.bar-label { font-size: 0.88rem; color: var(--paper-warm-72); }
+.bar-n { font-family: var(--font-mono); font-size: 0.84rem; color: var(--paper-warm-45); text-align: right; }
+.bar-track { grid-column: 1 / -1; height: 6px; background: var(--paper-warm-06);
+             border-radius: 4px; overflow: hidden; }
+.bar-fill { display: block; height: 100%; background: var(--accent-blue); border-radius: 0 4px 4px 0; }
+.thin-list { font-size: 0.9rem; color: var(--paper-warm-72); line-height: 2; max-width: var(--measure); }
+.thin-list .c { font-family: var(--font-mono); color: var(--paper-warm-45); }
+
+/* ── Misc blocks ────────────────────────────────────────────────────────── */
+.pipeline { font-family: var(--font-mono); font-size: 0.82rem; line-height: 1.7;
+            background: var(--paper-warm-06); border: 1px solid var(--paper-warm-12);
+            border-radius: 3px; padding: 1rem 1.3rem; margin: 1rem 0 1.5rem;
+            color: var(--paper-warm-72); overflow-x: auto; white-space: pre; }
+.callout { background: var(--paper-warm-06); border: 1px solid var(--paper-warm-12);
+           border-left: 3px solid var(--accent-blue); border-radius: 3px;
+           padding: 1.1rem 1.35rem; margin: 1.2rem 0; }
+.callout p { margin-bottom: 0; }
+.callout p + p { margin-top: 0.6rem; }
+.table-wrap { overflow-x: auto; margin-bottom: 1rem; }
+table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.5rem 0.8rem; white-space: nowrap; }
+th:first-child, td:first-child { white-space: normal; }
+thead th { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase;
+           color: var(--paper-warm-45); font-weight: 400;
+           border-bottom: 1px solid rgba(237,233,225,0.18); }
+tbody td { color: var(--paper-warm-72); border-bottom: 1px solid var(--paper-warm-06); }
+tbody tr:last-child td { border-bottom: none; }
+td.num, th.num { font-family: var(--font-mono); }
+footer.page-foot { border-top: 1px solid var(--paper-warm-06); margin-top: 3rem; padding-top: 1.25rem; }
+footer.page-foot p { font-size: 0.88rem; color: var(--paper-warm-45); }
+
+@media (max-width: 620px) {
+  header { padding: 0 1.1rem; }
+  main { padding: 2.25rem 1.1rem 3.5rem; }
+  h1 { font-size: 1.7rem; }
+  .sc-row { grid-template-columns: 1fr 4.5rem 4.5rem; padding: 0.75rem 0.85rem; }
+  .sc-row.key .sc-val { font-size: 1.3rem; }
+  .nav-links a { padding: 0.22rem 0.45rem; font-size: 0.75rem; }
+}
