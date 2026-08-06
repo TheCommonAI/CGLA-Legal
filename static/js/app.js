@@ -520,7 +520,7 @@
 
   // Show the "new data page" notice once per browser, never again after dismissal.
   (function initDataNotice() {
-    var FLAG = 'cgla_seen_data_notice_v1';
+    var FLAG = 'commonlaw_seen_data_notice_v1';
     var overlay = document.getElementById('noticeOverlay');
     if (!overlay) return;
 
