@@ -29,12 +29,14 @@ def _load_benchmark_questions(name: str):
     if not os.path.exists(path):
         return []
     raw = re.sub(r"\s*//[^\n]*", "", open(path).read())
-    return [_normalise(x["question"]) for x in json.loads(raw)]
+    # scenario_benchmark.json calls the field fact_pattern; it is the same hazard.
+    return [_normalise(x.get("question") or x.get("fact_pattern") or "")
+            for x in json.loads(raw)]
 
 
 def _all_benchmark_questions():
     qs = []
-    for f in ("paraphrase_benchmark.json", "benchmark.json"):
+    for f in ("paraphrase_benchmark.json", "benchmark.json", "scenario_benchmark.json"):
         qs.extend(_load_benchmark_questions(f))
     return [q for q in qs if q]
 

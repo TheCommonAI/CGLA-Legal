@@ -16,5 +16,12 @@ results/
 test_haiku_raw.py
 test_sonnet_realworld.py
 edge_queue.json
+edge_queue_pass_a.json
+edge_queue_pass_b.json
+review_queue_fast.json
+review_queue_priority.json
+scenario_benchmark.json
+scenario_benchmark.freeze
 citation_audit.json
 sources/
+*.bak.json
