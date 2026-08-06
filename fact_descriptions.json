@@ -1,51 +1,422 @@
 {
- "income_below_legal_aid_threshold": {"desc": "The person's income is low enough to pass the Legal Aid means test.", "eg": ["I earn about 800 a week", "I'm on a low income", "barely making ends meet"]},
- "income_above_legal_aid_threshold": {"desc": "The person's income is too high to qualify for Legal Aid.", "eg": ["I earn 1500 a week", "I'm on a good salary", "I make decent money"]},
- "assets_below_legal_aid_threshold": {"desc": "The person's assets are low enough to pass the Legal Aid assets test.", "eg": ["I have minimal savings", "barely any assets", "I don't own much"]},
- "assets_above_legal_aid_threshold": {"desc": "The person owns significant assets, above the Legal Aid limit.", "eg": ["I own a house", "I have a lot of savings", "I own property"]},
- "matter_is_tenancy_dispute": {"desc": "The legal matter is a residential tenancy dispute (within Legal Aid scope).", "eg": ["my landlord is taking me to the tribunal", "a rental dispute", "being evicted"]},
- "matter_is_criminal_charge": {"desc": "The legal matter is a criminal charge (within Legal Aid scope).", "eg": ["I'm facing criminal charges", "I've been charged", "a criminal case"]},
- "matter_is_family_violence": {"desc": "The legal matter concerns family or domestic violence (within Legal Aid scope).", "eg": ["a family violence matter", "an intervention order case"]},
- "matter_is_commercial_dispute": {"desc": "The legal matter is a commercial or business dispute (usually outside Legal Aid scope).", "eg": ["a business dispute", "a commercial contract fight"]},
-
- "centrelink_overpayment_received": {"desc": "Centrelink says the person was overpaid and is raising a debt to recover it.", "eg": ["Centrelink says I was overpaid", "they want money back", "a Centrelink debt"]},
- "centrelink_decision_adverse": {"desc": "Centrelink made a decision against the person (payment cancelled, reduced, or refused).", "eg": ["my payment was cancelled", "Centrelink cut me off", "they rejected my claim"]},
- "centrelink_internal_review_unsuccessful": {"desc": "The person already had Centrelink internally review the decision and it was not overturned.", "eg": ["I asked for a review and they said no", "the review didn't change anything"]},
- "income_from_employment_received": {"desc": "The person is receiving employment income while on a Centrelink payment.", "eg": ["I started earning wages", "I got a job while on JobSeeker"]},
- "jobseeker_income_exceeds_income_free_area": {"desc": "The person's income is above the JobSeeker income-free area, reducing or stopping the payment.", "eg": ["I earn too much for JobSeeker now", "my income cut my payment"]},
- "activity_test_not_met": {"desc": "The person did not meet their mutual-obligation / activity-test requirements.", "eg": ["I missed my job search requirements", "didn't meet mutual obligations"]},
- "voluntarily_left_employment_without_good_reason": {"desc": "The person quit a job without a good reason, triggering a JobSeeker waiting period.", "eg": ["I quit my job", "I left work voluntarily"]},
- "age_pension_age_reached_and_10_years_residency": {"desc": "The person has reached Age Pension age and meets the 10-year residency requirement.", "eg": ["I'm old enough for the age pension", "I've lived here over 10 years and reached pension age"]},
- "assets_exceed_pension_assets_limit": {"desc": "The person's assets are above the Age Pension assets limit.", "eg": ["I have too many assets for the pension", "my savings are over the pension limit"]},
-
- "person_dies_without_valid_will": {"desc": "A person has died without leaving a valid will (intestacy).", "eg": ["my father died without a will", "he passed with no will", "died intestate"]},
- "will_not_signed_by_testator": {"desc": "The will was not signed by the person who made it, so it may be invalid.", "eg": ["the will wasn't signed", "no signature on the will"]},
- "will_not_in_writing": {"desc": "The will was not put in writing.", "eg": ["it was only a verbal will", "nothing was written down"]},
- "will_not_witnessed_by_two_independent_witnesses": {"desc": "The will was not witnessed by two independent witnesses, so it may be invalid.", "eg": ["there were no witnesses", "only one person witnessed it"]},
- "testator_lacked_testamentary_capacity": {"desc": "The person who made the will did not understand what they were doing (lacked capacity).", "eg": ["they had dementia when they made it", "they didn't understand the will", "they weren't of sound mind"]},
- "testator_married_after_making_will": {"desc": "The will-maker got married after making the will, which usually revokes it.", "eg": ["they got remarried and never updated the will", "married after making the will"]},
- "testator_failed_to_make_adequate_provision_for_child": {"desc": "The will did not make adequate provision for a child of the deceased, who was financially dependent.", "eg": ["I was left out of my parent's will", "my mum left me nothing and I depended on her"]},
- "testator_failed_to_make_adequate_provision_for_spouse": {"desc": "The will did not make adequate provision for the deceased's spouse or partner.", "eg": ["my late husband left me out", "the will left the spouse with nothing"]},
- "executor_refuses_to_administer_estate": {"desc": "The named executor is refusing to administer the estate.", "eg": ["the executor won't do their job", "they refuse to sort out the estate"]},
- "executor_obstructed_from_administering_estate": {"desc": "The executor is being obstructed from administering the estate, or is blocking a beneficiary.", "eg": ["my sibling is executor and blocking me", "the executor won't give me information"]},
- "no_grant_of_probate_obtained": {"desc": "No grant of probate has been obtained, so the estate cannot yet be dealt with.", "eg": ["probate hasn't been granted", "we haven't got probate yet"]},
-
- "acted_in_reasonable_self_defence": {"desc": "The person used reasonable force to defend themselves against an attacker.", "eg": ["he hit me first and I defended myself", "I hit back to stop them hurting me", "it was self defence"]},
- "force_applied_to_another_without_consent": {"desc": "The person applied physical force to someone else without their consent (assault element).", "eg": ["I pushed him", "I hit someone", "there was a physical altercation"]},
- "assault_causes_non_trivial_physical_or_mental_harm": {"desc": "An assault caused more than trivial physical or mental harm to the victim.", "eg": ["I hurt them in the fight", "they were injured"]},
- "property_taken_dishonestly_with_intent_to_permanently_deprive": {"desc": "The person took property dishonestly intending to keep it permanently (theft element).", "eg": ["I was caught shoplifting", "I took something from the store", "accused of stealing"]},
- "person_threatens_to_distribute_invasive_image": {"desc": "Someone is threatening to distribute an intimate or invasive image of the person.", "eg": ["he's threatening to post my private photos", "they said they'll share nude pictures of me"]},
- "unacceptable_risk_of_reoffending_absconding_or_endangering_safety": {"desc": "There is an unacceptable risk the accused will reoffend, flee, or endanger someone if released on bail.", "eg": ["police say I'm a flight risk", "they think I'll reoffend"]},
- "no_unacceptable_risk_established": {"desc": "No unacceptable risk has been established, supporting release on bail.", "eg": ["I'm not a risk", "no reason to keep me in custody"]},
-
- "police_issue_intervention_order": {"desc": "Police have issued an intervention order against the respondent.", "eg": ["police issued an intervention order against my partner", "the police gave out an order"]},
- "respondent_breaches_intervention_order": {"desc": "The person the order is against has breached it (e.g. contacting the protected person).", "eg": ["my ex keeps texting me despite the order", "he breached the intervention order", "contacting me against the order"]},
- "victim_applies_to_court_for_intervention_order": {"desc": "The victim is applying to a court for an intervention order.", "eg": ["I want to apply for an intervention order", "how do I get a protection order"]},
- "child_named_on_intervention_order": {"desc": "A child is named as a protected person on the intervention order.", "eg": ["my kids are on the order too", "the order covers my child"]},
-
- "commercial_lease_term_less_than_5_years_no_waiver_certificate": {"desc": "A retail/commercial lease has a term under 5 years with no waiver certificate, engaging minimum-term protections.", "eg": ["my shop lease is only 3 years", "the retail lease is under five years"]},
- "disclosure_statement_not_given_7_days_before_signing": {"desc": "The landlord failed to give the required disclosure statement at least 7 days before the lease was signed.", "eg": ["I never got a disclosure statement", "no disclosure before signing the lease"]},
- "key_money_demanded_by_landlord": {"desc": "The landlord demanded key money (a prohibited premium) to grant the commercial lease.", "eg": ["they wanted key money", "asked for a payment just to get the lease"]},
- "outgoings_not_specified_in_lease": {"desc": "The commercial lease did not specify the outgoings the tenant must pay.", "eg": ["the outgoings weren't listed in my lease", "unclear what outgoings I owe"]},
- "landlord_unreasonably_withholds_consent_to_assignment": {"desc": "The landlord is unreasonably refusing to consent to the tenant assigning the lease.", "eg": ["landlord won't let me assign the lease", "they're blocking me selling the business"]}
+  "income_below_legal_aid_threshold": {
+    "desc": "The person's income is low enough to pass the Legal Aid means test.",
+    "eg": [
+      "I earn about 800 a week",
+      "I'm on a low income",
+      "barely making ends meet"
+    ]
+  },
+  "income_above_legal_aid_threshold": {
+    "desc": "The person's income is too high to qualify for Legal Aid.",
+    "eg": [
+      "I earn 1500 a week",
+      "I'm on a good salary",
+      "I make decent money"
+    ]
+  },
+  "assets_below_legal_aid_threshold": {
+    "desc": "The person's assets are low enough to pass the Legal Aid assets test.",
+    "eg": [
+      "I have minimal savings",
+      "barely any assets",
+      "I don't own much"
+    ]
+  },
+  "assets_above_legal_aid_threshold": {
+    "desc": "The person owns significant assets, above the Legal Aid limit.",
+    "eg": [
+      "I own a house",
+      "I have a lot of savings",
+      "I own property"
+    ]
+  },
+  "matter_is_tenancy_dispute": {
+    "desc": "The legal matter is a residential tenancy dispute (within Legal Aid scope).",
+    "eg": [
+      "my landlord is taking me to the tribunal",
+      "a rental dispute",
+      "being evicted"
+    ]
+  },
+  "matter_is_criminal_charge": {
+    "desc": "The legal matter is a criminal charge (within Legal Aid scope).",
+    "eg": [
+      "I'm facing criminal charges",
+      "I've been charged",
+      "a criminal case"
+    ]
+  },
+  "matter_is_family_violence": {
+    "desc": "The legal matter concerns family or domestic violence (within Legal Aid scope).",
+    "eg": [
+      "a family violence matter",
+      "an intervention order case"
+    ]
+  },
+  "matter_is_commercial_dispute": {
+    "desc": "The legal matter is a commercial or business dispute (usually outside Legal Aid scope).",
+    "eg": [
+      "a business dispute",
+      "a commercial contract fight"
+    ]
+  },
+  "centrelink_overpayment_received": {
+    "desc": "Centrelink says the person was overpaid and is raising a debt to recover it.",
+    "eg": [
+      "Centrelink says I was overpaid",
+      "they want money back",
+      "a Centrelink debt"
+    ]
+  },
+  "centrelink_decision_adverse": {
+    "desc": "Centrelink made a decision against the person (payment cancelled, reduced, or refused).",
+    "eg": [
+      "my payment was cancelled",
+      "Centrelink cut me off",
+      "they rejected my claim"
+    ]
+  },
+  "centrelink_internal_review_unsuccessful": {
+    "desc": "The person already had Centrelink internally review the decision and it was not overturned.",
+    "eg": [
+      "I asked for a review and they said no",
+      "the review didn't change anything"
+    ]
+  },
+  "income_from_employment_received": {
+    "desc": "The person is receiving employment income while on a Centrelink payment.",
+    "eg": [
+      "I started earning wages",
+      "I got a job while on JobSeeker"
+    ]
+  },
+  "jobseeker_income_exceeds_income_free_area": {
+    "desc": "The person's income is above the JobSeeker income-free area, reducing or stopping the payment.",
+    "eg": [
+      "I earn too much for JobSeeker now",
+      "my income cut my payment"
+    ]
+  },
+  "activity_test_not_met": {
+    "desc": "The person did not meet their mutual-obligation / activity-test requirements.",
+    "eg": [
+      "I missed my job search requirements",
+      "didn't meet mutual obligations"
+    ]
+  },
+  "voluntarily_left_employment_without_good_reason": {
+    "desc": "The person quit a job without a good reason, triggering a JobSeeker waiting period.",
+    "eg": [
+      "I quit my job",
+      "I left work voluntarily"
+    ]
+  },
+  "age_pension_age_reached_and_10_years_residency": {
+    "desc": "The person has reached Age Pension age and meets the 10-year residency requirement.",
+    "eg": [
+      "I'm old enough for the age pension",
+      "I've lived here over 10 years and reached pension age"
+    ]
+  },
+  "assets_exceed_pension_assets_limit": {
+    "desc": "The person's assets are above the Age Pension assets limit.",
+    "eg": [
+      "I have too many assets for the pension",
+      "my savings are over the pension limit"
+    ]
+  },
+  "person_dies_without_valid_will": {
+    "desc": "A person has died without leaving a valid will (intestacy).",
+    "eg": [
+      "my father died without a will",
+      "he passed with no will",
+      "died intestate"
+    ]
+  },
+  "will_not_signed_by_testator": {
+    "desc": "The will was not signed by the person who made it, so it may be invalid.",
+    "eg": [
+      "the will wasn't signed",
+      "no signature on the will"
+    ]
+  },
+  "will_not_in_writing": {
+    "desc": "The will was not put in writing.",
+    "eg": [
+      "it was only a verbal will",
+      "nothing was written down"
+    ]
+  },
+  "will_not_witnessed_by_two_independent_witnesses": {
+    "desc": "The will was not witnessed by two independent witnesses, so it may be invalid.",
+    "eg": [
+      "there were no witnesses",
+      "only one person witnessed it"
+    ]
+  },
+  "testator_lacked_testamentary_capacity": {
+    "desc": "The person who made the will did not understand what they were doing (lacked capacity).",
+    "eg": [
+      "they had dementia when they made it",
+      "they didn't understand the will",
+      "they weren't of sound mind"
+    ]
+  },
+  "testator_married_after_making_will": {
+    "desc": "The will-maker got married after making the will, which usually revokes it.",
+    "eg": [
+      "they got remarried and never updated the will",
+      "married after making the will"
+    ]
+  },
+  "testator_failed_to_make_adequate_provision_for_child": {
+    "desc": "The will did not make adequate provision for a child of the deceased, who was financially dependent.",
+    "eg": [
+      "I was left out of my parent's will",
+      "my mum left me nothing and I depended on her"
+    ]
+  },
+  "testator_failed_to_make_adequate_provision_for_spouse": {
+    "desc": "The will did not make adequate provision for the deceased's spouse or partner.",
+    "eg": [
+      "my late husband left me out",
+      "the will left the spouse with nothing"
+    ]
+  },
+  "executor_refuses_to_administer_estate": {
+    "desc": "The named executor is refusing to administer the estate.",
+    "eg": [
+      "the executor won't do their job",
+      "they refuse to sort out the estate"
+    ]
+  },
+  "executor_obstructed_from_administering_estate": {
+    "desc": "The executor is being obstructed from administering the estate, or is blocking a beneficiary.",
+    "eg": [
+      "my sibling is executor and blocking me",
+      "the executor won't give me information"
+    ]
+  },
+  "no_grant_of_probate_obtained": {
+    "desc": "No grant of probate has been obtained, so the estate cannot yet be dealt with.",
+    "eg": [
+      "probate hasn't been granted",
+      "we haven't got probate yet"
+    ]
+  },
+  "acted_in_reasonable_self_defence": {
+    "desc": "The person used reasonable force to defend themselves against an attacker.",
+    "eg": [
+      "he hit me first and I defended myself",
+      "I hit back to stop them hurting me",
+      "it was self defence"
+    ]
+  },
+  "force_applied_to_another_without_consent": {
+    "desc": "The person applied physical force to someone else without their consent (assault element).",
+    "eg": [
+      "I pushed him",
+      "I hit someone",
+      "there was a physical altercation"
+    ]
+  },
+  "assault_causes_non_trivial_physical_or_mental_harm": {
+    "desc": "An assault caused more than trivial physical or mental harm to the victim.",
+    "eg": [
+      "I hurt them in the fight",
+      "they were injured"
+    ]
+  },
+  "property_taken_dishonestly_with_intent_to_permanently_deprive": {
+    "desc": "The person took property dishonestly intending to keep it permanently (theft element).",
+    "eg": [
+      "I was caught shoplifting",
+      "I took something from the store",
+      "accused of stealing"
+    ]
+  },
+  "person_threatens_to_distribute_invasive_image": {
+    "desc": "Someone is threatening to distribute an intimate or invasive image of the person.",
+    "eg": [
+      "he's threatening to post my private photos",
+      "they said they'll share nude pictures of me"
+    ]
+  },
+  "unacceptable_risk_of_reoffending_absconding_or_endangering_safety": {
+    "desc": "There is an unacceptable risk the accused will reoffend, flee, or endanger someone if released on bail.",
+    "eg": [
+      "police say I'm a flight risk",
+      "they think I'll reoffend"
+    ]
+  },
+  "no_unacceptable_risk_established": {
+    "desc": "No unacceptable risk has been established, supporting release on bail.",
+    "eg": [
+      "I'm not a risk",
+      "no reason to keep me in custody"
+    ]
+  },
+  "police_issue_intervention_order": {
+    "desc": "Police have issued an intervention order against the respondent.",
+    "eg": [
+      "police issued an intervention order against my partner",
+      "the police gave out an order"
+    ]
+  },
+  "respondent_breaches_intervention_order": {
+    "desc": "The person the order is against has breached it (e.g. contacting the protected person).",
+    "eg": [
+      "my ex keeps texting me despite the order",
+      "he breached the intervention order",
+      "contacting me against the order"
+    ]
+  },
+  "victim_applies_to_court_for_intervention_order": {
+    "desc": "The victim is applying to a court for an intervention order.",
+    "eg": [
+      "I want to apply for an intervention order",
+      "how do I get a protection order"
+    ]
+  },
+  "child_named_on_intervention_order": {
+    "desc": "A child is named as a protected person on the intervention order.",
+    "eg": [
+      "my kids are on the order too",
+      "the order covers my child"
+    ]
+  },
+  "commercial_lease_term_less_than_5_years_no_waiver_certificate": {
+    "desc": "A retail/commercial lease has a term under 5 years with no waiver certificate, engaging minimum-term protections.",
+    "eg": [
+      "my shop lease is only 3 years",
+      "the retail lease is under five years"
+    ]
+  },
+  "disclosure_statement_not_given_7_days_before_signing": {
+    "desc": "The landlord failed to give the required disclosure statement at least 7 days before the lease was signed.",
+    "eg": [
+      "I never got a disclosure statement",
+      "no disclosure before signing the lease"
+    ]
+  },
+  "key_money_demanded_by_landlord": {
+    "desc": "The landlord demanded key money (a prohibited premium) to grant the commercial lease.",
+    "eg": [
+      "they wanted key money",
+      "asked for a payment just to get the lease"
+    ]
+  },
+  "outgoings_not_specified_in_lease": {
+    "desc": "The commercial lease did not specify the outgoings the tenant must pay.",
+    "eg": [
+      "the outgoings weren't listed in my lease",
+      "unclear what outgoings I owe"
+    ]
+  },
+  "landlord_unreasonably_withholds_consent_to_assignment": {
+    "desc": "The landlord is unreasonably refusing to consent to the tenant assigning the lease.",
+    "eg": [
+      "landlord won't let me assign the lease",
+      "they're blocking me selling the business"
+    ]
+  },
+  "worker_sustains_injury_at_work": {
+    "desc": "The person was injured while working, or their work made an existing condition worse. Covers physical and psychological injury.",
+    "eg": [
+      "I hurt my back lifting stock at work",
+      "did my shoulder in on the job",
+      "work has made my anxiety a lot worse",
+      "I got injured on shift last month"
+    ]
+  },
+  "work_injury_occurred": {
+    "desc": "A work injury has happened — the injury arose out of, or in the course of, the person's employment.",
+    "eg": [
+      "I was injured at work",
+      "it happened while I was on the clock",
+      "got hurt doing my job"
+    ]
+  },
+  "employee_has_contract_of_service": {
+    "desc": "The person works under a contract of service — an employee, whether full-time, part-time or casual — rather than running their own business.",
+    "eg": [
+      "I'm on the payroll",
+      "they take tax out of my pay",
+      "I'm an employee there",
+      "I get a payslip every fortnight"
+    ]
+  },
+  "independent_contractor_status": {
+    "desc": "The person works as a genuine independent contractor running their own business, invoicing for work, rather than as an employee.",
+    "eg": [
+      "I invoice them through my ABN",
+      "I'm a subbie",
+      "I contract to them",
+      "I'm not on their books, I bill them"
+    ]
+  },
+  "whole_person_impairment_at_least_30_percent": {
+    "desc": "An assessment has put the person's whole person impairment at 30% or more. This was the seriously-injured threshold for physical injuries before 1 January 2023.",
+    "eg": [
+      "they assessed me at 32 percent",
+      "my impairment came back over 30",
+      "the assessment said 30 percent whole person"
+    ]
+  },
+  "whole_person_impairment_at_least_35_percent": {
+    "desc": "An assessment has put the person's whole person impairment at 35% or more — the current threshold for being a seriously injured worker for physical injuries.",
+    "eg": [
+      "I was assessed at 38 percent",
+      "the WPI assessment came back at 40",
+      "they put my impairment at 35 percent"
+    ]
+  },
+  "seriously_injured_worker_status": {
+    "desc": "The person has been accepted as a seriously injured worker, which keeps weekly payments going past the usual cut-off.",
+    "eg": [
+      "they classified me as seriously injured",
+      "I've been accepted as a seriously injured worker"
+    ]
+  },
+  "not_seriously_injured_worker": {
+    "desc": "The person's injury has NOT been accepted as meeting the seriously-injured threshold, so the standard time limit on weekly payments applies.",
+    "eg": [
+      "they said I don't count as seriously injured",
+      "my assessment came in under the threshold",
+      "I was knocked back for seriously injured status"
+    ]
+  },
+  "worker_fails_return_to_work_obligations": {
+    "desc": "The injured worker has not met their return-to-work obligations — for example not taking part in the recovery plan or refusing suitable work offered.",
+    "eg": [
+      "I stopped going to the rehab appointments",
+      "they say I didn't cooperate with the return to work plan",
+      "I knocked back the light duties they offered"
+    ]
+  },
+  "employer_fails_to_notify_within_5_business_days": {
+    "desc": "The employer did not pass the injury notification on to the insurer within five business days of being told about it.",
+    "eg": [
+      "I told my boss weeks ago and he never lodged it",
+      "my employer sat on the claim",
+      "they never told the insurer I was hurt"
+    ]
+  },
+  "worker_asks_about_payment_duration_cutoff": {
+    "desc": "The person is asking how long their weekly workers compensation payments will continue, or when they stop.",
+    "eg": [
+      "how long do my weekly payments last",
+      "when do the payments stop",
+      "will my income support run out"
+    ]
+  },
+  "worker_asks_about_claim_deadline": {
+    "desc": "The person is asking how long they have to lodge a workers compensation claim, or whether they have left it too late.",
+    "eg": [
+      "how long have I got to put in a claim",
+      "is it too late to lodge",
+      "I got hurt a while back, can I still claim"
+    ]
+  }
 }
