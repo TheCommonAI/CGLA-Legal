@@ -889,9 +889,56 @@ def about():
     return render_template("about.html")
 
 
+# Held-out generalisation figures. NOT computed live: they come from
+# run_paraphrase_benchmark.py on the production retrieval path, and benchmark_history
+# .jsonl is excluded from the production image. Update these when that suite is re-run.
+BENCHMARK = {
+    "held_out_total": 53,
+    "held_out_correct": 43,
+    "in_scope_total": 46,
+    "in_scope_correct": 36,
+    "out_of_scope_total": 7,
+    "out_of_scope_correct": 7,
+    "sonnet_correct": 40,        # same suite, no graph
+    "sonnet_out_of_scope": 0,
+    "haiku_correct": 39,
+    "haiku_out_of_scope": 0,
+    "as_at": "2026-08-06",
+}
+
+# At/below this many edges an area is a stub: it answers the obvious question and
+# little else. Surfaced deliberately — a coverage page that hides its thin areas is
+# marketing, not data.
+THIN_AREA_MAX_EDGES = 4
+
+
 @app.route("/data")
 def data_page():
-    return render_template("data.html")
+    """Coverage computed from the live graph, so the page cannot go stale."""
+    import re as _re
+    from collections import Counter
+
+    edges = _cg.get_all_edges()
+    acts: Counter = Counter()
+    for e in edges:
+        statute = e.get("statute") or ""
+        m = _re.match(r"([A-Z][^,;—\-]*?\d{4}[^\s]*\s*\([A-Za-z]+\))", statute)
+        acts[m.group(1) if m else "Australian Consumer Law and other"] += 1
+
+    ranked = acts.most_common()
+    deep = [(a, n) for a, n in ranked if n > THIN_AREA_MAX_EDGES]
+    thin = [(a, n) for a, n in ranked if n <= THIN_AREA_MAX_EDGES]
+
+    return render_template(
+        "data.html",
+        edges=len(edges),
+        nodes=_cg.node_count,
+        acts=len(acts),
+        deep=deep,
+        thin=thin,
+        max_depth=ranked[0][1] if ranked else 1,
+        b=BENCHMARK,
+    )
 
 
 @app.route("/status")

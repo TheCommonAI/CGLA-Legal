@@ -181,7 +181,11 @@ def main():
     ap.add_argument("--compare", action="store_true", help="run every mode side by side")
     ap.add_argument("--fail-only", action="store_true")
     ap.add_argument("--no-embeddings", action="store_true",
-                    help="simulate the slim production image")
+                    help="(default; kept for back-compat) simulate the slim production image")
+    ap.add_argument("--embeddings", action="store_true",
+                    help="DEV ONLY — use sentence-transformers retrieval. The production "
+                         "slim image has no sentence-transformers, so a number measured "
+                         "with this on is not a production number.")
     ap.add_argument("--log", action="store_true",
                     help="append the result to benchmark_history.jsonl")
     ap.add_argument("--note", default="", help="label for this run in the history log")
@@ -189,7 +193,10 @@ def main():
                     help="show tracked results over time and exit")
     args = ap.parse_args()
 
-    if args.no_embeddings:
+    # Default to the PRODUCTION retrieval path. Defaulting to whatever the dev box
+    # happens to have installed is how the canonical benchmark came to read 94/94
+    # while production sat at 93/94 — see run_benchmark.py.
+    if not args.embeddings:
         os.environ["ENTAILMENT_NO_EMBEDDINGS"] = "1"
 
     if args.history:
@@ -216,7 +223,7 @@ def main():
 
     if args.log:
         for r in results:
-            log_result(r, args.model, not args.no_embeddings, args.note)
+            log_result(r, args.model, args.embeddings, args.note)
         print()
     return 0
 
