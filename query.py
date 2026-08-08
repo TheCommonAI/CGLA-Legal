@@ -2638,6 +2638,18 @@ def _run_extraction_pipeline(
         )
 
     if not structured or not structured.get("facts"):
+        # Coverage-gap logging only. Measured on a graph copy (hybrid_graph_test.py):
+        # nearest-node embedding similarity separates "in scope, graph has nothing"
+        # from "actually in scope" at AUC 0.844, but has NO signal for jurisdiction
+        # (AUC 0.536) — so this must only run on the genuine no-match path, never
+        # on the sa_only/other-state guard above, which already returned by now.
+        # Never affects the response; a logging failure must not break a live query.
+        if os.environ.get("DVC_LOGGING", "1").lower() not in ("0", "false", "no", "off"):
+            try:
+                from dvc_detector import log_coverage_gap
+                log_coverage_gap(user_input, cg, jurisdiction="SA")
+            except Exception as e:
+                print(f"[dvc] skipped: {e}")
         return {"status": "outside_scope"}
 
     facts      = structured["facts"]

@@ -13,16 +13,26 @@ from hybrid_graph_test.py run against a COPY of legal_graph.db.
       correctly resolves `bond_amount_valid`; SA_T002 ($450/wk, $2,500 bond)
       correctly resolves `bond_amount_invalid`. My prediction that this would
       fail was wrong — verified end-to-end before touching anything.
-- [ ] **2. Fix dividing fences gap.** Fences Act 1975 (SA) s8(7): contribution
-      to a dividing fence is half the MINIMUM cost of an adequate fence, in the
-      absence of agreement. Graph currently returns outside_scope
-      (SA_ND002 / au-legal-benchmark H004). Add keyword trigger + seed edges.
-- [ ] **3. Correct the /data page claim.** Currently implies beating Claude
-      Sonnet on legal ability. Under a neutral judge (mistral-large-3) on
-      questions with a real answer, Sonnet is 50/52 and Common. Law v0.1 is
-      45/52 (au-legal-benchmark README, "Results"). Reframe around the
-      defensible claim: declines 40/46 out-of-jurisdiction questions where
-      every raw model answers anyway.
+- [x] **2. Fenced dividing fences.** Found ~30 fence edges + tiered bond
+      logic already sitting uncommitted from earlier in this session (842
+      lines across 9 files) — verified with pytest (13/13) + graph_lint (0
+      errors) and committed (ca624b0). Found and fixed one real retrieval gap
+      while verifying: `neighbour_refuses_to_contribute_to_dividing_fence`'s
+      description only covered "neighbour won't pay", not "neighbour built it
+      and is billing me" — same legal question, asymmetric wording caused a
+      conservative model to select nothing. Broadened the description
+      (checked against test_no_benchmark_leakage.py first). H004 and H001/H012
+      from au-legal-benchmark now verified resolving correctly end-to-end.
+- [x] **3. /data page claim — already correct, already live** (commit
+      302493f, no uncommitted changes). Checked app.py's BENCHMARK dict and
+      templates/data.html directly: it already states "Sonnet is slightly
+      ahead on the questions both systems cover (40/46 vs 38/46)" and frames
+      the overall 45/53-vs-40/53 win explicitly as coming from declining 7
+      out-of-scope questions Sonnet answered "confidently and wrongly" — not
+      as a legal-knowledge claim. Grepped every other template + app.py for
+      Sonnet/beat/outperform: no other page makes a comparative claim. My
+      earlier recommendation to fix this was based on a stale read; the site
+      was already fixed.
 - [ ] **4. Build DVC-detection hybrid graph — narrow scope only.**
       hybrid_graph_test.py showed AUC 0.844 for unmodelled-topic detection but
       0.536 (no signal) for other-state/jurisdiction. Wire node embeddings +
