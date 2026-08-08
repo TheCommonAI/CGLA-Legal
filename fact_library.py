@@ -63,13 +63,46 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
         "eg": ["I got a notice to leave — is it valid?", "my landlord entered my property without permission",
                "I was fired unfairly, what can I do?", "can my landlord increase my rent whenever they want?"],
     },
-    "bond_exceeds_4_weeks_rent": {
-        "desc": "The rental bond demanded is more than four weeks of rent (the legal maximum in SA for normal rents).",
-        "eg": ["they want a $3000 bond on $500 a week", "the bond is 6 weeks of rent"],
-    },
+    # The bond cap has two tiers (RTA s.61(3)): four weeks rent at or below the
+    # prescribed $800/week, six weeks above it. So the bond is described as three
+    # bands, and only the middle one needs the rent level to resolve. Each band is
+    # written to be judged on its own — a band that only makes sense once you have
+    # read a neighbouring band's description is a band the judge will misapply.
     "bond_within_4_weeks_rent": {
-        "desc": "The rental bond demanded is four weeks of rent or less (lawful).",
-        "eg": ["the bond equals 4 weeks rent", "bond is the same as a month's rent"],
+        "desc": "The rental bond asked for is four weeks of rent or less. Select this whenever the bond works out at four weeks of rent or under, at any rent level.",
+        "eg": ["the bond equals 4 weeks rent", "bond is the same as a month's rent", "they asked for a $2000 bond on $500 a week"],
+    },
+    "bond_between_4_and_6_weeks_rent": {
+        "desc": "The rental bond asked for is more than four weeks of rent but not more than six weeks of rent. Select this on the size of the bond alone — do not try to decide whether it is lawful, and do not require the user to have mentioned their rent.",
+        "eg": ["they want 5 weeks rent as bond", "the bond is 6 weeks of rent", "they're asking $4500 bond and rent is $900 a week"],
+    },
+    "bond_exceeds_6_weeks_rent": {
+        "desc": "The rental bond asked for is more than six weeks of rent. Select this whenever the bond works out at over six weeks of rent, at any rent level.",
+        "eg": ["they want a $5000 bond on $500 a week", "the bond is two months and then some", "they asked for 8 weeks rent up front as bond"],
+    },
+    "weekly_rent_above_prescribed_bond_rate": {
+        "desc": "The user states a weekly rent figure and it is more than $800 per week. Only select this if the user actually gave a rent amount.",
+        "eg": ["rent is $900 a week", "we pay $1,200 per week", "the rent is $850 weekly"],
+    },
+    "weekly_rent_at_or_below_prescribed_bond_rate": {
+        "desc": "The user states a weekly rent figure and it is $800 per week or less. Only select this if the user actually gave a rent amount.",
+        "eg": ["rent is $500 a week", "we pay $780 per week", "the rent is $300 weekly"],
+    },
+    "weekly_rent_not_stated": {
+        "desc": "The user is asking about a rental bond but has not said what the rent actually is. Select this only when a bond is in issue and no weekly rent figure appears anywhere in what the user said.",
+        "eg": ["they want 5 weeks rent as a bond, is that allowed?", "is a bond of more than a month legal?"],
+    },
+    "second_bond_required_for_same_tenancy": {
+        "desc": "The landlord is demanding a second, additional bond for a tenancy where a bond has already been paid.",
+        "eg": ["they want another bond on top of the one I already paid", "my landlord is asking for a second bond for the same place"],
+    },
+    "bond_increase_within_2_years_of_last_bond": {
+        "desc": "The landlord is requiring the tenant to top up the bond, and less than two years have passed since the bond was first paid or last increased.",
+        "eg": ["they want more bond and I only paid it last year", "landlord is asking to increase the bond after 8 months"],
+    },
+    "bond_increase_notice_less_than_60_days": {
+        "desc": "The landlord gave written notice requiring an increase in the bond, and the notice allows less than 60 days to pay it.",
+        "eg": ["they gave me 3 weeks to pay extra bond", "the notice to top up the bond only gave me a month"],
     },
     "bond_return_disputed_by_landlord": {
         "desc": "The tenancy has ended and the landlord is refusing to return, or is withholding, the bond.",
@@ -382,6 +415,147 @@ FACT_DESCRIPTIONS: Dict[str, Dict[str, object]] = {
                "the tree on the other side of the fence keeps dropping leaves on me",
                "am i allowed to trim what grows onto my block",
                "roots and limbs coming across the boundary line"],
+    },
+
+    # ── Dividing fences (Fences Act 1975 SA) ─────────────────────────────────────
+    # Only facts a USER can assert are described. fencing_proposal_deemed_agreed is
+    # left undescribed on purpose: it is what BFS CONCLUDES from s.7 when nobody
+    # objected in time. Describing it would let the judge assert the conclusion and
+    # skip the notice chain that justifies it.
+    "fencing_work_done_without_notice_to_neighbour": {
+        "desc": "A dividing fence was built, replaced or repaired and the person who did it never served notice of the work on the neighbour beforehand. Select this when the work is already done and the first the neighbour heard of it was the bill, or when the user says they built first and asked for money after.",
+        "eg": ["my neighbour put up a new fence without telling me and now wants half",
+               "i replaced the fence and sent him an invoice, he says he never agreed",
+               "first i knew about it was when the builder turned up",
+               "he never gave me any notice and now demands $3000"],
+    },
+    "fencing_work_started_before_30_day_notice_period_expired": {
+        "desc": "Notice of the proposed fencing work was served, but the work began before the neighbour's 30 days to respond had run out.",
+        "eg": ["he gave me notice then started building a week later",
+               "they didn't wait the month before putting the fence in"],
+    },
+    "no_cross_notice_served_within_30_days": {
+        "desc": "The neighbour was served with a fencing notice and did not object or reply within 30 days.",
+        "eg": ["i sent the notice and heard nothing back for over a month",
+               "she never responded to the fencing notice at all"],
+    },
+    "cross_notice_served_within_30_days": {
+        "desc": "The neighbour objected to the fencing proposal, or sent counter-proposals, within 30 days of being served.",
+        "eg": ["i wrote back objecting to the quote within a fortnight",
+               "he sent a cross-notice saying he wanted a cheaper fence"],
+    },
+    "proponent_did_not_start_work_within_28_days": {
+        "desc": "The person who proposed the fencing work became entitled to start it but then did not begin within 28 days.",
+        "eg": ["he got the go-ahead two months ago and still hasn't started",
+               "nothing has happened since the notice period ended"],
+    },
+    "fencing_work_discontinued_more_than_28_days": {
+        "desc": "Fencing work was started and then left unfinished for more than 28 days.",
+        "eg": ["they pulled the old fence down and abandoned it half done",
+               "the job has been sitting incomplete for six weeks"],
+    },
+    "neighbour_refuses_to_contribute_to_dividing_fence": {
+        "desc": "The user wants to know the split of liability for a dividing fence — either because their neighbour is refusing to pay a share, or because the neighbour is chasing THE USER for a contribution and the user wants to know if they are on the hook.",
+        "eg": ["my neighbour won't chip in for the fence between us",
+               "how much of the fence cost does next door have to cover",
+               "next door redid our shared fence and is now billing me for part of it",
+               "she says she isn't paying anything towards it",
+               "am i liable for any of the cost of the boundary fence he put up"],
+    },
+    "fence_built_better_than_adequate_standard": {
+        "desc": "The dividing fence that was built, or is proposed, is of a higher standard or more expensive than an ordinary fence that would do the job — for example a decorative, premium or oversized fence.",
+        "eg": ["he put in an expensive rendered wall instead of a normal colorbond fence",
+               "i want a fancier fence than the standard one, who pays the difference",
+               "they built something way nicer than what was there before"],
+    },
+    "adjoining_owners_disagree_about_fence_cost_share": {
+        "desc": "The neighbours disagree about the proportions in which the cost of the fence should be split between them.",
+        "eg": ["he reckons he should only pay a third because of his block size",
+               "we can't agree on the split for the fence"],
+    },
+    "adjoining_owners_disagree_about_fencing_work": {
+        "desc": "The neighbours are in dispute about dividing fence work — whether it should happen, what kind of fence, where it goes, or who pays — and the user wants to know how to resolve it.",
+        "eg": ["we can't agree about the fence, what do i do now",
+               "how do i force my neighbour to sort out the boundary fence",
+               "where do i take a fencing dispute"],
+    },
+    "dividing_fence_damaged_and_urgently_needs_repair": {
+        "desc": "The dividing fence has been damaged or destroyed and needs repair urgently — for example blown down in a storm, or leaving a property or animals unsecured.",
+        "eg": ["the fence came down in the storm and my dog can get out",
+               "a tree fell on the boundary fence and it needs fixing now",
+               "half the fence is flattened and the yard is wide open"],
+    },
+    "dividing_fence_damaged_by_neighbour_wrongful_act": {
+        "desc": "The dividing fence was damaged or destroyed by someone's deliberate act, carelessness or breach of duty — for example a neighbour or their contractor drove into it or pulled it down.",
+        "eg": ["his excavator smashed our fence",
+               "the neighbour ripped the fence out without asking",
+               "their tradie reversed into the boundary fence"],
+    },
+    "fence_damage_caused_by_own_wrongful_act": {
+        "desc": "The person seeking a contribution to the fence repair is the one who caused the damage in the first place.",
+        "eg": ["i backed into the fence myself and now want him to pay half",
+               "my tree fell on it because i never pruned it, do i still split the cost"],
+    },
+    "fencing_notice_not_served_personally_or_by_registered_post": {
+        "desc": "A fencing notice was delivered some way other than in person or by registered post — for example left in the letterbox, emailed, or texted.",
+        "eg": ["he just dropped the fence notice in my mailbox",
+               "the notice came by email",
+               "she texted me about the fencing work"],
+    },
+    "fencing_notice_not_in_prescribed_form_but_complies_in_substance": {
+        "desc": "The fencing notice was not on the official form, but it did set out the work, the cost and the amount sought from the neighbour.",
+        "eg": ["it was just a typed letter, not the proper form, but it had all the details",
+               "he wrote it himself instead of using the schedule form"],
+    },
+    "entry_for_fencing_work_without_2_days_notice": {
+        "desc": "Someone came onto the neighbouring land to carry out fencing work without giving at least two days written notice first, and it was not an emergency.",
+        "eg": ["the fencers walked onto my property with no warning",
+               "they came in with a bobcat and i had no notice at all"],
+    },
+    "adjoining_owner_unknown_after_reasonable_inquiry": {
+        "desc": "The user cannot find out who owns the neighbouring land, or where they are, after genuinely trying.",
+        "eg": ["the block next door is vacant and i can't track down the owner",
+               "nobody knows who owns it, the place has been empty for years"],
+    },
+    "no_adjoining_owner_of_contiguous_land": {
+        "desc": "There is no owner of the neighbouring land at all.",
+        "eg": ["there's no owner of the land on the other side of my fence"],
+    },
+    "less_than_3_years_remaining_on_tenancy_term": {
+        "desc": "A landlord wants a tenant to contribute to fencing work, and less than three years of the tenancy term remain.",
+        "eg": ["my landlord wants me to pay for the fence and i have 18 months left on the lease"],
+    },
+    "at_least_3_but_under_6_years_remaining_on_tenancy_term": {
+        "desc": "A landlord wants a tenant to contribute to fencing work, and at least three but fewer than six years of the tenancy term remain.",
+        "eg": ["there are four years left on my lease and the landlord is billing me for fencing"],
+    },
+    "at_least_6_but_under_12_years_remaining_on_tenancy_term": {
+        "desc": "A landlord wants a tenant to contribute to fencing work, and at least six but fewer than twelve years of the tenancy term remain.",
+        "eg": ["i've got eight years to run on the lease and he wants a share of the fence cost"],
+    },
+    "at_least_12_years_remaining_on_tenancy_term": {
+        "desc": "A landlord wants a tenant to contribute to fencing work, and at least twelve years of the tenancy term remain.",
+        "eg": ["my lease has fifteen years left and the landlord passed on the whole fencing bill"],
+    },
+    "adjoining_land_is_crown_or_council_parcel_over_1_hectare": {
+        "desc": "The land on the other side of the fence is Crown, government or council land in a single parcel larger than one hectare — for example a reserve or a park.",
+        "eg": ["my back fence borders a council reserve, do they have to pay half",
+               "the property behind me is a big government paddock"],
+    },
+    "adjoining_land_is_public_road_or_road_reserve": {
+        "desc": "The land on the other side of the fence is a public road or road reserve.",
+        "eg": ["my side fence runs along the road reserve, can i claim from the council"],
+    },
+    "fencing_obligation_claimed_by_long_standing_practice": {
+        "desc": "Someone claims the user must build or maintain a particular fence because that is how it has always been done, or because of a long-standing custom or historic arrangement rather than a current agreement.",
+        "eg": ["he says the east fence has always been our family's responsibility",
+               "they claim it's traditionally been the top block that maintains it",
+               "the previous owners always looked after that fence so he says i have to"],
+    },
+    "neighbour_claims_land_enclosed_by_misplaced_fence": {
+        "desc": "A fence is not on the true boundary, and someone claims to own the strip of land it encloses because the fence has been there a long time.",
+        "eg": ["the fence is a metre inside my boundary and he reckons that land is his now",
+               "can my neighbour claim the land on his side of the wrongly placed fence"],
     },
     "consumer_change_of_mind_refund_requested": {
         "desc": "The customer wants to return a product simply because they changed their mind or no longer want it — the item is not faulty, damaged or misdescribed.",

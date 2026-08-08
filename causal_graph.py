@@ -357,6 +357,18 @@ class LegalCausalGraph:
         "_is_an_offence",               # refusing a compulsory breath/drug test
         "_needed",                      # decisive facts missing — the system should ask, not conclude (clarification_needed)
         "_may_be_eligible",             # provisional eligibility screens (e.g. legal aid)
+        # Dividing fences (Fences Act 1975 SA). Note what is NOT here:
+        # fencing_proposal_deemed_agreed is deliberately non-terminal so BFS
+        # continues through it to fencing_work_may_proceed — s.7 deeming is a
+        # step in the reasoning, not the answer the user wanted.
+        "_recoverable",                 # covers "..._not_recoverable" too — both are outcomes
+        "_may_proceed",
+        "_apply_to_court",
+        "_agreement_or_court",
+        "_presumed",
+        "_extinguished",
+        "_affixed_to_land",
+        "_contribution",                # tenant_liable_for_{no,quarter,half,full}_fencing_contribution
     )
 
     def _is_terminal_outcome(self, node: str) -> bool:

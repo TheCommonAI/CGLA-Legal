@@ -36,8 +36,24 @@ def load_graph(refresh: bool = False) -> LegalCausalGraph:
     return cg
 
 
+def _out_degree(cg: LegalCausalGraph, node: str) -> int:
+    """Out-degree, or 0 for a node that is not in the digraph at all.
+
+    Do NOT inline this as `cg.graph.out_degree(node) == 0`. For a node missing
+    from a MultiDiGraph that call returns an empty *view*, not an int, and
+    `[] == 0` is False — so the guard silently fails open and the caller walks
+    on into nx.descendants(), which raises. A fact used only as a conjunction
+    gate prerequisite (e.g. weekly_rent_not_stated) is exactly that case.
+    """
+    if node not in cg.graph:
+        return 0
+    return cg.graph.out_degree(node)
+
+
 def _reachable_from(cg: LegalCausalGraph, start: str) -> Set[str]:
     """Return all nodes reachable from `start` via regular edges only."""
+    if start not in cg.graph:
+        return set()
     return nx.descendants(cg.graph, start)
 
 
@@ -53,7 +69,7 @@ def lint_graph(cg: LegalCausalGraph) -> List[Dict[str, any]]:
     # -- 1. cause nodes (all_cause_nodes) with no outgoing edges at all --
     causes = cg.all_cause_nodes()
     for node in causes:
-        if cg.graph.out_degree(node) == 0 and not any(
+        if _out_degree(cg, node) == 0 and not any(
             node in gate["requires_all"] for gate in cg._conjunction_gates
         ):
             issues.append({
@@ -65,7 +81,7 @@ def lint_graph(cg: LegalCausalGraph) -> List[Dict[str, any]]:
 
     # -- 2. cause nodes that never reach a terminal outcome --
     for node in causes:
-        if cg.graph.out_degree(node) == 0:
+        if _out_degree(cg, node) == 0:
             continue  # already reported above
         if not _leads_to_terminal(cg, node):
             # Check if it only leads to gates that *do* lead to terminal

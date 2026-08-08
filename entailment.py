@@ -32,6 +32,17 @@ from typing import Callable, Dict, List, Optional, Tuple
 
 from fact_library import FactLibrary
 
+# Residential Tenancies Regulations 2010 (SA) reg 8 — "For the purposes of
+# section 61(3)(a) and (b) of the Act, the amount of $800 per week is
+# prescribed." Rent at or below this caps the bond at four weeks rent; above it
+# the cap is six weeks (RTA s.61(3)).
+#
+# The keyword pre-pass in query.py derives the same bond bands independently, so
+# it imports this constant rather than repeating the figure. The two code paths
+# duplicating the *threshold* is what let the graph model one bond limit where
+# the Act has two; they must not also be able to disagree about the number.
+PRESCRIBED_BOND_RENT_RATE = 800
+
 # ── Optional embedding backend (dev accelerator; production degrades gracefully) ──
 _EMBED_MODEL = None
 _EMBED_AVAILABLE: Optional[bool] = None
@@ -126,12 +137,29 @@ def derive_numeric_facts(nc: Dict[str, int], domain: Optional[str]) -> List[str]
     """Turn extracted numbers into the graph's threshold facts — pure arithmetic,
     no LLM. Only fires the facts whose numbers are unambiguous."""
     facts: List[str] = []
+    # Bond band. RTA s.61(3) sets the limit at four weeks rent at or below the
+    # prescribed $800/week and six weeks above it, so the band is measured here
+    # and the applicable limit is decided in the graph. Only the 4-6 week band
+    # depends on the rent tier; the other two are decided the same way at any
+    # rent level.
+    bond_weeks = None
     if "weekly_rent" in nc and "bond_asked" in nc:
-        facts.append("bond_exceeds_4_weeks_rent" if nc["bond_asked"] > 4 * nc["weekly_rent"]
-                     else "bond_within_4_weeks_rent")
+        bond_weeks = nc["bond_asked"] / nc["weekly_rent"]
     elif "bond_weeks_of_rent" in nc:
-        facts.append("bond_exceeds_4_weeks_rent" if nc["bond_weeks_of_rent"] > 4
-                     else "bond_within_4_weeks_rent")
+        bond_weeks = nc["bond_weeks_of_rent"]
+    if bond_weeks is not None:
+        if bond_weeks <= 4:
+            facts.append("bond_within_4_weeks_rent")
+        elif bond_weeks > 6:
+            facts.append("bond_exceeds_6_weeks_rent")
+        else:
+            facts.append("bond_between_4_and_6_weeks_rent")
+            if nc.get("weekly_rent"):
+                facts.append("weekly_rent_above_prescribed_bond_rate"
+                             if nc["weekly_rent"] > PRESCRIBED_BOND_RENT_RATE
+                             else "weekly_rent_at_or_below_prescribed_bond_rate")
+            else:
+                facts.append("weekly_rent_not_stated")
     if "days_notice_given" in nc and (domain in (None, "tenancy")):
         # Only a tenancy termination-notice threshold; the entailment step decides
         # whether the tenancy is actually periodic/no-reason before this matters.

@@ -69,6 +69,12 @@ _DOMAIN_TRIGGERS: List[tuple] = [
                            "contractor", "work modules", "worked there for",
                            "workplace bullying", "bullying complaint", "bullied at work",
                            "demoted"]),
+    # Before "tenancy" on purpose: a fence question routinely says "my landlord"
+    # or "the rental next door", and tenancy would otherwise swallow it. "fence"
+    # and "boundary" are specific enough to win when they appear.
+    ("neighbour_disputes", ["fence", "fencing", "dividing fence", "boundary line",
+                            "adjoining owner", "next door neighbour", "neighbour's tree",
+                            "neighbours tree", "overhanging branch", "tree branches"]),
     ("tenancy",           ["landlord", "tenant", "rent", "rental", "bond", "evict",
                            "notice to vacate", "periodic tenancy", "fixed term lease",
                            "inspect my", "inspections"]),
@@ -116,6 +122,12 @@ _DOMAIN_TO_CONDITIONS: Dict[str, List[str]] = {
     "commercial_lease": [
         "commercial_leases_sa",
     ],
+    # One user-facing domain over two graph conditions: people do not know
+    # whether their problem is "a fence problem" or "a tree problem" until they
+    # have described it, and the retrieval shortlist should carry both.
+    "neighbour_disputes": [
+        "neighbour_disputes_sa", "dividing_fences_sa",
+    ],
 }
 
 def domain_conditions(cg) -> Dict[str, List[str]]:
@@ -162,6 +174,7 @@ _DOMAIN_JURISDICTION: Dict[str, str] = {
     "legal_aid":        "SA",
     "criminal":         "SA",
     "commercial_lease": "SA",
+    "neighbour_disputes": "SA",
     "employment":       "federal",
     "consumer":         "federal",
     "debt":             "federal",

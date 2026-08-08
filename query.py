@@ -138,14 +138,18 @@ def _compute_legal_arithmetic(facts: list, nc: dict) -> dict:
     computed: dict = {}
     fact_set = set(facts)
 
-    # Bond overage
-    if "bond_exceeds_4_weeks_rent" in fact_set:
+    # Bond overage. Which multiplier applies is set by RTA s.61(3) — four weeks
+    # rent at or below the prescribed $800/week, six weeks above it — so the
+    # arithmetic shown to the user has to follow the same tier the graph used.
+    if fact_set & {"bond_between_4_and_6_weeks_rent", "bond_exceeds_6_weeks_rent"}:
         wr = nc.get("weekly_rent")
         ba = nc.get("bond_asked")
         if wr and ba:
-            max_bond = 4 * wr
+            weeks = 6 if wr > PRESCRIBED_BOND_RENT_RATE else 4
+            max_bond = weeks * wr
             computed["weekly_rent"] = wr
             computed["bond_asked"] = ba
+            computed["max_bond_weeks"] = weeks
             computed["max_bond"] = max_bond
             computed["overage"] = ba - max_bond
 
@@ -304,6 +308,11 @@ JSON (jurisdiction, facts, as_of, numeric_context):"""
 
 DEFAULT_MODEL = "qwen2.5-coder:7b"
 
+# Bond cap threshold (Residential Tenancies Regulations 2010 (SA) reg 8).
+# Defined in entailment.py, which derives the same bond bands on the LLM path;
+# imported rather than repeated so the two paths cannot drift on the figure.
+from entailment import PRESCRIBED_BOND_RENT_RATE
+
 
 # Markers for Australian states/territories other than SA. Used to fail safe when a
 # question would be decided under SA *state* law but the user is clearly elsewhere.
@@ -459,11 +468,13 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             _nc["weekly_rent"] = int(rent_m.group(1).replace(",", ""))
         if bond_m:
             _nc["bond_asked"] = int(bond_m.group(1).replace(",", ""))
+        # How many weeks of rent the bond represents. This layer only measures
+        # the band and reports whether the rent tier is known — which limit
+        # applies to that band is decided in the graph (RTA s.61(3): four weeks
+        # at or below the prescribed $800/week, six weeks above it).
+        bond_weeks = None
         if rent_m and bond_m:
-            if _nc["bond_asked"] > 4 * _nc["weekly_rent"]:
-                facts.append("bond_exceeds_4_weeks_rent")
-            else:
-                facts.append("bond_within_4_weeks_rent")
+            bond_weeks = _nc["bond_asked"] / _nc["weekly_rent"]
         else:
             # Bond expressed as a ratio of weekly rent rather than a dollar
             # figure — "bond equal to 4 weeks' rent", "a bond of 5 weeks rent".
@@ -475,10 +486,22 @@ def _keyword_facts(text: str) -> Optional[Dict]:
             if bond_weeks_m:
                 bond_weeks = int(bond_weeks_m.group(1))
                 _nc["bond_weeks_of_rent"] = bond_weeks
-                if bond_weeks > 4:
-                    facts.append("bond_exceeds_4_weeks_rent")
+        if bond_weeks is not None:
+            if bond_weeks <= 4:
+                facts.append("bond_within_4_weeks_rent")
+            elif bond_weeks > 6:
+                facts.append("bond_exceeds_6_weeks_rent")
+            else:
+                # Only this band turns on the rent tier, so only this band needs it.
+                facts.append("bond_between_4_and_6_weeks_rent")
+                if _nc.get("weekly_rent"):
+                    facts.append(
+                        "weekly_rent_above_prescribed_bond_rate"
+                        if _nc["weekly_rent"] > PRESCRIBED_BOND_RENT_RATE
+                        else "weekly_rent_at_or_below_prescribed_bond_rate"
+                    )
                 else:
-                    facts.append("bond_within_4_weeks_rent")
+                    facts.append("weekly_rent_not_stated")
         # Bond not returned / refund disputed (added 2026-07 — RTA s.63)
         if any(w in tl for w in ("bond back", "return my bond", "returned my bond", "returned the bond",
                                    "return the bond", "give my bond back", "give me my bond back",
@@ -2159,7 +2182,7 @@ def explain_outcome(
         computed_lines += [
             f"Pre-computed figures (use these exactly, do not recalculate):",
             f"  Weekly rent: ${computed['weekly_rent']}",
-            f"  Maximum legal bond (4 weeks): ${computed['max_bond']}",
+            f"  Maximum legal bond ({computed.get('max_bond_weeks', 4)} weeks): ${computed['max_bond']}",
             f"  Bond asked: ${computed['bond_asked']}",
             f"  Overage (bond asked minus legal maximum): ${computed['overage']}",
         ]

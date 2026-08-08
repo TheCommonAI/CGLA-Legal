@@ -88,10 +88,30 @@
   "age pension",
   "retirement"
  ],
- "bond_exceeds_4_weeks_rent": [
+ "bond_between_4_and_6_weeks_rent": [
   "bond",
+  "bond more than 4 weeks",
   "bond_asked",
   "evict",
+  "five weeks bond",
+  "landlord",
+  "lease",
+  "notice",
+  "periodic",
+  "rent",
+  "sacat",
+  "six weeks bond",
+  "tenancy",
+  "tenant",
+  "vacate",
+  "weekly_rent"
+ ],
+ "bond_exceeds_6_weeks_rent": [
+  "bond",
+  "bond more than 6 weeks",
+  "bond_asked",
+  "evict",
+  "huge bond",
   "landlord",
   "lease",
   "notice",
@@ -100,6 +120,7 @@
   "sacat",
   "tenancy",
   "tenant",
+  "two months bond",
   "vacate",
   "weekly_rent"
  ],

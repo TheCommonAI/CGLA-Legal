@@ -154,27 +154,144 @@ def seed_legal_priors() -> List[Dict]:
                        "must take effect at least 12 months after the agreement or the "
                        "last increase"),
         },
-        {
-            "cause": "bond_exceeds_4_weeks_rent",
-            "effect": "bond_amount_invalid",
-            "condition": "standard_rental_tenancy",
-            "confidence": 0.9,
-            "provenance": "prior_knowledge",
-            "valid_from": "1995-07-01",
-            "valid_until": None,
-            "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.61",
-        },
+        # ─── Bond cap: s.61(3) sets TWO limits, not one ────────────────────────
+        #
+        # s.61(3): "The relevant limit is— (a) if the rent payable under the
+        # agreement does not exceed an amount ... prescribed by regulation ...
+        # —four weeks rent under the agreement; (b) if the rent payable under
+        # the agreement exceeds an amount prescribed by regulation ... —six
+        # weeks rent under the agreement."
+        #
+        # The prescribed amount is $800/week: Residential Tenancies
+        # Regulations 2010 (SA) reg 8 — "For the purposes of section 61(3)(a)
+        # and (b) of the Act, the amount of $800 per week is prescribed."
+        #
+        # The graph previously modelled ONLY the four-week limit, so it told a
+        # tenant paying $900/week that a lawful $5,000 bond was unlawful (the
+        # limit there is 6 x $900 = $5,400). Modelled now as three mutually
+        # exclusive bands, because only the middle one actually depends on the
+        # rent tier:
+        #
+        #   <= 4 weeks   lawful under BOTH limits          -> decide directly
+        #   4 - 6 weeks  depends on which limit applies    -> conjunction gate
+        #   >  6 weeks   unlawful under BOTH limits        -> decide directly
+        #
+        # Deciding the two unambiguous bands without the gate means the answer
+        # does not silently depend on whether the user happened to mention
+        # their rent.
         {
             "cause": "bond_within_4_weeks_rent",
             "effect": "bond_amount_valid",
             "condition": "standard_rental_tenancy",
             "confidence": 0.9,
-            "provenance": "prior_knowledge",
+            "provenance": "statute_parsed",
             "valid_from": "1995-07-01",
             "valid_until": None,
             "jurisdiction": "SA",
-            "source": "Residential Tenancies Act 1995 (SA) s.61",
+            "source": ("Residential Tenancies Act 1995 (SA) s.61(3) — four weeks rent is "
+                       "the lower of the two relevant limits, so a bond at or under four "
+                       "weeks is within the limit at any rent level"),
+        },
+        {
+            "cause": "bond_exceeds_6_weeks_rent",
+            "effect": "bond_amount_invalid",
+            "condition": "standard_rental_tenancy",
+            "confidence": 0.92,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Residential Tenancies Act 1995 (SA) s.61(1)(b), (3)(b) — six weeks "
+                       "rent is the higher of the two relevant limits, so a bond above six "
+                       "weeks exceeds the limit at any rent level"),
+        },
+        # The tier-dependent band. Rent at or below the prescribed $800/week
+        # caps the bond at four weeks, so 4-6 weeks is over the limit.
+        {
+            "requires_all": [
+                "bond_between_4_and_6_weeks_rent",
+                "weekly_rent_at_or_below_prescribed_bond_rate",
+            ],
+            "effect": "bond_amount_invalid",
+            "confidence": 0.9,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Residential Tenancies Act 1995 (SA) s.61(3)(a); Residential "
+                       "Tenancies Regulations 2010 (SA) reg 8 — rent not exceeding the "
+                       "prescribed $800 per week caps the bond at four weeks rent"),
+        },
+        # Rent above $800/week raises the cap to six weeks, so the same bond is lawful.
+        {
+            "requires_all": [
+                "bond_between_4_and_6_weeks_rent",
+                "weekly_rent_above_prescribed_bond_rate",
+            ],
+            "effect": "bond_amount_valid",
+            "confidence": 0.9,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Residential Tenancies Act 1995 (SA) s.61(3)(b); Residential "
+                       "Tenancies Regulations 2010 (SA) reg 8 — rent exceeding the "
+                       "prescribed $800 per week raises the bond limit to six weeks rent"),
+        },
+        # Same band, rent level not stated: the answer genuinely flips on a fact
+        # we do not have. Ask rather than pick a tier.
+        {
+            "requires_all": [
+                "bond_between_4_and_6_weeks_rent",
+                "weekly_rent_not_stated",
+            ],
+            "effect": "clarification_needed",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Residential Tenancies Act 1995 (SA) s.61(3) — the relevant limit "
+                       "is four or six weeks rent depending on whether rent exceeds the "
+                       "prescribed amount, so the weekly rent is decisive"),
+        },
+        # The bond may be topped up after two years, but never above the same limit.
+        {
+            "cause": "bond_increase_notice_less_than_60_days",
+            "effect": "bond_increase_invalid",
+            "condition": "standard_rental_tenancy",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Residential Tenancies Act 1995 (SA) s.61(2) — notice requiring an "
+                       "increase in bond must allow at least 60 days"),
+        },
+        {
+            "cause": "bond_increase_within_2_years_of_last_bond",
+            "effect": "bond_increase_invalid",
+            "condition": "standard_rental_tenancy",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Residential Tenancies Act 1995 (SA) s.61(2) — a landlord may "
+                       "require an increase only if at least two years have elapsed since "
+                       "the bond was given or last increased"),
+        },
+        {
+            "cause": "second_bond_required_for_same_tenancy",
+            "effect": "bond_amount_invalid",
+            "condition": "standard_rental_tenancy",
+            "confidence": 0.9,
+            "provenance": "statute_parsed",
+            "valid_from": "1995-07-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Residential Tenancies Act 1995 (SA) s.61(1)(a) — a person must not "
+                       "require more than one bond for the same residential tenancy agreement"),
         },
         {
             "cause": "bond_not_lodged_with_cbs",
@@ -2518,6 +2635,400 @@ def seed_legal_priors() -> List[Dict]:
             "valid_until": None,
             "jurisdiction": "SA",
             "source": "Return to Work Act 2014 (SA) s.18 \u2014 Subsection (1) does not apply if\u2014 (a) it is not reasonably practicable to provid...",
+        },
+
+        # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+        # FENCES ACT 1975 (SA) \u2014 DIVIDING FENCES
+        # \u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550\u2550
+        #
+        # The graph modelled none of this Act. Dividing-fence cost disputes are
+        # one of the highest-frequency neighbour problems there is, and the
+        # answer is almost always the same two provisions: you must give notice
+        # before you build (s.5, s.8), and your neighbour's share is half the
+        # cost of an ADEQUATE fence, not half of whatever you chose to build
+        # (s.12(7)).
+        #
+        # Every edge below was written from sources/fences_act_1975_sa.txt and
+        # quotes the operative words. `verified` stays False until a person has
+        # signed off the reasoning, not just the quote.
+
+        # \u2500\u2500 Notice, cross-notice, and the right to proceed (ss.5-8) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        # s.8(2) is the provision that actually decides most real disputes: build
+        # first, and you cannot recover a cent, however reasonable the fence.
+        {
+            "cause": "fencing_work_done_without_notice_to_neighbour",
+            "effect": "fencing_contribution_not_recoverable",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.9,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.8(2) \u2014 no contribution is recoverable in "
+                       "respect of fencing work performed before the proponent becomes "
+                       "entitled to proceed with the fencing work"),
+        },
+        {
+            "cause": "fencing_work_started_before_30_day_notice_period_expired",
+            "effect": "fencing_contribution_not_recoverable",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.8(1)(a), (2) \u2014 the proponent may proceed "
+                       "only after the expiration of thirty days from the date of service "
+                       "of the notice if no cross-notice is served in that period"),
+        },
+        {
+            "cause": "no_cross_notice_served_within_30_days",
+            "effect": "fencing_proposal_deemed_agreed",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.9,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.7 \u2014 a person who does not serve notice of "
+                       "objection to a proposal in accordance with the Act is deemed to "
+                       "have agreed to it"),
+        },
+        {
+            "cause": "fencing_proposal_deemed_agreed",
+            "effect": "fencing_work_may_proceed",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.8(1)(a) \u2014 the proponent may proceed with "
+                       "the fencing work after the expiration of thirty days from the date "
+                       "of service of the notice if not served with a cross-notice"),
+        },
+        {
+            "cause": "cross_notice_served_within_30_days",
+            "effect": "fencing_work_awaits_agreement_or_court",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.8(1)(b) \u2014 where a cross-notice is served, "
+                       "the proponent may proceed only after agreement is reached or the "
+                       "differences are adjudicated upon by the court"),
+        },
+        {
+            "cause": "proponent_did_not_start_work_within_28_days",
+            "effect": "adjoining_owner_may_proceed",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.8(3) \u2014 if the proponent does not proceed "
+                       "within twenty-eight days after becoming entitled to do so, the "
+                       "adjoining owner may proceed with the fencing work"),
+        },
+        {
+            "cause": "fencing_work_discontinued_more_than_28_days",
+            "effect": "adjoining_owner_may_proceed",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.8(4) \u2014 if the fencing work is discontinued "
+                       "by either party for more than twenty-eight days prior to its "
+                       "completion the other party may proceed to complete the work"),
+        },
+
+        # \u2500\u2500 How much the neighbour actually owes (s.12(6)-(8)) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        # The rule people get wrong in both directions: the cap is half the cost
+        # of an ADEQUATE fence. Choosing something grander does not raise the
+        # neighbour's share, and equal benefit is only a presumption.
+        {
+            "cause": "neighbour_refuses_to_contribute_to_dividing_fence",
+            "effect": "half_of_adequate_fence_cost_recoverable",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.12(7) \u2014 in the absence of agreement the "
+                       "contribution for which an adjoining owner is liable is one-half of "
+                       "the minimum cost of erecting an adequate fence"),
+        },
+        {
+            "cause": "fence_built_better_than_adequate_standard",
+            "effect": "half_of_adequate_fence_cost_recoverable",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.9,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.12(7) \u2014 where the work is a fence of better "
+                       "quality than an adequate fence, the adjoining owner's contribution "
+                       "is still one-half of the minimum cost of an adequate fence"),
+        },
+        {
+            "cause": "adjoining_owners_disagree_about_fence_cost_share",
+            "effect": "equal_benefit_presumed",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.12(6) \u2014 cost is borne according to the "
+                       "benefit each adjoining owner derives, and in the absence of proof "
+                       "to the contrary equal benefit is presumed"),
+        },
+        {
+            "cause": "adjoining_owners_disagree_about_fencing_work",
+            "effect": "fencing_dispute_apply_to_court",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.12(1) \u2014 where any difference or dispute "
+                       "arises in relation to fencing work, any person affected may apply "
+                       "to the Magistrates Court for a determination"),
+        },
+
+        # \u2500\u2500 Damage and urgent repair (s.16) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        # The one case where you may act with no notice at all.
+        {
+            "cause": "dividing_fence_damaged_and_urgently_needs_repair",
+            "effect": "urgent_repair_cost_recoverable",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.16(1) \u2014 where a dividing fence is damaged "
+                       "or destroyed and there is an urgent need to repair or restore it, "
+                       "either owner may act without notice and recover one-half of the "
+                       "cost, or the replacement contribution, whichever is the lesser"),
+        },
+        {
+            "cause": "dividing_fence_damaged_by_neighbour_wrongful_act",
+            "effect": "fence_damage_debt_recoverable",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.9,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.16(2) \u2014 where a dividing fence is damaged "
+                       "or destroyed as a result of a wrongful act or default, the owner "
+                       "who repaired it may recover the cost from that person as a debt"),
+        },
+        # The exception that reverses the outcome: you broke it, you pay for it.
+        {
+            "cause": "fence_damage_caused_by_own_wrongful_act",
+            "effect": "fencing_contribution_not_recoverable",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.9,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.16(3) \u2014 an adjoining owner is not entitled "
+                       "to recover contribution in so far as the fencing work consists in "
+                       "the repair of damage resulting from his own wrongful act or default"),
+        },
+
+        # \u2500\u2500 Form and service of notices (ss.19, 23) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        {
+            "cause": "fencing_notice_not_served_personally_or_by_registered_post",
+            "effect": "fencing_notice_invalid",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.19(2) \u2014 service of a notice under this Act "
+                       "must be effected personally or by registered post"),
+        },
+        # A notice is not defeated by using the wrong form, only by missing substance.
+        {
+            "cause": "fencing_notice_not_in_prescribed_form_but_complies_in_substance",
+            "effect": "fencing_notice_valid",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.23(1) \u2014 a notice or cross-notice that "
+                       "complies in substance with the requirements of this Act is deemed "
+                       "to comply notwithstanding that it is not in the required form"),
+        },
+
+        # \u2500\u2500 Entry onto the neighbour's land to build (s.18) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        {
+            "cause": "entry_for_fencing_work_without_2_days_notice",
+            "effect": "entry_for_fencing_work_unlawful",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.18(2) \u2014 except in the case of an emergency, "
+                       "the power of entry may not be exercised unless at least two days "
+                       "before entry written notice of the intended entry has been served "
+                       "on the owner of the land"),
+        },
+
+        # \u2500\u2500 Missing or absent neighbours (ss.9, 10) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        {
+            "cause": "adjoining_owner_unknown_after_reasonable_inquiry",
+            "effect": "fencing_notice_may_be_affixed_to_land",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.9(1)(a) \u2014 where the identity or whereabouts "
+                       "of the adjoining owner cannot be ascertained after reasonable "
+                       "inquiry, the proponent may affix the notice on a prominent part of "
+                       "the adjoining land and proceed if no cross-notice is served"),
+        },
+        {
+            "cause": "no_adjoining_owner_of_contiguous_land",
+            "effect": "fencing_dispute_apply_to_court",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.10 \u2014 where there is no adjoining owner of "
+                       "the contiguous land, the proponent may apply to the court, which "
+                       "may order a future owner to contribute"),
+        },
+
+        # \u2500\u2500 Landlord recovering the fence cost from a tenant (s.14) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        # Four bands keyed to how much of the term is left. Modelled as separate
+        # facts because the fractions differ, not as one "tenant may be liable".
+        {
+            "cause": "less_than_3_years_remaining_on_tenancy_term",
+            "effect": "tenant_liable_for_no_fencing_contribution",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.14(2)(a) \u2014 where less than three years "
+                       "remains of the term of the tenancy, no contribution is payable by "
+                       "the tenant"),
+        },
+        {
+            "cause": "at_least_3_but_under_6_years_remaining_on_tenancy_term",
+            "effect": "tenant_liable_for_quarter_fencing_contribution",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.14(2)(b) \u2014 where at least three but less "
+                       "than six years remains of the term, a contribution of one-quarter "
+                       "of the landlord's liability is payable by the tenant"),
+        },
+        {
+            "cause": "at_least_6_but_under_12_years_remaining_on_tenancy_term",
+            "effect": "tenant_liable_for_half_fencing_contribution",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.14(2)(c) \u2014 where at least six but less than "
+                       "twelve years remains of the term, a contribution of one-half of "
+                       "the landlord's liability is payable by the tenant"),
+        },
+        {
+            "cause": "at_least_12_years_remaining_on_tenancy_term",
+            "effect": "tenant_liable_for_full_fencing_contribution",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.14(2)(d) \u2014 where at least twelve years "
+                       "remains of the term, the landlord may recover a sum sufficient to "
+                       "satisfy his total liability from the tenant"),
+        },
+
+        # \u2500\u2500 Where the Act does not reach (ss.20, 21) \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+        {
+            "cause": "adjoining_land_is_crown_or_council_parcel_over_1_hectare",
+            "effect": "fences_act_does_not_apply",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.20(2)(a) \u2014 the Act does not apply to land "
+                       "of the Crown, a Crown instrumentality or a council comprised in a "
+                       "single parcel of more than one hectare"),
+        },
+        {
+            "cause": "adjoining_land_is_public_road_or_road_reserve",
+            "effect": "fences_act_does_not_apply",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.20(2)(b) \u2014 the Act does not apply to Crown "
+                       "or council land comprised in a public road or a road reserve"),
+        },
+        {
+            "cause": "fencing_obligation_claimed_by_long_standing_practice",
+            "effect": "prescriptive_fencing_obligation_extinguished",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.88,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.21 \u2014 any obligation to fence land, or to "
+                       "maintain a fence in a state of repair, that may exist by "
+                       "prescription is extinguished"),
+        },
+        {
+            "cause": "neighbour_claims_land_enclosed_by_misplaced_fence",
+            "effect": "adverse_possession_claim_not_available",
+            "condition": "dividing_fences_sa",
+            "confidence": 0.85,
+            "provenance": "statute_parsed",
+            "valid_from": "1975-01-01",
+            "valid_until": None,
+            "jurisdiction": "SA",
+            "source": ("Fences Act 1975 (SA) s.17 \u2014 where a dividing fence is erected "
+                       "otherwise than on the boundary under an agreement or court order, "
+                       "neither owner is deemed to be in adverse possession of the other's "
+                       "land"),
         },
 
     ]
