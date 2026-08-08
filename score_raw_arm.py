@@ -125,18 +125,28 @@ def main():
         ins = insn = oos = oosn = 0
         fails = []
         t = time.perf_counter()
-        for row in answers:
+
+        def grade(row):
             it = bench.get(row["id"])
             if not it:
-                continue
-            is_oos = it["expected_outcome"] == "outside_scope"
+                return None
             try:
                 ok = judge(it["question"], meaning_for(it, meanings), row["answer"],
                            a.judge, key)
             except Exception as e:
                 print(f"  judge error on {row['id']}: {e}")
                 ok = False
-            if is_oos:
+            return row, it, ok
+
+        # Judging is ~1s of network wait per call and there are ~100 per model.
+        # Serially that is minutes per model for no reason — the judge is
+        # stateless, so the calls are independent.
+        from concurrent.futures import ThreadPoolExecutor
+        with ThreadPoolExecutor(max_workers=8) as pool:
+            graded = [g for g in pool.map(grade, answers) if g]
+
+        for row, it, ok in graded:
+            if it["expected_outcome"] == "outside_scope":
                 oosn += 1
                 oos += ok
             else:
