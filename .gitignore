@@ -28,3 +28,4 @@ sources/
 
 # Ad-hoc benchmark stdout dumps (regenerate by re-running the suite)
 *results*.txt
+raw_arm_results.json
