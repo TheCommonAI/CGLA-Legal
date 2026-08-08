@@ -41,10 +41,25 @@ from hybrid_graph_test.py run against a COPY of legal_graph.db.
       out-of-scope / jurisdiction detection with this — proven to make it
       worse. Do NOT let embedding similarity substitute for a real edge in
       traversal.
-- [ ] **5. Coverage expansion using the DVC signal**, then the two
-      already-ready areas: intestacy tiers (Administration and Probate Act
-      s72G, six benchmark Qs already written: H013/H014/H016) and Wills Act
-      formalities (s8, s20, s20A: H017/H018/H019).
+- [~] **5. Coverage expansion — started, blocked by a real discovery.**
+      Went to build intestacy-tier + Wills-formality edges against
+      Administration and Probate Act 1919 (SA) s72G / Wills Act 1936 (SA)
+      ss8/20/20A, per the plan. Found first: seed.py ALREADY has time-bounded
+      intestacy edges citing "Succession Act 2023 (SA) ss.105-108... $120,000"
+      from 2025-01-01 — because both source Acts were repealed 1 Jan 2025.
+      Fetched Succession Act 2023 (SA) via Zero, confirmed against its actual
+      text, and corrected 6 already-published au-legal-benchmark questions
+      (H013 had wrong DOLLAR FIGURES, not just a stale cite — preferential
+      legacy $100k -> $120k). Tested the graph against the corrected
+      questions directly: it currently returns only the generic
+      `estate_distributed_by_intestacy` terminal, not the specific
+      spouse/child split — confirms the distribution FORMULA (Succession Act
+      2023 s105: preferential legacy + half-of-balance tiers) is the real,
+      still-open coverage gap. That is the concrete next target, now backed
+      by current-law sources/succession_act_2023_sa.txt (already fetched,
+      already in the legislation archive). DVC-signal-driven prioritisation
+      (rather than this manual pick) is still future work — the detector
+      needs live traffic through it first.
 
 ## Notes while working
 
